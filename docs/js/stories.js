@@ -1,6 +1,6 @@
 // 게임마다 왜 하는지 들려주는 짧은 시작 이야기. 장면을 그리고 [말, 움직임]의 목록을 돌려준다.
 import { ART } from './art.js';
-import { put, el, move, glide, wiggle, wait, fade, tween, shuffle, line, text, everyFrame, W, H } from './core.js';
+import { put, el, move, glide, wiggle, wait, fade, tween, shuffle, pick, line, text, everyFrame, W, H } from './core.js';
 import { josa } from './korean.js';
 import { letterFriend } from './trays.js';
 
@@ -18,12 +18,20 @@ export function weather(layer, kind, count = 26) {
   return g;
 }
 let doors = 0;
-/** 문 안에 어렴풋이 비치는 친구. peek이면 머리 쪽만 보인다. */
-export function lookInside(door, shadow, peek = false) {
+// 그 친구다운 조각이 있는 쪽: t는 귀나 뿔처럼 위, r은 꼬리처럼 오른쪽, l은 왼쪽
+const PEEK = {
+  rabbit: 't', bear: 't', fox: 'tr', squirrel: 'r', owl: 't', hedgehog: 'r', frog: 't', mouse: 'r', cow: 't', pig: 'r', sheep: 't', horse: 't', dog: 'l', cat: 'tr', goat: 't', hen: 'tr',
+  polarbear: 't', arcticfox: 'tr', snowyowl: 't', hare: 't', penguin: 'l', seal: 'r', reindeer: 't', walrus: 'r',
+};
+/** 문 안에 숨은 친구. 귀 끝이나 꼬리처럼 아주 작은 조각만 보인다. */
+export function lookInside(door, who, shadow) {
   const id = `door${++doors}`;
   const inside = put(door, `<clipPath id="${id}"><path d="M-62 0V-60Q-58 -132 0 -132Q58 -132 62 -60V0Z"/></clipPath><g clip-path="url(#${id})"><g>${shadow}</g></g>`);
-  const shape = inside.lastChild.firstChild, box = shape.getBBox(), fit = Math.min(108 / -box.y, 108 / box.width);
-  move(shape, -(box.x + box.width / 2) * fit, peek ? -box.y * fit * 0.4 : -3, fit);
+  const shape = inside.lastChild.firstChild, box = shape.getBBox(), fit = Math.min(112 / box.height, 120 / box.width);
+  const side = pick([...PEEK[who]]), w = box.width * fit;
+  if (side === 't') move(shape, -(box.x + box.width / 2) * fit, -box.y * fit - box.height * fit * 0.2, fit);
+  else move(shape, side === 'r' ? -62 + w * 0.22 - (box.x + box.width) * fit : 62 - w * 0.22 - box.x * fit, -3, fit);
+  inside.dataset.side = side;
   return inside;
 }
 const bob = async (n, times = 2) => { for (let i = 0; i < times; i++) await wiggle(n, 4); };
@@ -33,14 +41,14 @@ export const stories = {
     const theme = ART.homes[name], snow = name === 'winter';
     put(layer, theme.bg);
     const cast = shuffle(Object.keys(theme.cast)).slice(0, 4);
-    const home = put(layer, theme.door, 880, 560, 1.35), inside = lookInside(home, theme.cast[cast[3]][4]);
+    const home = put(layer, theme.door, 880, 560, 1.35), inside = lookInside(home, cast[3], theme.cast[cast[3]][4]);
     const sign = put(layer, ART.sign, 988, 560, 1.35);
     put(sign, theme.cast[cast[3]][2], 21, -107, 0.52); put(sign, theme.cast[cast[3]][3], 21, -62, 0.82);
     const pets = cast.map((who, i) => put(layer, theme.cast[who][0], 150 + i * 150, 570, 1.1));
     return [
       [snow ? '친구들이 신나게 놀고 있는데\n갑자기 눈이 펑펑 와!' : '친구들이 신나게 놀고 있는데\n갑자기 비가 와!', async () => { bob(pets[1], 1); await wait(layer, 900); const sky = weather(layer, snow ? 'snow' : 'rain', 34); home.before(sky); fade(sky, 0, 1, 900); await Promise.all(pets.map((p) => bob(p))); }],
       [`${snow ? '꽁꽁 얼기' : '비에 흠뻑 젖기'} 전에\n저마다 자기 집에 데려다주자!`, () => bob(pets[0], 1)],
-      ['문에 비친 모습이랑 문 옆 그림을 보면\n누구 집인지 알 수 있어.', async () => { await wiggle(sign, 3); await wait(layer, 500); await glide(pets[3], home.pos.x, 556, 1.05, 1500); inside.remove(); pets[3].innerHTML = theme.cast[cast[3]][1]; }],
+      ['문틈으로 살짝 보이는 조각이랑\n문 옆 그림을 함께 보면 알 수 있어.', async () => { await wiggle(sign, 3); await wait(layer, 500); await glide(pets[3], home.pos.x, 556, 1.05, 1500); inside.remove(); pets[3].innerHTML = theme.cast[cast[3]][1]; }],
     ];
   },
   stones: (name) => (layer) => {

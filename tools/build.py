@@ -110,7 +110,7 @@ def tones(svg):
     return re.sub('#[0-9a-f]{6}', tone, svg)
 
 
-def outline(svg, width=4.5, col='#463f35'):
+def outline(svg, width=3.2, col='#463f35'):
     """물건 뒤에 까는 살짝 굵은 테두리"""
     svg = re.sub(' opacity="[^"]*"', '', svg)
     svg = re.sub('stroke-width="([0-9.]+)"', lambda m: f'stroke-width="{float(m[1]) + width:g}"', re.sub('(fill|stroke)="#[0-9a-f]{6}"', f'\\1="{col}"', svg))

@@ -23,13 +23,12 @@ export function start(root) {
       const g = put(layer, theme.door, x, y);
       g.dataset.door = who;
       const [, , like, mark] = theme.cast[who];
-      // 첫 판은 단서 두 개, 둘째 판은 한 개씩 섞어서, 셋째 판은 발자국이나 무늬만
-      const show = i === 0 ? 'both' : i === 1 ? (rand(2) ? 'like' : 'mark') : 'mark';
+      // 첫째와 둘째 판은 먹이와 발자국 둘 다, 셋째 판은 하나씩 섞어서
+      const show = i < 2 ? 'both' : rand(2) ? 'like' : 'mark';
       const s = put(layer, ART.sign, x + 80, y);
       if (show !== 'mark') put(s, like, 21, show === 'both' ? -107 : -85, show === 'both' ? 0.52 : 0.6);
       if (show !== 'like') put(s, mark, 21, show === 'both' ? -62 : -87, show === 'both' ? 0.82 : 1.05);
-      // 문 안에 비치는 모습. 셋째 판은 머리만 빼꼼 보인다
-      const inside = lookInside(g, theme.cast[who][4], i === 2);
+      const inside = lookInside(g, who, theme.cast[who][4]);
       return { who, x, y, open: true, inside, sign: s };
     });
     const front = el('g', {}, layer);
@@ -65,6 +64,6 @@ export function start(root) {
         },
       });
     });
-    if (i === 0) say('누구 집일까? 문에 비친 모습을 잘 봐.');
+    if (i === 0) say('누구 집일까? 살짝 보이는 조각이랑 문 옆 그림을 잘 봐.');
   }), stories.friends(first));
 }
