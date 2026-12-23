@@ -308,7 +308,7 @@ export async function start(root) {
       const shares = help && tail ? strokes.map(share) : [], split = shares.some((v) => v > 0.75) && shares.every((v) => v > 0.75 || v < 0.3);
       if (!swim) { // 구경 나온 친구들과 그림자
         const pals = shuffle({ forest: ['squirrel', 'hedgehog', 'mouse'], farm: ['sheep', 'hen', 'cow'], winter: ['seal', 'reindeer', 'hare'] }[place]).slice(0, 2);
-        pals.forEach((who, i) => { const q = put(seat(el('g', {}, world), (t) => (t ? [i ? 552 : 104, 984, 1] : [i ? 1040 : 916, 596 + i * 24, 1])), home.cast[who][0]); live(q, 1, (t) => `translate(0 ${-Math.abs(Math.sin(t * 3 + i)) * 12})`); });
+        pals.forEach((who, i) => { const q = put(seat(el('g', {}, world), (t) => (t ? [i ? 516 : 104, 984, 1] : [i ? 1040 : 916, 596 + i * 24, 1])), home.cast[who][0]); live(q, 1, (t) => `translate(0 ${-Math.abs(Math.sin(t * 3 + i)) * 12})`); });
       }
       const spot = seat(el('g', {}, world), (t) => { const s = Math.min((t ? 440 : 380) / bh, (t ? 560 : 520) / bw); return [t ? 372 : swim ? 566 : 470, swim ? (t ? 520 : 350) + (bh * s) / 2 : t ? 880 : 616, s]; });
       const shade = swim ? null : put(spot, `<ellipse rx="${bw * 0.36}" ry="13" fill="#40544c" opacity=".2"/>`);
