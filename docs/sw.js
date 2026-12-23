@@ -1,5 +1,5 @@
 // 오프라인 실행: 설치할 때 모든 파일을 저장하고, 그다음부터는 저장본을 먼저 쓴다.
-const CACHE = 'calm-play-427ec813671e';
+const CACHE = 'calm-play-7a6652129db3';
 const FILES = ["./", "./fonts/OFL.txt", "./fonts/jua-korean-400-normal.woff2", "./fonts/jua-latin-400-normal.woff2", "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png", "./index.html", "./js/adult.js", "./js/art.js", "./js/core.js", "./js/games/blend.js", "./js/games/cards.js", "./js/games/draw.js", "./js/games/friends.js", "./js/games/hidden.js", "./js/games/market.js", "./js/games/mirror.js", "./js/games/sounds.js", "./js/games/stones.js", "./js/games/trace.js", "./js/home.js", "./js/korean.js", "./js/lines.js", "./js/main.js", "./js/music.js", "./js/stories.js", "./js/trays.js", "./js/ui.js", "./js/voice.js", "./manifest.webmanifest", "./style.css", "./voice.mp3"];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));

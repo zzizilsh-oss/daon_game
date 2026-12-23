@@ -73,7 +73,7 @@ def test_drawing_survives_turning(page):
     for mode in ('free', 'copy', 'paint'):
         begin(page, mode); at = paper(page)
         stroke(page, [at(.2, .3), at(.5, .4), at(.8, .3)], 1)
-        path = "return [...L.querySelectorAll('[data-role=sheet] path')].filter(p => p.getAttribute('opacity') === '.13').map(p => p.getAttribute('d'))"
+        path = "return [...L.querySelectorAll('[data-role=sheet] path')].filter(p => p.getAttribute('stroke') === '#fff').map(p => p.getAttribute('d'))"
         before = ask(page, path); assert len(before) == 1
         turn(page); assert ask(page, path) == before
         w, h = page.viewport_size['width'], page.viewport_size['height']; at = paper(page)

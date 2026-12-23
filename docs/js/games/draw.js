@@ -8,7 +8,7 @@ import { stories, weather } from '../stories.js';
 
 const PAPER = '#fdfaf1', INKED = '#6b6157', DARK = '#33413f', CUT = '#fffdf5';
 const SIZES = { free: [13, 24, 40], copy: [10, 18, 30], paint: [20, 38, 64] }, WIPE = [16, 26, 40]; // 크레용 굵기와 지우개 반지름
-const WAKE_AT = 160; // 놀이 시간이 끝나고 이만큼(초) 지나면 그리던 그림을 깨워 마무리한다. 곧 자러 갈 시간(GRACE)이 되기 때문이다.
+const WAKE_AT = 150; // 놀이 시간이 끝나고 이만큼(초) 지나면 그리던 그림을 깨워 마무리한다. 곧 자러 갈 시간(GRACE)이 되기 때문이다.
 let clips = 0;
 
 // ---------- 선 ----------
@@ -21,11 +21,18 @@ export function smooth(pts) {
   for (let i = 1; i < pts.length - 1; i++) d += `Q${n1(pts[i][0])} ${n1(pts[i][1])} ${n1((pts[i][0] + pts[i + 1][0]) / 2)} ${n1((pts[i][1] + pts[i + 1][1]) / 2)}`;
   return `${d}L${n1(pts.at(-1)[0])} ${n1(pts.at(-1)[1])}`;
 }
-/** 크레용 선 하나. 결을 살짝 얹는다. */
+/** 크레용으로 그은 길. 결을 살짝 얹는다. */
+const waxed = (d, color, w) => line(d, color, w) + line(d, '#fff', w * 0.5, `opacity="${w > 30 ? 0.08 : 0.13}" stroke-dasharray="${n1(w * 0.2)} ${n1(w * 0.5)}"`);
 function crayon({ pts, color, w }) {
-  const g = el('g'), d = smooth(pts);
-  g.innerHTML = line(d, color, w) + line(d, '#fff', w * 0.5, `opacity=".13" stroke-dasharray="${n1(w * 0.2)} ${n1(w * 0.5)}"`);
+  const g = el('g');
+  g.innerHTML = waxed(smooth(pts), color, w);
   return g;
+}
+/** 이어서 같은 색과 굵기로 그은 선을 한 길로 합친다. 선이 수백 개여도 가볍게 움직인다. */
+function bake(strokes) {
+  const runs = [];
+  for (const s of strokes) { const last = runs.at(-1), d = smooth(s.pts); if (last && last.color === s.color && last.w === s.w) last.d += d; else runs.push({ color: s.color, w: s.w, d }); }
+  return runs.map((r) => waxed(r.d, r.color, r.w)).join('');
 }
 const redraw = (s) => { const d = smooth(s.pts); for (const p of s.node.childNodes) p.setAttribute('d', d); };
 /** 점 사이가 step보다 멀지 않게 그려진 길을 따라 다시 찍는다. */
@@ -49,7 +56,9 @@ export function wipe(s, q, r) {
 /** 가까이 있는 선끼리 묶는다. 묶음마다 따로 움직인다. */
 export function gather(strokes, gap = 30) {
   const spots = strokes.map((s) => dense(s, 12)), root = strokes.map((_, i) => i), top = (i) => (root[i] === i ? i : (root[i] = top(root[i])));
-  const near = (i, j) => { const d = gap + (strokes[i].w + strokes[j].w) / 2; return spots[i].some(([x, y]) => spots[j].some(([u, v]) => Math.abs(x - u) < d && Math.hypot(x - u, y - v) < d)); };
+  const edges = spots.map((q) => [0, 1].flatMap((a) => [Math.min(...q.map((p) => p[a])), Math.max(...q.map((p) => p[a]))]));
+  const apart = ([a, b, c, d], [e, f, g, h], m) => a - f > m || e - b > m || c - h > m || g - d > m;
+  const near = (i, j) => { const d = gap + (strokes[i].w + strokes[j].w) / 2; return !apart(edges[i], edges[j], d) && spots[i].some(([x, y]) => spots[j].some(([u, v]) => Math.abs(x - u) < d && Math.hypot(x - u, y - v) < d)); };
   for (let i = 0; i < strokes.length; i++) for (let j = 0; j < i; j++) if (top(i) !== top(j) && near(i, j)) root[top(i)] = top(j);
   const sets = new Map();
   strokes.forEach((s, i) => { const k = top(i); if (!sets.has(k)) sets.set(k, { strokes: [], x1: 1e9, y1: 1e9, x2: -1e9, y2: -1e9 }); const b = sets.get(k); b.strokes.push(s); for (const [x, y] of spots[i]) { b.x1 = Math.min(b.x1, x); b.x2 = Math.max(b.x2, x); b.y1 = Math.min(b.y1, y); b.y2 = Math.max(b.y2, y); } });
@@ -121,7 +130,7 @@ function live(n, u, shape) {
     n.setAttribute('transform', `translate(0 ${n1(-up)}) ${shape(t)}`);
   });
 }
-const underlay = (strokes, more) => strokes.map((s) => line(smooth(s.pts), CUT, s.w + more)).join('');
+const underlay = (strokes, more) => [...new Set(strokes.map((s) => s.w))].map((w) => line(strokes.filter((s) => s.w === w).map((s) => smooth(s.pts)).join(''), CUT, w + more)).join('');
 
 export async function start(root) {
   const { crayons, doodle, models, places, scenes } = ART.draw;
@@ -252,6 +261,7 @@ export async function start(root) {
       if (mode === 'paint') {
         world.setAttribute('opacity', 1); fade(desk, 1, 0, 400).then(() => desk.remove());
         world.append(board); pad.remove();
+        for (const c of cells) c.g.innerHTML = bake(strokes.filter((s) => s.space === c));
         await settle(board, 900, (t) => fitIn(w, h, t ? [14, 120, 716, 800] : [40, 94, 1053, 552]));
         // 칠하는 동안에는 가려져 있던 자리도 종이 색이라 움직여도 빈틈이 보이지 않는다
         parts.forEach(({ inner, how, k, i }) => { if (how) live(inner, 1 / k, (t) => MOVES[how](t, Math.min(1, t / 1.5), i, 1 / k, w)); });
@@ -260,7 +270,7 @@ export async function start(root) {
         await fade(world, 0, 1, 700);
         ground.remove(); desk.remove(); board.remove();
       }
-      const tell = caption(world); tell(hello.replace('우와! ', '우와, ')); say(hello);
+      const tell = caption(world); tell(hello); say(hello);
       chrome(world, { line: look.line, plain: true, ...(mode === 'paint' ? { panel: '#e4ebe2' } : {}) });
       const skip = new Promise((next) => {
         const b = seat(put(world, `<circle r="54" fill="transparent"/><circle cy="5" r="44" fill="#4a6656"/><circle r="44" fill="#5f7f6c"/>${line('M-20 2L-6 16L21 -14', '#fbf8ee', 9)}`), (t) => (t ? [662, 948] : [1030, 688]));
@@ -275,8 +285,7 @@ export async function start(root) {
       const all = seat(el('g', {}, world), (t) => fitIn(w, h, t ? [32, 140, 680, 740] : [93, 100, 947, 536]));
       const some = gather(strokes);
       for (const [i, s] of some.entries()) {
-        const g = put(all, underlay(s.strokes, 13)), cx = (s.x1 + s.x2) / 2, cy = (s.y1 + s.y2) / 2, bw = s.x2 - s.x1, bh = s.y2 - s.y1, u = Math.min(1, 9 / some.length + 0.3);
-        g.append(...s.strokes.map((q) => q.node));
+        const g = put(all, underlay(s.strokes, 13) + bake(s.strokes)), cx = (s.x1 + s.x2) / 2, cy = (s.y1 + s.y2) / 2, bw = s.x2 - s.x1, bh = s.y2 - s.y1, u = Math.min(1, 9 / some.length + 0.3);
         const f = (t, v, p = i) => Math.sin(t * v + p * 1.3);
         const squash = (t) => `translate(${cx} ${s.y2}) scale(${1 + f(t, 3) * 0.025} ${1 - f(t, 3) * 0.04}) translate(${-cx} ${-s.y2})`;
         live(g, 1, bw > w * 0.55 ? squash
@@ -299,7 +308,7 @@ export async function start(root) {
       const shares = help && tail ? strokes.map(share) : [], split = shares.some((v) => v > 0.75) && shares.every((v) => v > 0.75 || v < 0.3);
       if (!swim) { // 구경 나온 친구들과 그림자
         const pals = shuffle({ forest: ['squirrel', 'hedgehog', 'mouse'], farm: ['sheep', 'hen', 'cow'], winter: ['seal', 'reindeer', 'hare'] }[place]).slice(0, 2);
-        pals.forEach((who, i) => { const q = put(seat(el('g', {}, world), (t) => (t ? [i ? 640 : 104, 972, 1] : [i ? 1040 : 916, 596 + i * 24, 1])), home.cast[who][0]); live(q, 1, (t) => `translate(0 ${-Math.abs(Math.sin(t * 3 + i)) * 12})`); });
+        pals.forEach((who, i) => { const q = put(seat(el('g', {}, world), (t) => (t ? [i ? 552 : 104, 984, 1] : [i ? 1040 : 916, 596 + i * 24, 1])), home.cast[who][0]); live(q, 1, (t) => `translate(0 ${-Math.abs(Math.sin(t * 3 + i)) * 12})`); });
       }
       const spot = seat(el('g', {}, world), (t) => { const s = Math.min((t ? 440 : 380) / bh, (t ? 560 : 520) / bw); return [t ? 372 : swim ? 566 : 470, swim ? (t ? 520 : 350) + (bh * s) / 2 : t ? 880 : 616, s]; });
       const shade = swim ? null : put(spot, `<ellipse rx="${bw * 0.36}" ry="13" fill="#40544c" opacity=".2"/>`);
@@ -309,7 +318,7 @@ export async function start(root) {
       for (const [g, mine] of [[back, true], [body, false]]) {
         const sil = put(g, '', x, y, k), own = strokes.filter((_, i) => (split && shares[i] > 0.75) === mine);
         for (const n of solid) if (inTail(n) === mine) { const q = alone(n); for (const [a, v] of Object.entries({ fill: CUT, stroke: CUT, 'stroke-width': 16 / k, 'stroke-linejoin': 'round' })) q.setAttribute(a, v); sil.append(q); }
-        put(g, underlay(own, 14)); g.append(...own.map((s) => s.node));
+        put(g, underlay(own, 14) + bake(own));
       }
       // 눈을 안 그렸으면 눈만 붙여 준다
       const face = put(body, '', x, y, k), seen = strokes.flatMap((s) => dense(s, 6).map(wide));
