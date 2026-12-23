@@ -11,9 +11,10 @@ def test_orders_stay_in_range(page, cap):
     if cap == 15: assert all(sum(r[0]) <= 10 and sum(r[1]) > 10 and sum(r[2]) > 10 for r in rounds)
 
 def test_number_sentence_reads_naturally(page):
-    f = "async v => (await import('./js/games/market.js')).sentence(...v)"
+    f = "async v => (await import('./js/korean.js')).sentence(...v)"
     assert page.evaluate(f, [4, 3]) == '사 더하기 삼은 칠'
     assert page.evaluate(f, [6, 9]) == '육 더하기 구는 십오'
+    assert page.evaluate(f, [10, 10]) == '십 더하기 십은 이십'
 
 def basket(page): return ask(page, "return [...L.querySelectorAll('g')].filter(n=>n.pos&&n.pos.k===0.58).length")
 
@@ -70,3 +71,42 @@ def test_every_customer_fits_under_the_bubble(page):
         enter(page, 'market'); ready(page)
         tops = ask(page, "return [...L.children].filter(n=>n.pos&&n.pos.y===524).map(n=>n.pos.y+n.getBBox().y*n.pos.k)")
         assert len(tops) == 3 and min(tops) >= 395
+
+@pytest.mark.parametrize('cap', [5, 10, 20])
+def test_number_friends_stay_in_range(page, cap):
+    rounds = page.evaluate("async cap => { const { makeSums } = await import('./js/games/numbers.js'); return Array.from({ length: 1000 }, () => makeSums(cap)); }", cap)
+    for r in rounds:
+        assert len(r) == 4 and len({a + b for a, b in r}) == 4 and all(1 <= a <= 10 and 1 <= b <= 10 and a + b <= cap for a, b in r)
+        if cap == 20: assert sum(r[0]) <= 10 and all(a + b > 10 for a, b in r[1:])
+
+def test_number_friend_dropped_outside_goes_home_and_wrong_answer_can_be_retried(page):
+    fast(page, 4); enter(page, 'numbers'); ready(page); mark_done(page)
+    n, x, y = ask(page, "const f=L.querySelector('[data-friend]');f.id='f0';return [Number(f.dataset.friend),f.pos.x,f.pos.y]")
+    drag(page, (x, y - 30), (200, 660)); page.wait_for_timeout(500)
+    assert page.evaluate("(() => { const p = document.getElementById('f0').pos; return [p.x, p.y] })()") == pytest.approx([x, y])
+    total = ask(page, "return [...L.querySelectorAll('[data-friend]')].reduce((a,f)=>a+Number(f.dataset.friend),0)")
+    for i in (0, 1):
+        x, y = ask(page, "const p=L.querySelector('[data-friend]').pos;return [p.x,p.y]"); drag(page, (x, y - 30), (566, 500)); page.wait_for_timeout(1500)
+    answer(page, 1)
+    until(page, '() => {' + LAYER + f"return L.querySelectorAll('circle[r=\"15\"][stroke]').length === {total}}}")
+    assert ask(page, "return L.id") == 'done'
+    answer(page, total)
+    until(page, '() => {' + LAYER + "return L && L.id !== 'done'}")
+
+@pytest.mark.parametrize('level', [1, 2, 3])
+def test_blend_words_can_always_be_spelled(page, level):
+    rounds = page.evaluate("async n => { const { makeWord } = await import('./js/games/blend.js'); return Array.from({ length: 200 }, () => makeWord(n)); }", level)
+    for r in rounds:
+        code = [ord(s) - 0xac00 for s in r['word']]
+        assert len(code) == (3 if level == 3 else 2) and all(q % 28 == 0 for q in code)  # 받침 없음
+        need = {'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'[q % 588 // 28] for q in code} | (set() if level == 1 else {CHO[q // 588] for q in code})
+        assert need < set(r['letters']) and len(set(r['letters'])) == len(r['letters']) <= 11 and not set(r['letters']) & set('ㄲㄸㅃㅆㅉㅖㅘ')
+
+def test_blend_wrong_letter_goes_home(page):
+    enter(page, 'blend'); ready(page)
+    x, y = ask(page, "const h=L.querySelector('[data-hole]');return [Number(h.dataset.x),Number(h.dataset.y)]")
+    count = lambda: ask(page, "return L.querySelectorAll('[data-hole]').length")
+    before = count()
+    ch, hx, hy = ask(page, "const w=L.querySelector('[data-word]').dataset.word,c=0xac00,h=[...L.querySelectorAll('[data-hole]')].map(q=>q.dataset.hole),n=[...L.querySelectorAll('[data-letter]')].find(q=>!h.includes(q.dataset.letter));return [n.dataset.letter,n.pos.x,n.pos.y]")
+    drag(page, (hx, hy), (x, y)); page.wait_for_timeout(800)
+    assert count() == before and ask(page, f"const p=L.querySelector('[data-letter={ch}]').pos;return [p.x,p.y]") == pytest.approx([hx, hy])

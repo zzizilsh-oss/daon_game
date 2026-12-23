@@ -8,19 +8,23 @@ import * as stones from './games/stones.js';
 import * as mirror from './games/mirror.js';
 import * as cards from './games/cards.js';
 import * as hidden from './games/hidden.js';
+import * as numbers from './games/numbers.js';
 import * as market from './games/market.js';
+import * as blend from './games/blend.js';
 import * as sounds from './games/sounds.js';
 
-const SCENES = { home: pages.home, sleep: pages.sleep, end: pages.end, friends: friends.start, stones: stones.start, mirror: mirror.start, cards: cards.start, hidden: hidden.start, market: market.start, sounds: sounds.start };
+const SCENES = { home: pages.home, sleep: pages.sleep, end: pages.end, friends: friends.start, stones: stones.start, mirror: mirror.start, cards: cards.start, hidden: hidden.start, numbers: numbers.start, market: market.start, blend: blend.start, sounds: sounds.start };
 const GRACE = 180; // 시간이 다 돼도 하던 판은 이만큼(초) 마저 할 수 있다
 const isGame = (n) => !['home', 'sleep', 'end'].includes(n);
 let now = null, root = null;
+let stale = false; // 새 버전을 다 받았다. 놀이를 끊지 않고 첫 화면에서만 바꾼다.
 
 app.go = (name) => {
   if (name !== 'sleep' && name !== 'end') {
     if (session.ended) name = 'end';
     else if (session.over) name = 'sleep';
   }
+  if (name === 'home' && stale) { session.save(); location.reload(); return; }
   const old = root;
   dropTouch(); hush();
   now = name;
@@ -53,7 +57,14 @@ for (const t of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventLi
 
 app.go('home');
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
+  const updating = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!updating) return; // 처음 설치할 때는 이미 새 버전이다
+    stale = true;
+    if (now === 'home' && document.getElementById('adult').hidden) app.go('home');
+  });
+  const ready = navigator.serviceWorker.register('./sw.js').catch(() => null);
+  document.addEventListener('visibilitychange', async () => { if (!document.hidden) (await ready)?.update().catch(() => {}); });
   navigator.storage?.persist?.().catch(() => {});
 }
 if (['localhost', '127.0.0.1'].includes(location.hostname)) window.testing = { app, session, settings, setSpeed }; // 자동 점검용

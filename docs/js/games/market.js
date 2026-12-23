@@ -1,14 +1,9 @@
 // 마트 놀이: 손님이 부탁한 만큼 바구니에 담고 모두 몇 개인지 더한다. 돈이나 등급은 없고, 세 손님을 맞으면 문을 닫는다.
 import { ART } from '../art.js';
-import { put, el, move, glide, wiggle, wait, fade, touchable, onTap, shuffle, rand, settings, sound, say, line, text, nextTheme, INK } from '../core.js';
+import { put, el, move, glide, wiggle, wait, fade, touchable, onTap, shuffle, rand, settings, sound, say, line, text, nextTheme } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
-
-const COUNT = ['', '하나', '둘', '셋', '넷', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열하나', '열둘', '열셋', '열넷', '열다섯'];
-const BEFORE = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
-const SINO = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구', '십', '십일', '십이', '십삼', '십사', '십오'];
-const batchim = (s) => (s.charCodeAt(s.length - 1) - 0xac00) % 28 > 0;
-/** 4, 3 → "사 더하기 삼은 칠" */
-export const sentence = (a, b) => `${SINO[a]} 더하기 ${SINO[b]}${batchim(SINO[b]) ? '은' : '는'} ${SINO[a + b]}`;
+import { COUNT, BEFORE, sentence } from '../korean.js';
+import { numberTray, countTogether } from '../trays.js';
 
 /** 손님 셋의 주문. 답은 서로 다르고 정해 둔 수를 넘지 않는다. 15까지일 때도 첫 손님은 10 이하로 몸을 푼다. */
 export function makeOrders(cap) {
@@ -99,41 +94,23 @@ export function start(root) {
       const board = put(layer, '<rect x="850" y="430" width="252" height="146" rx="18" fill="#7f6a55"/><rect x="860" y="440" width="232" height="126" rx="12" fill="#4f625b"/>');
       [[a, 892, CHALK[0]], ['+', 930, '#e8e4d4'], [b, 968, CHALK[1]], ['=', 1006, '#e8e4d4']].forEach(([s, x, f]) => text(board, s, x, 520, 46, f));
       const blank = put(board, line('M1034 522h42', '#e8e4d4', 5, 'stroke-dasharray="1 10"'));
-      const tray = put(layer, '<rect x="60" y="648" width="1013" height="86" rx="26" fill="#9d8a6e"/><rect x="60" y="642" width="1013" height="86" rx="26" fill="#c9b797"/>');
-      fade(board, 0, 1); fade(tray, 0, 1);
-      say(`모두 몇 개일까?`);
-      let open = true, helped = null;
-      const gap = Math.min(96, 985 / cap);
-      for (let n = 1; n <= cap; n++) {
-        const w = Math.min(gap - 5, 68);
-        const tile = put(tray, `<rect x="${-gap / 2}" y="-42" width="${gap}" height="84" fill="transparent"/><rect x="${-w / 2}" y="-28" width="${w}" height="60" rx="16" fill="#8a7462"/><rect x="${-w / 2}" y="-33" width="${w}" height="60" rx="16" fill="#f1eadb"/>`, 566.5 + (n - (cap + 1) / 2) * gap, 685);
-        text(tile, n, 0, 12, 40);
-        tile.dataset.num = n;
-        onTap(tile, async () => {
-          if (n !== a + b) { // 틀리면 바구니를 함께 세어 본다
-            sound.soft(); wiggle(tile, 5);
-            if (!helped) { helped = el('g', { 'pointer-events': 'none' }, layer); countTogether(helped); }
-            return;
-          }
-          open = false;
-          helped?.remove(); blank.remove();
-          text(board, n, 1056, 520, 46, '#f3e3b4');
-          sound.good(); say(`${sentence(a, b)}. 고마워!`);
-          await wiggle(customer, 5);
-          await wait(layer, 900);
-          if (round === 2) await close();
-          done();
-        }, () => open);
-      }
+      fade(board, 0, 1);
+      say('모두 몇 개일까?');
+      let help = null;
+      numberTray(layer, cap, (n) => {
+        if (n !== a + b) { help ??= countTogether(layer, order.flatMap((o) => o.got)); return false; } // 틀리면 바구니를 함께 세어 본다
+        help?.remove(); blank.remove();
+        text(board, n, 1056, 520, 46, '#f3e3b4');
+        sound.good(); say(`${sentence(a, b)}. 고마워!`);
+        leave();
+        return true;
+      });
     }
-    async function countTogether(g) {
-      const items = order.flatMap((o) => o.got);
-      say(`같이 세어 볼까? ${items.map((_, i) => COUNT[i + 1]).join(', ')}`);
-      for (const [i, item] of items.entries()) {
-        const n = put(g, '<circle r="15" fill="#fbf7ea" stroke="#8a7462" stroke-width="2.5"/>', item.pos.x, item.pos.y - 4);
-        text(n, i + 1, 0, 7, 20, INK);
-        await wait(n, 420);
-      }
+    async function leave() {
+      await wiggle(customer, 5);
+      await wait(layer, 900);
+      if (round === 2) await close();
+      done();
     }
     /** 마지막 손님이 가면 가게 문을 내린다. */
     async function close() {

@@ -1,4 +1,5 @@
 """하루 놀이 시간, 자러 가기, 어른 설정, 오프라인"""
+import re
 from play import *
 
 def test_time_up_goes_to_sleep_then_end_and_stays(page):
@@ -76,3 +77,22 @@ def test_more_minutes_after_the_end_continues_today(page):
     page.evaluate("testing.session.used = 700; testing.session.ended = true; testing.app.go('end')")
     page.wait_for_timeout(500); tap(page, 1070, 62); solve_quiz(page); page.click('.more'); page.click('.close')
     assert scene(page) == 'home' and page.evaluate('testing.session.used') == 700
+
+def test_new_version_arrives_without_losing_settings_or_play(context, tmp_path):
+    import shutil
+    from conftest import Server, SITE
+    site = tmp_path / 'docs'; shutil.copytree(SITE, site); s = Server(site)
+    def publish(old, new, version):
+        f = site / 'js/home.js'; f.write_text(f.read_text().replace(old, new))
+        f = site / 'sw.js'; f.write_text(re.sub(r"calm-play-[0-9a-z]+'", f"calm-play-{version}'", f.read_text(), count=1))
+    pg = context.new_page(); pg.goto(s.url); until(pg, 'Boolean(window.testing && navigator.serviceWorker.controller)')
+    pg.evaluate("async () => { const { settings, saveSettings } = await import('./js/core.js'); settings.cards = 24; settings.name = '하늘'; saveSettings(); }")
+    publish('뭐 하고 놀까?', '무엇을 할까?', 'second')
+    pg.goto(s.url); until_reloaded(pg, "document.getElementById('stage').textContent.includes('하늘아, 무엇을 할까?')")  # 열어 둔 첫 화면에서 스스로 바뀐다
+    until_reloaded(pg, 'Boolean(window.testing)'); assert pg.evaluate('testing.settings.cards') == 24
+    pg.wait_for_timeout(500); enter(pg, 'cards'); publish('무엇을 할까?', '어서 와!', 'third')
+    pg.evaluate("async () => { await (await navigator.serviceWorker.ready).update(); }")
+    until(pg, "caches.keys().then(k => k.join() === 'calm-play-third')"); pg.wait_for_timeout(500)
+    assert scene(pg) == 'cards'  # 하던 놀이는 끊지 않는다
+    tap(pg, 62, 62); until_reloaded(pg, "document.getElementById('stage').textContent.includes('하늘아, 어서 와!')")
+    s.stop()

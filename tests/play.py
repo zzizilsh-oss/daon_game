@@ -10,6 +10,18 @@ def until(pg, js, timeout=15):
         pg.wait_for_timeout(25)
 
 
+def until_reloaded(pg, js, timeout=15):
+    """화면이 스스로 다시 열리는 동안에도 조건을 기다린다"""
+    from playwright.sync_api import Error
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            if pg.evaluate(js): return
+        except Error: pass  # 다시 여는 중
+        pg.wait_for_timeout(50)
+    raise AssertionError(f'시간 초과: {js}')
+
+
 def scene(pg): return pg.evaluate("document.getElementById('stage').dataset.scene")
 def fast(pg, v=30): pg.evaluate('v => testing.setSpeed(v)', v)
 def configure(pg, **kw): pg.evaluate('kw => Object.assign(testing.settings, kw)', kw)
@@ -74,8 +86,7 @@ def hidden(pg):
 def market(pg):
     for name, n, x, y in ask(pg, "return [...L.querySelectorAll('[data-want]')].map(w=>{const c=L.querySelector(`[data-crate=${w.dataset.want}]`).pos;return [w.dataset.want,Number(w.dataset.n),c.x,c.y]})"):
         for _ in range(n): drag(pg, (x, y), (610, 540)); pg.wait_for_timeout(50)
-    until(pg, '() => {' + LAYER + "return Boolean(L.querySelector('[data-num]'))}")
-    tap(pg, *ask(pg, "const n=[...L.querySelectorAll('[data-want]')].reduce((a,w)=>a+Number(w.dataset.n),0);const p=L.querySelector(`[data-num='${n}']`).pos;return [p.x,p.y]"))
+    answer(pg, ask(pg, "return [...L.querySelectorAll('[data-want]')].reduce((a,w)=>a+Number(w.dataset.n),0)"))
 
 
 CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'
@@ -89,8 +100,27 @@ def sounds(pg):
             pg.wait_for_timeout(60)
 
 
-PLAY = dict(friends=friends, stones=stones, mirror=mirror, cards=cards, hidden=hidden, market=market, sounds=sounds)
-ROUNDS = dict(friends=3, stones=3, mirror=3, cards=2, hidden=2, market=3, sounds=3)
+def answer(pg, n):
+    until(pg, '() => {' + LAYER + "return Boolean(L.querySelector('[data-num]'))}")
+    tap(pg, *ask(pg, f"const p=L.querySelector(`[data-num='{n}']`).pos;return [p.x,p.y]"))
+
+
+def numbers(pg):
+    pair = ask(pg, "return [...L.querySelectorAll('[data-friend]')].map((f,i)=>{f.id='nf'+i;return Number(f.dataset.friend)})")
+    for i in (0, 1):
+        x, y = ask(pg, f"const p=document.getElementById('nf{i}').pos;return [p.x,p.y]")
+        drag(pg, (x, y - 30), (566, 500))
+        until(pg, '() => {' + LAYER + f"return L.querySelectorAll('[data-block]').length === {sum(pair[:i + 1])}}}"); pg.wait_for_timeout(150)
+    answer(pg, sum(pair))
+
+
+def blend(pg):
+    for want, x, y in ask(pg, "return [...L.querySelectorAll('[data-hole]')].map(h=>[h.dataset.hole,Number(h.dataset.x),Number(h.dataset.y)])"):
+        drag(pg, ask(pg, f"const p=L.querySelector('[data-letter={want}]').pos;return [p.x,p.y]"), (x, y)); pg.wait_for_timeout(60)
+
+
+PLAY = dict(friends=friends, stones=stones, mirror=mirror, cards=cards, hidden=hidden, numbers=numbers, market=market, blend=blend, sounds=sounds)
+ROUNDS = dict(friends=3, stones=3, mirror=3, cards=2, hidden=2, numbers=4, market=3, blend=4, sounds=3)
 
 
 def solve_quiz(pg):

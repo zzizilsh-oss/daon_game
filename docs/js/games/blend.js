@@ -1,0 +1,67 @@
+// 글자 합치기: 자음 친구와 모음 친구가 한집에 들어가면 글자가 된다. 받침 없는 낱말만 쓴다.
+import { ART } from '../art.js';
+import { put, glide, wiggle, wait, onTap, shuffle, settings, sound, say, line, text, nextTheme } from '../core.js';
+import { chrome, playRounds } from '../ui.js';
+import { initial, vowel, isVowel, BASIC_CONSONANTS, BASIC_VOWELS } from '../korean.js';
+import { letterFriend, letterTray } from '../trays.js';
+
+/** 1은 모음만, 2는 두 글자 낱말, 3은 세 글자 낱말 */
+export function makeWord(level) {
+  const { blendWords, blendLong } = ART.learn;
+  const word = level === 3 ? nextTheme('blend-long', blendLong) : nextTheme('blend-word', blendWords);
+  const fill = (need, all, size) => shuffle([...need, ...shuffle(all.filter((c) => !need.includes(c))).slice(0, Math.max(0, size - need.length))]);
+  const c = [...new Set([...word].map(initial))], v = [...new Set([...word].map(vowel))];
+  return { word, letters: [...(level === 1 ? [] : fill(c, BASIC_CONSONANTS, level === 3 ? 5 : 4)), ...fill(v, BASIC_VOWELS, level === 1 ? 6 : level === 3 ? 5 : 4)] };
+}
+
+export function start(root) {
+  const look = ART.learn.blend[nextTheme('blend', ART.learn.blend)];
+  const bodyOf = (ch) => (isVowel(ch) ? look.vowel : look.consonant);
+  playRounds(root, 4, (layer, round) => new Promise((done) => {
+    const level = settings.blend, { word, letters } = makeWord(level);
+    put(layer, look.bg);
+    chrome(layer, { line: look.line });
+    const card = put(layer, '<rect x="456" y="110" width="221" height="156" rx="28" fill="#8a7462"/><rect x="456" y="104" width="221" height="156" rx="28" fill="#fbf7ea"/>');
+    const art = put(card, ART.learn.blendWords[word] ?? ART.learn.blendLong[word], 566.5, 182, 1.5);
+    card.dataset.word = word;
+    onTap(card, () => { wiggle(art, 3); say(word); });
+
+    const slots = [];
+    [...word].forEach((syllable, i) => {
+      const x = 566.5 + (i - (word.length - 1) / 2) * (word.length === 3 ? 336 : 473);
+      const house = put(layer, `<path d="M-164 372L0 ${word.length === 3 && i === 1 ? 300 : 288}L164 372Z" fill="${look.roofs[i]}"/><rect x="-146" y="366" width="292" height="222" rx="16" fill="#f1eadb"/>`, x, 0);
+      const flat = 'ㅗㅛㅜㅠㅡ'.includes(vowel(syllable)); // 가로 모음은 자음 아래에 앉는다
+      const places = flat ? [[-62, 420, 0.7], [-62, 524, 0.7]] : [[-66, 452, 0.94], [64, 452, 0.94]];
+      const mine = [initial(syllable), vowel(syllable)].map((want, j) => {
+        const [sx, y, k] = places[j], s = { want, syllable, house, x, sx, y, k, flat, full: false };
+        if (j === 0 && level === 1) { s.full = true; letterFriend(house, bodyOf(want), want, sx, y, k); } else {
+          s.hole = put(house, `<rect x="-52" y="-58" width="104" height="116" rx="28" fill="none" stroke="${j ? look.ink[1] : look.ink[0]}" stroke-width="5" stroke-dasharray="2 12" stroke-linecap="round"/>`, sx, y, k);
+          Object.assign(s.hole.dataset, { hole: want, x: x + sx, y });
+        }
+        return s;
+      });
+      const dots = put(house, line('M-18 0h36', '#a9b0a0', 6, 'stroke-dasharray="1 11"'), flat ? 72 : 0, flat ? 480 : 556);
+      mine.forEach((s) => { s.mates = mine; s.dots = dots; });
+      slots.push(...mine);
+    });
+
+    // 집만 맞으면 자음은 자음 자리, 모음은 모음 자리로 알아서 들어간다
+    letterTray(layer, letters, bodyOf, look.tray, (ch, p) => {
+      const s = slots.find((q) => !q.full && q.want === ch && Math.abs(p.x - q.x) < 160 && p.y > 300 && p.y < 610);
+      if (s) settle(s, ch, p);
+      return Boolean(s);
+    });
+    async function settle(s, ch, p) {
+      s.full = true;
+      s.hole.remove();
+      const n = letterFriend(s.house, bodyOf(ch), ch, p.x - s.x, p.y, 0.8);
+      const made = s.mates.every((q) => q.full), last = slots.every((q) => q.full);
+      sound.good();
+      if (made) { s.dots.remove(); say(last ? `${s.syllable}. ${word}!` : s.syllable); }
+      await glide(n, s.sx, s.y, s.k, 220);
+      if (made) text(s.house, s.syllable, s.flat ? 72 : 0, s.flat ? 508 : 574, s.flat ? 92 : 50);
+      if (last) { await wait(layer, 1100); done(); }
+    }
+    say(round === 0 ? `${word}! 자음 친구와 모음 친구를 한집에 넣어 주자.` : word);
+  }));
+}

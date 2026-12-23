@@ -11,8 +11,8 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 
 
 class Server:
-    def __init__(self):
-        self.httpd = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(SITE)))
+    def __init__(self, site=SITE):
+        self.httpd = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(site)))
         self.url = f'http://127.0.0.1:{self.httpd.server_port}/'
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
     def stop(self): self.httpd.shutdown(); self.httpd.server_close()

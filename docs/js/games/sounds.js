@@ -1,11 +1,9 @@
 // 초성 찾기: 그림의 이름을 떠올리고 글자마다 첫소리 친구를 넣는다.
 import { ART } from '../art.js';
-import { put, el, move, glide, wiggle, wait, touchable, onTap, shuffle, settings, sound, say, line, text, nextTheme } from '../core.js';
+import { put, glide, wiggle, wait, onTap, shuffle, settings, sound, say, line, text, nextTheme } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
-
-const INITIALS = [...'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'];
-const NAMES = { ㄱ: '기역', ㄴ: '니은', ㄷ: '디귿', ㄹ: '리을', ㅁ: '미음', ㅂ: '비읍', ㅅ: '시옷', ㅇ: '이응', ㅈ: '지읒', ㅊ: '치읓', ㅋ: '키읔', ㅌ: '티읕', ㅍ: '피읖', ㅎ: '히읗' };
-export const initial = (syllable) => INITIALS[Math.floor((syllable.charCodeAt(0) - 0xac00) / 588)];
+import { initial, BASIC_CONSONANTS } from '../korean.js';
+import { letterFriend, letterTray } from '../trays.js';
 
 /** 카드에 쓸 낱말과 글자 친구. 최근에 나온 낱말은 한 바퀴 돌 때까지 다시 나오지 않는다. */
 export function makeRound(count) {
@@ -17,7 +15,7 @@ export function makeRound(count) {
   }
   const need = [...new Set(chosen.flatMap((w) => [...w].map(initial)))];
   const size = Math.max({ 2: 6, 3: 8, 4: 10 }[count], need.length + 2);
-  const extra = shuffle(Object.keys(NAMES).filter((ch) => !need.includes(ch))).slice(0, size - need.length);
+  const extra = shuffle(BASIC_CONSONANTS.filter((ch) => !need.includes(ch))).slice(0, size - need.length);
   return { words: shuffle(chosen), letters: shuffle([...need, ...extra]) };
 }
 
@@ -27,11 +25,6 @@ export function start(root) {
     const count = settings.sounds, { words, letters } = makeRound(count);
     put(layer, look.bg);
     chrome(layer, { line: look.line });
-    const friend = (parent, ch, x, y, k) => {
-      const n = put(parent, look.body, x, y, k);
-      text(n, ch, 0, 44, 72, '#f6f8f0');
-      return n;
-    };
     const wide = count === 4 ? 244 : 300, gap = count === 4 ? 266 : 354;
     const slots = [];
     words.forEach((word, i) => {
@@ -51,35 +44,15 @@ export function start(root) {
       slots.push(...mine);
     });
 
-    put(layer, `<rect x="76" y="630" width="981" height="100" rx="26" fill="${look.tray[0]}"/><rect x="76" y="622" width="981" height="100" rx="26" fill="${look.tray[1]}"/>`);
-    const front = el('g', {}, layer);
-    const pitch = Math.min(132, 950 / letters.length);
-    letters.forEach((ch, i) => {
-      const hx = 566.5 + (i - (letters.length - 1) / 2) * pitch, hy = 676, k = 0.62;
-      const n = friend(front, ch, hx, hy, k);
-      n.insertAdjacentHTML('afterbegin', `<rect x="${-pitch / 2 / k}" y="-74" width="${pitch / k}" height="150" fill="transparent"/>`);
-      n.dataset.letter = ch;
-      let free = true;
-      touchable(n, {
-        enabled: () => free,
-        tap: () => { sound.soft(); say(NAMES[ch]); wiggle(n, 5); },
-        start: () => { front.append(n); sound.soft(); },
-        move: (p) => move(n, p.x, p.y - 18, 0.8),
-        end: async (p, cancelled) => {
-          free = false;
-          const near = cancelled ? [] : slots.filter((s) => !s.full && Math.abs(p.x - s.x) < s.step / 2 + 14 && Math.abs(p.y - 18 - s.y) < 105).sort((a, b) => Math.abs(p.x - a.x) - Math.abs(p.x - b.x));
-          const s = near[0];
-          if (s?.want === ch) {
-            s.full = true;
-            settle(s, ch, p); // 글자 친구는 다시 쓸 수 있게 쟁반에 새로 나온다
-            move(n, hx, hy, k);
-          } else await glide(n, hx, hy, k, 450);
-          free = true;
-        },
-      });
+    letterTray(layer, letters, () => look.body, look.tray, (ch, p) => {
+      const s = slots.filter((q) => !q.full && Math.abs(p.x - q.x) < q.step / 2 + 14 && Math.abs(p.y - q.y) < 105).sort((a, b) => Math.abs(p.x - a.x) - Math.abs(p.x - b.x))[0];
+      if (s?.want !== ch) return false;
+      s.full = true;
+      settle(s, ch, p);
+      return true;
     });
     async function settle(s, ch, p) {
-      const n = friend(s.card, ch, p.x - (s.x - s.sx), p.y - 18, 0.8);
+      const n = letterFriend(s.card, look.body, ch, p.x - (s.x - s.sx), p.y, 0.8);
       s.hole.remove(); s.mark.remove();
       const whole = s.mates.every((q) => q.full), last = slots.every((q) => q.full);
       sound.good(); say(whole ? `${s.syllable}. ${s.word}!` : s.syllable);

@@ -12,7 +12,9 @@ const GAMES = [
   ['mirror', '거울 꽃밭', () => ART.mirror.garden.bg + [[350, 330, 0], [460, 330, 4], [674, 330, 4], [784, 330, 0], [350, 460, 2], [460, 460, 1], [674, 460, 1], [784, 460, 2]].map(([x, y, k]) => at(ART.mirror.garden.kinds[k], x, y)).join('') + at(ART.mirror.garden.guide, 566, 330, 1.3), 300, 240, 532],
   ['cards', '짝꿍 카드', () => ART.bg.table + [['#f1eadb', 'bear'], ['#6f8f93'], ['#6f8f93'], ['#f1eadb', 'bear']].map(([f, who], i) => at(`<rect x="-90" y="-66" width="180" height="132" rx="18" fill="${f}"/>` + (who ? at(face(who), 0, 52, 0.88) : ART.petals), 400 + (i % 2) * 196, 300 + Math.floor(i / 2) * 148)).join(''), 292, 226, 412],
   ['hidden', '숨은그림', () => ART.hidden.village.bg, 380, 180, 400],
+  ['numbers', '숫자 친구', () => ART.learn.numbers.looks.meadow.bg + at(ART.learn.numbers.friends[3], 496, 418, 1.25) + at(ART.learn.numbers.friends[4], 610, 540, 1.25), 370, 316, 400],
   ['market', '마트 놀이', () => ART.learn.shops.grocery.bg + ['apple', 'carrot', 'strawberry', 'milk'].map((n, i) => [-40, 0, 40].map((dx) => at(ART.learn.goods[n][2], 446 + (i % 2) * 174 + dx, 168 + Math.floor(i / 2) * 152, 0.62)).join('') + at(ART.learn.crate, 446 + (i % 2) * 174, 190 + Math.floor(i / 2) * 152)).join('') + at(face('bear'), 440, 522, 0.95) + at(ART.learn.basket, 640, 512, 0.6), 350, 262, 400],
+  ['blend', '글자 합치기', () => ART.learn.blend.meadow.bg + `<path d="M402 372L566 288L730 372Z" fill="${ART.learn.blend.meadow.roofs[0]}"/><rect x="420" y="366" width="292" height="222" fill="#f1eadb"/>` + [['consonant', 'ㄴ', 500], ['vowel', 'ㅏ', 632]].map(([b, ch, x]) => at(`${ART.learn.blend.meadow[b]}<text y="44" font-size="72" fill="#f6f8f0" text-anchor="middle">${ch}</text>`, x, 456)).join(''), 376, 272, 380],
   ['sounds', '초성 찾기', () => ART.learn.letters.sky.bg + at(ART.learn.words['나비'], 566, 322, 1.35) + ['ㄴ', 'ㅂ'].map((ch, i) => at(`${ART.learn.letters.sky.body}<text y="44" font-size="72" fill="#f6f8f0" text-anchor="middle">${ch}</text>`, 506 + i * 120, 436)).join(''), 386, 266, 360],
 ];
 export function home(root) {
@@ -21,13 +23,13 @@ export function home(root) {
   text(root, who ? `${who}, 뭐 하고 놀까?` : '오늘은 뭐 하고 놀까?', 566.5, 150, 40);
   sunTrack(root);
   lockButton(root);
-  const w = 220, h = 150;
+  const w = 180, h = 128;
   GAMES.forEach((game, i) => {
-    const top = i < 4, x = (top ? 72.5 : 200.5) + (i - (top ? 0 : 4)) * 256, y = top ? 196 : 446;
+    const top = i < 5, x = (top ? 64.5 : 167.5) + (i - (top ? 0 : 5)) * 206, y = top ? 186 : 410; // 윗줄은 놀이, 아랫줄은 숫자와 한글
     const [id, label, art, vx, vy, vw] = game;
-    const b = put(root, `<rect x="-10" y="-4" width="${w + 20}" height="${h + 62}" rx="28" fill="#93ab90"/><rect x="-10" y="-10" width="${w + 20}" height="${h + 62}" rx="28" fill="#f1eadb"/>`
+    const b = put(root, `<rect x="-8" y="-3" width="${w + 16}" height="${h + 56}" rx="28" fill="#93ab90"/><rect x="-8" y="-8" width="${w + 16}" height="${h + 56}" rx="28" fill="#f1eadb"/>`
       + `<clipPath id="c${i}"><rect width="${w}" height="${h}" rx="20"/></clipPath><g clip-path="url(#c${i})"><svg width="${w}" height="${h}" viewBox="${vx} ${vy} ${vw} ${(vw * h) / w}">${art()}</svg></g>`, x, y);
-    text(b, label, w / 2, h + 36, 27);
+    text(b, label, w / 2, h + 33, 25);
     b.dataset.game = id;
     onTap(b, () => { sound.soft(); app.go(id); });
   });
