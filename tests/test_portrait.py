@@ -72,11 +72,11 @@ def test_turning_keeps_what_is_done(page):
     enter(page, 'hidden'); ready(page)
     spots = ask(page, "return [...L.querySelectorAll('[data-item]')].map(at)")
     for s in spots[:3]: tap(page, *s)
-    ticks = lambda: ask(page, "return L.querySelectorAll('[fill=\"#6f927a\"]').length")
-    n = ticks(); assert n >= 3
-    turn(page); assert ticks() == n
+    left = lambda: ask(page, "return L.querySelectorAll('[data-find]').length")
+    page.wait_for_timeout(200); n = left(); assert n <= len(spots) - 3  # 찾은 물건은 목록에서 사라진다
+    turn(page); assert left() == n
     for x, y in ask(page, "return [...L.querySelectorAll('[data-item]')].map(at)")[3:6]: tap(page, x, y)
-    assert ticks() == n + 3
+    page.wait_for_timeout(200); assert left() == n - 3
     turn(page)
 
     enter(page, 'mirror'); ready(page)

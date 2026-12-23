@@ -1,6 +1,6 @@
 // 숨은그림: 빽빽한 장면에서 아래 쟁반의 물건을 찾는다.
 import { ART } from '../art.js';
-import { put, el, onTap, shuffle, rand, settings, sound, say, line, nextTheme, tween, wiggle, seat, either, adapt, W } from '../core.js';
+import { put, el, onTap, shuffle, rand, settings, sound, say, nextTheme, tween, fade, wiggle, seat, either, adapt, W } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
 import { SAY } from '../lines.js';
 import { stories } from '../stories.js';
@@ -23,16 +23,19 @@ export function start(root) {
     const slots = shuffle(scene.slots.filter((s) => clear(s, flip)));
     const things = el('g', {}, layer), rings = el('g', { 'pointer-events': 'none' }, layer);
     chrome(layer, { line: '#97b09c', sun: '#d9a85c', panel: '#e4ebe2', plain: true });
-    const step = 880 / names.length, k0 = Math.min(0.72, step / 92), pitch = Math.min(210, 1000 / (names.length / 2));
+    const step = 880 / names.length, wide = Math.min(94, step - 7), k0 = Math.min(0.9, wide / 102), pitch = Math.min(210, 1000 / (names.length / 2));
     const tallTray = (i) => [i % 2 ? 701 : 43, 176 + pitch * Math.floor(i / 2)];
-    either(layer, '<rect x="118" y="632" width="898" height="102" rx="26" fill="#9d8a6e"/><rect x="118" y="624" width="898" height="102" rx="26" fill="#e4d9c0"/>',
-      names.map((_, i) => { const [x, y] = tallTray(i); return `<rect x="${x - 36}" y="${y - 46}" width="72" height="92" rx="18" fill="#d3c4a3"/>`; }).join(''));
+    either(layer, '<rect x="118" y="632" width="898" height="102" rx="26" fill="#54442f"/><rect x="118" y="624" width="898" height="102" rx="26" fill="#7a6249"/>', '');
+    // 찾을 물건은 밝은 카드에 진한 테두리로 보여 주고, 찾으면 카드째 사라진다
+    const card = (w, h, edge) => `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="16" fill="#fffaf0" stroke="${edge}" stroke-width="3.5"/>`;
     let left = names.length, last = Date.now();
     const todo = new Map();
     names.forEach((name, i) => {
       const [sx, y, k, rot] = slots[i], x = flip ? W - sx : sx;
       const tx = 127 + step * (i + 0.5);
-      const icon = seat(put(layer, `<rect x="-52" y="-60" width="104" height="120" fill="transparent"/><g>${ART.items[name]}</g>`), (t) => (t ? [...tallTray(i), 0.68] : [tx, 676, k0]));
+      const icon = seat(el('g', {}, layer), (t) => (t ? tallTray(i) : [tx, 675]));
+      icon.dataset.find = name;
+      either(icon, card(wide, 88, '#54442f') + `<g transform="scale(${k0})">${ART.outlines[name]}${ART.items[name]}</g>`, card(78, 98, '#7a6249') + `<g transform="scale(.7)">${ART.outlines[name]}${ART.items[name]}</g>`);
       onTap(icon, () => { say(ART.itemNames[name]); wiggle(icon, 5); });
       const n = put(things, `<g transform="scale(${k})"><g opacity=".55">${ART.outlines[name]}</g>${ART.items[name]}</g><circle r="32" fill="transparent"/>`);
       seat(n, (t) => [...(t ? tallAt(x, y) : [x, y]), 1, rot]);
@@ -44,8 +47,8 @@ export function start(root) {
         const c = el('circle', { r: 0, fill: 'none', stroke: '#fbf4e2', 'stroke-width': 5 }, rings);
         adapt(c, (t) => { const [cx, cy] = t ? tallAt(x, y) : [x, y]; c.setAttribute('cx', cx); c.setAttribute('cy', cy); });
         tween(c, 350, (t) => c.setAttribute('r', 30 * t));
-        icon.children[1].setAttribute('opacity', 0.38);
-        seat(put(icon, `<circle r="12" fill="#6f927a"/>` + line('M-5 0l4 4.5l7 -8', '#fffaf0', 3.6)), (t) => (t ? [30, -50, 1.5] : [Math.min(24, step / 2 - 10) / k0, -30 / k0, 1 / k0]));
+        icon.setAttribute('pointer-events', 'none');
+        fade(icon, 1, 0, 450).then(() => icon.remove());
         if (!left) done();
       }, () => todo.has(name));
     });
