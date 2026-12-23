@@ -101,7 +101,7 @@ export function tween(n, ms, step) {
     let t = 0, last = performance.now();
     const tick = (now) => {
       if (!n.isConnected) return;
-      if (!paused) t += Math.min(now - last, 60) * speed;
+      if (!paused) t += Math.max(0, Math.min(now - last, 60)) * speed; // 첫 프레임의 시각은 시작한 때보다 조금 이를 수 있다
       last = now;
       step(ease(Math.min(t / ms, 1)));
       if (t >= ms) done(); else requestAnimationFrame(tick);
