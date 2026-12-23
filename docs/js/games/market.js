@@ -1,6 +1,6 @@
-// 마트 놀이: 손님이 부탁한 물건을 부탁한 수만큼 세어 바구니에 담는다. 합계는 묻지 않는다. 돈이나 등급은 없고, 세 손님을 맞으면 문을 닫는다.
+// 마트 놀이: 손님이 부탁한 물건을 그림만큼 세어 바구니에 담는다. 합계는 묻지 않는다. 돈이나 등급은 없고, 세 손님을 맞으면 문을 닫는다.
 import { ART } from '../art.js';
-import { put, el, move, glide, wiggle, wait, touchable, onTap, shuffle, rand, pick, settings, sound, say, line, text, nextTheme, seat, settle, either, local } from '../core.js';
+import { put, el, move, glide, wiggle, wait, touchable, onTap, shuffle, rand, pick, settings, sound, say, line, fade, nextTheme, seat, settle, either, local } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
 import { SAY, order as request } from '../lines.js';
 import { stories } from '../stories.js';
@@ -18,19 +18,19 @@ export function makeOrders(cap) {
   });
 }
 
-const COLORS = ['#b3776c', '#5f7f94', '#8a7a3f', '#84688c'];
 // 물건마다 바구니에 제 자리가 있어 묶음이 눈에 보인다 (바구니 가운데가 기준)
 const spot = (kinds, side, i) => ({ x: -172 + (344 / kinds) * (side + 0.5) + ((i % 3) - 1) * 28, y: -72 - Math.floor(i / 3) * 36 });
-/** 말풍선 속 자리: 두 가지면 두 줄, 더 많으면 두 칸씩. x는 그림, nx는 숫자, cx는 다 담았다는 표시 */
+/** 말풍선 속 칸의 가운데와 그림 크기: 두 가지면 두 줄, 더 많으면 두 칸씩. gap은 그림 사이, wide면 다섯 개를 한 줄로 놓는다 */
 const cell = (kinds, i, tall) => {
-  if (tall) {
-    if (kinds === 2) return { x: 424, nx: 540, cx: 636, cy: 0, y: 177 + i * 110, k: 1, size: 1.1, ck: 1 };
-    const x = kinds === 3 && i === 2 ? 476 : 380 + (i % 2) * 200;
-    return { x, nx: x + 68, cx: x + 108, cy: -28, y: 177 + Math.floor(i / 2) * 110, k: 0.92, size: 1.2, ck: 0.85 };
-  }
-  if (kinds === 2) return { x: 112, nx: 210, cx: 284, cy: 0, y: 196 + i * 102, k: 0.92, size: 1, ck: 1 };
-  const x = kinds === 3 && i === 2 ? 152 : 84 + (i % 2) * 140;
-  return { x, nx: x + 56, cx: x + 88, cy: -26, y: 196 + Math.floor(i / 2) * 102, k: 0.72, size: 1, ck: 0.8 };
+  const wide = kinds === 2 || (kinds === 3 && i === 2), row = kinds === 2 ? i : Math.floor(i / 2);
+  const x = tall ? 518 : 190, side = wide ? 0 : (i % 2 ? 1 : -1) * (tall ? 101 : 72);
+  return { wide, x: x + side, y: tall ? 173 + row * 116 : 172 + row * 120, gap: tall ? (wide ? 72 : 56) : (wide ? 52 : 43), k: tall ? (wide ? 0.82 : 0.56) : (wide ? 0.6 : 0.48) };
+};
+/** 물건 n개를 세기 쉽게 놓는 자리: 한 줄, 또는 셋씩 두 줄 */
+const row = (n, i, { wide, gap }) => {
+  if (wide || n < 4) return [(i - (n - 1) / 2) * gap, 0];
+  const top = Math.ceil(n / 2), up = i < top;
+  return [((up ? i : i - top) - ((up ? top : n - top) - 1) / 2) * gap, (up ? -0.5 : 0.5) * gap * (gap > 50 ? 0.94 : 1.04)];
 };
 const SHIFT = [-335, 262]; // 세로에서는 가게가 화면 가운데로 내려오고, 위에 손님과 주문서가 놓인다
 
@@ -53,15 +53,15 @@ export function start(root) {
 
     // 말풍선 주문서
     const bubble = put(layer, '');
-    either(bubble, '<path d="M250 344L268 398L296 344Z" fill="#fbf7ea"/><rect x="44" y="140" width="292" height="212" rx="30" fill="#fbf7ea"/>' + line(kinds === 2 ? 'M76 248H304' : 'M70 248H310' + (kinds === 4 ? 'M190 164V332' : 'M190 164V234'), '#e6dfca', 3),
+    either(bubble, '<path d="M250 344L268 398L296 344Z" fill="#fbf7ea"/><rect x="40" y="108" width="300" height="246" rx="30" fill="#fbf7ea"/>' + line(kinds === 2 ? 'M72 232H308' : 'M64 232H316' + (kinds === 4 ? 'M190 126V336' : 'M190 126V220'), '#e6dfca', 3),
       '<path d="M330 226L262 262L330 286Z" fill="#fbf7ea"/><rect x="316" y="116" width="404" height="230" rx="32" fill="#fbf7ea"/>' + line(kinds === 2 ? 'M348 231H690' : 'M348 231H690' + (kinds === 4 ? 'M520 138V326' : 'M520 138V224'), '#e6dfca', 3));
     order.forEach((o, i) => {
+      // 몇 개인지 숫자로 적지 않고 물건을 그만큼 그려 보고 셀 수 있게 한다
       const at = (t) => cell(kinds, i, t);
-      o.row = seat(put(bubble, goods[o.id][2]), (t) => { const c = at(t); return [c.x, c.y, c.k]; });
-      o.tick = (t) => { const c = at(t); return [c.cx, c.y + c.cy, c.ck]; };
+      o.row = seat(put(bubble, ''), (t) => [at(t).x, at(t).y]);
       Object.assign(o.row.dataset, { want: o.id, n: o.n });
-      const num = seat(put(bubble, ''), (t) => { const c = at(t); return [c.nx, c.y, c.size]; });
-      text(num, o.n, 0, 17, kinds === 2 ? 58 : 46, COLORS[i]);
+      for (let q = 0; q < o.n; q++) seat(put(o.row, goods[o.id][2]), (t) => [...row(o.n, q, at(t)), at(t).k]);
+      o.tick = (t) => [at(t).x, at(t).y, t ? 1.5 : 1.3];
     });
     const phrase = request(order.map((o) => [o.id, o.n]));
     onTap(bubble, () => say(...phrase));
@@ -88,7 +88,7 @@ export function start(root) {
       const finished = order.every((q) => q.got.length === q.n);
       if (finished) shopping = false;
       await glide(item, to.x, to.y, 0.54, 260);
-      if (count === o.n) seat(put(bubble, `<circle r="17" fill="#7f9f7f"/>${line('M-8 0l6 6l11 -12', '#fffaf0', 4.5)}`), o.tick);
+      if (count === o.n) { fade(o.row, 1, 0.3, 300); seat(put(bubble, `<circle r="17" fill="#7f9f7f"/>${line('M-8 0l6 6l11 -12', '#fffaf0', 4.5)}`), o.tick); }
       if (finished) { await wait(layer, 700); sound.good(); say(SAY.thanks); leave(); }
     }
 

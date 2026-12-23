@@ -1,5 +1,6 @@
 // 게임 화면에 공통으로 나오는 것: 해 길, 집 단추, 자물쇠, 라운드 진행
-import { el, put, line, text, onTap, session, settings, wait, fade, sound, say, hush, adapt, seat, either, view } from './core.js';
+import { ART } from './art.js';
+import { el, put, line, text, onTap, session, settings, wait, fade, sound, say, hush, adapt, seat, either, view, backdrop } from './core.js';
 
 export const app = { go: null, openAdult: null }; // main.js가 채운다
 
@@ -88,6 +89,37 @@ async function tell(root, story) {
   }
   await fade(layer, 1, 0, 300);
   layer.remove();
+}
+/** 무대 아래쪽 말풍선. 돌려준 함수로 말을 바꾼다. */
+export function caption(layer) {
+  const g = put(layer, '');
+  either(g, '<rect x="196" y="662" width="740" height="66" rx="26" fill="#8a7462"/><rect x="196" y="656" width="740" height="66" rx="26" fill="#fbf7ea"/>', '<rect x="42" y="1016" width="660" height="86" rx="30" fill="#8a7462"/><rect x="42" y="1010" width="660" height="86" rx="30" fill="#fbf7ea"/>');
+  const t = text(g, '', 0, 0, 29);
+  const fit = (tall) => { // 세로에서는 크게 쓰되 긴 말은 칸에 맞게 줄인다
+    const size = tall ? Math.min(33, 25 * 33 / Math.max(1, t.textContent.length)) : 29;
+    for (const [a, v] of Object.entries(tall ? { x: 372, y: 1065, 'font-size': size } : { x: 566, y: 699, 'font-size': size })) t.setAttribute(a, v);
+  };
+  adapt(g, fit);
+  g.setAttribute('pointer-events', 'none');
+  return (str) => { t.textContent = str; fit(view.tall); };
+}
+/** 놀이 방법 고르기. choices는 [이름, 글, 그림], 고른 이름을 돌려준다. */
+export function chooser(root, question, choices, size = 42) {
+  const layer = el('g', { opacity: 0 }, root);
+  backdrop(layer, ART.bg.meadow, { ky: 1.53 }); chrome(layer);
+  const title = seat(put(layer, ''), (t) => (t ? [372, 152, 0.95] : [566.5, 166, 1]));
+  text(title, question, 0, 0, 40);
+  return new Promise((go) => {
+    let picked = false;
+    choices.forEach(([mode, label, art], i) => {
+      const b = put(layer, `<rect x="-150" y="-131" width="300" height="346" rx="40" fill="#93ab90"/><rect x="-150" y="-139" width="300" height="346" rx="40" fill="#f1eadb"/>${art}`);
+      seat(b, (t) => (t ? [372, 306 + i * 290, 0.82] : [240 + i * 326.5, 345, 1]));
+      text(b, label, 0, 175, size);
+      b.dataset.mode = mode;
+      onTap(b, async () => { picked = true; sound.soft(); await fade(layer, 1, 0, 300); layer.remove(); go(mode); }, () => !picked);
+    });
+    fade(layer, 0, 1); say(question);
+  });
 }
 /** 정해진 판 수만 하고 첫 화면으로 돌아간다. '한 판 더' 권유는 없다. */
 export async function playRounds(root, total, round, story) {

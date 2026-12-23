@@ -1,0 +1,334 @@
+// 그림 그리기: 마음대로 그리거나, 완성 그림을 보고 그리거나, 배경까지 색칠한다. 다 그리면 그림이 살아 움직인다.
+// 그림은 선(점의 목록)으로만 들고 있고 어디에도 저장하거나 보내지 않는다.
+import { ART } from '../art.js';
+import { put, el, fade, wiggle, wait, touchable, onTap, everyFrame, settings, session, sound, say, line, text, nextTheme, backdrop, seat, settle, adapt, either, local, view, stage, shuffle } from '../core.js';
+import { chrome, playRounds, caption, chooser } from '../ui.js';
+import { SAY, copyStart, copyDone, paintStart, paintDone } from '../lines.js';
+import { stories, weather } from '../stories.js';
+
+const PAPER = '#fdfaf1', INKED = '#6b6157', DARK = '#33413f', CUT = '#fffdf5';
+const SIZES = { free: [13, 24, 40], copy: [10, 18, 30], paint: [20, 38, 64] }, WIPE = [16, 26, 40]; // 크레용 굵기와 지우개 반지름
+const WAKE_AT = 160; // 놀이 시간이 끝나고 이만큼(초) 지나면 그리던 그림을 깨워 마무리한다. 곧 자러 갈 시간(GRACE)이 되기 때문이다.
+let clips = 0;
+
+// ---------- 선 ----------
+const n1 = (v) => Math.round(v * 10) / 10;
+/** 점들을 부드럽게 잇는 길 */
+export function smooth(pts) {
+  const [a] = pts;
+  if (pts.length === 1) return `M${n1(a[0])} ${n1(a[1])}h.01`;
+  let d = `M${n1(a[0])} ${n1(a[1])}`;
+  for (let i = 1; i < pts.length - 1; i++) d += `Q${n1(pts[i][0])} ${n1(pts[i][1])} ${n1((pts[i][0] + pts[i + 1][0]) / 2)} ${n1((pts[i][1] + pts[i + 1][1]) / 2)}`;
+  return `${d}L${n1(pts.at(-1)[0])} ${n1(pts.at(-1)[1])}`;
+}
+/** 크레용 선 하나. 결을 살짝 얹는다. */
+function crayon({ pts, color, w }) {
+  const g = el('g'), d = smooth(pts);
+  g.innerHTML = line(d, color, w) + line(d, '#fff', w * 0.5, `opacity=".13" stroke-dasharray="${n1(w * 0.2)} ${n1(w * 0.5)}"`);
+  return g;
+}
+const redraw = (s) => { const d = smooth(s.pts); for (const p of s.node.childNodes) p.setAttribute('d', d); };
+/** 점 사이가 step보다 멀지 않게 그려진 길을 따라 다시 찍는다. */
+function dense(s, step) {
+  if (s.pts.length < 2) return s.pts;
+  const path = s.node.firstChild, all = path.getTotalLength(), n = Math.max(1, Math.ceil(all / step));
+  return Array.from({ length: n + 1 }, (_, i) => { const q = path.getPointAtLength((all * i) / n); return [q.x, q.y]; });
+}
+function toSegment([x, y], [ax, ay], [bx, by]) {
+  const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(x - ax - t * dx, y - ay - t * dy);
+}
+/** 지우개가 지나간 자리만 잘라 낸다. 닿지 않았으면 null, 닿았으면 남은 조각들 */
+export function wipe(s, q, r) {
+  const reach = r + s.w * 0.3;
+  if (!s.pts.some((p, i) => toSegment(q, s.pts[Math.max(0, i - 1)], p) < reach)) return null;
+  const left = [[]];
+  for (const p of dense(s, Math.min(6, r / 2))) if (Math.hypot(p[0] - q[0], p[1] - q[1]) < reach) left.push([]); else left.at(-1).push(p);
+  return left.filter((pts) => pts.length > 1).map((pts) => { const piece = { ...s, pts }; piece.node = crayon(piece); return piece; });
+}
+/** 가까이 있는 선끼리 묶는다. 묶음마다 따로 움직인다. */
+export function gather(strokes, gap = 30) {
+  const spots = strokes.map((s) => dense(s, 12)), root = strokes.map((_, i) => i), top = (i) => (root[i] === i ? i : (root[i] = top(root[i])));
+  const near = (i, j) => { const d = gap + (strokes[i].w + strokes[j].w) / 2; return spots[i].some(([x, y]) => spots[j].some(([u, v]) => Math.abs(x - u) < d && Math.hypot(x - u, y - v) < d)); };
+  for (let i = 0; i < strokes.length; i++) for (let j = 0; j < i; j++) if (top(i) !== top(j) && near(i, j)) root[top(i)] = top(j);
+  const sets = new Map();
+  strokes.forEach((s, i) => { const k = top(i); if (!sets.has(k)) sets.set(k, { strokes: [], x1: 1e9, y1: 1e9, x2: -1e9, y2: -1e9 }); const b = sets.get(k); b.strokes.push(s); for (const [x, y] of spots[i]) { b.x1 = Math.min(b.x1, x); b.x2 = Math.max(b.x2, x); b.y1 = Math.min(b.y1, y); b.y2 = Math.max(b.y2, y); } });
+  return [...sets.values()];
+}
+
+// ---------- 밑그림 ----------
+const leaves = (g) => [...g.querySelectorAll('path,rect,ellipse,circle')];
+const alone = (n) => { const q = n.cloneNode(); for (const a of ['stroke-dasharray', 'opacity']) q.removeAttribute(a); return q; };
+/** 그림 하나를 색칠할 칸으로 바꾼다. 칸마다 칠한 선이 그 칸 밖으로 나가지 않게 가둔다. */
+function lineArt(g, k, spot) {
+  const cells = [];
+  for (const n of leaves(g)) {
+    const fill = n.getAttribute('fill');
+    if (fill === 'none') { if (n.getAttribute('stroke-width') * k < 9) n.setAttribute('stroke', INKED); continue; }
+    if (fill === DARK) continue;
+    const b = n.getBBox();
+    if (Math.min(b.width, b.height) * k < 24) continue; // 손가락으로 칠하기에 너무 작은 것은 처음부터 칠해 둔다
+    const id = `cell${++clips}`, clip = el('clipPath', { id });
+    clip.append(alone(n)); n.before(clip);
+    n.setAttribute('fill', PAPER);
+    const paint = el('g', { 'clip-path': `url(#${id})` }), edge = alone(n);
+    for (const [a, v] of Object.entries({ fill: 'none', stroke: INKED, 'stroke-width': n1(3.4 / k), 'stroke-linejoin': 'round' })) edge.setAttribute(a, v);
+    n.after(paint, edge);
+    cells.push({ g: paint, shape: n, ...spot });
+  }
+  return cells;
+}
+/** 배경까지 있는 한 장면. 부분마다 따로 움직일 수 있게 묶는다. */
+export function scenery(g, parts, tall) {
+  return parts.map(({ move: how, ...at }, i) => {
+    const [x, y, k, art] = at[tall ? 'tall' : 'wide'], inner = put(put(g, '', x, y, k), art);
+    return { inner, how, k, i, cells: lineArt(inner, k, { ox: x, oy: y, k }) };
+  });
+}
+/** 보고 그릴 친구의 흐린 밑선. help는 2 진하게, 1 흐리게 */
+function dotted(g, k, help) {
+  for (const n of leaves(g)) {
+    const thin = n.getAttribute('fill') === 'none';
+    n.setAttribute('fill', thin ? 'none' : PAPER);
+    for (const [a, v] of Object.entries({ stroke: help === 2 ? '#8f8674' : '#b9b09d', 'stroke-width': n1((help === 2 ? 5 : 4) / k), 'stroke-dasharray': `.1 ${n1((help === 2 ? 11 : 13) / k)}`, 'stroke-linecap': 'round' })) n.setAttribute(a, v);
+  }
+}
+const fitIn = (w, h, [x, y, aw, ah], max = 9) => { const k = Math.min(aw / w, ah / h, max); return [x + (aw - w * k) / 2, y + (ah - h * k) / 2, k]; };
+
+// ---------- 살아 움직이기 ----------
+const MOVES = { // t는 지난 초, a는 0에서 1로 커지는 세기, i는 차례, u는 그 그림 안에서의 1픽셀
+  '': () => '',
+  spin: (t, a) => `rotate(${t * 14 * a})`,
+  drift: (t, a, i, u) => `translate(${Math.sin(t * 0.4 + i) * 30 * a * u} ${Math.sin(t * 0.9 + i) * 5 * a * u})`,
+  driftback: (t, a, i, u) => `translate(${-Math.sin(t * 0.4 + i) * 30 * a * u} 0)`,
+  sail: (t, a, i, u) => `translate(${Math.sin(t * 0.5) * 24 * a * u} ${Math.sin(t * 2) * 7 * a * u}) rotate(${Math.sin(t * 2 + 1) * 5 * a})`,
+  // 물결은 살짝 넓혀 움직인다. 좌우 끝에 칠하지 않은 틈이 드러나지 않는다
+  wave: (t, a, i, u, w) => `translate(${Math.sin(t * 1.3) * 19 * a - 0.03 * w * a} ${Math.sin(t * 2) * 5 * a}) scale(${1 + 0.06 * a} 1)`,
+  waveback: (t, a, i, u, w) => `translate(${-Math.sin(t * 1.2) * 19 * a - 0.03 * w * a} ${Math.sin(t * 1.7) * 5 * a}) scale(${1 + 0.06 * a} 1)`,
+  sway: (t, a, i) => `rotate(${Math.sin(t * 2 + i) * 6 * a})`,
+  hop: (t, a, i, u) => `translate(0 ${-Math.abs(Math.sin(t * 2.2 + i)) * 16 * a * u})`,
+  swim: (t, a, i, u) => `translate(${-Math.sin(t * 0.6 + i) * 34 * a * u} ${Math.sin(t * 2.6 + i) * 9 * a * u}) rotate(${Math.sin(t * 5 + i) * 4 * a})`,
+  hero: (t, a, i, u) => `translate(${Math.sin(t * 0.9) * 13 * a * u} ${-Math.abs(Math.sin(t * 2)) * 12 * a * u}) rotate(${Math.sin(t * 2 + 1) * 4 * a})`,
+};
+/** 살아난 그림. 톡 누르면 폴짝 뛴다. shape(t)는 움직임, u는 그 그림 안에서의 1픽셀 */
+function live(n, u, shape) {
+  let now = 0, hop = -9;
+  n.dataset.alive = '';
+  onTap(n, () => { if (now - hop > 0.7) { hop = now; sound.soft(); } });
+  everyFrame(n, (t) => {
+    now = t;
+    const h = now - hop, up = h < 0.7 ? Math.sin((h / 0.7) * Math.PI) * 34 * u : 0;
+    n.setAttribute('transform', `translate(0 ${n1(-up)}) ${shape(t)}`);
+  });
+}
+const underlay = (strokes, more) => strokes.map((s) => line(smooth(s.pts), CUT, s.w + more)).join('');
+
+export async function start(root) {
+  const { crayons, doodle, models, places, scenes } = ART.draw;
+  const sheet = (inner) => `<rect x="-126" y="-115" width="252" height="230" rx="28" fill="${PAPER}"/>${inner}`;
+  const fox = models['여우'].art, faint = fox.replace(/fill="#[0-9a-f]{6}"/g, `fill="${PAPER}" stroke="#a99f8d" stroke-width="2.4" stroke-dasharray=".1 5" stroke-linecap="round"`);
+  const beach = (() => { const id = 'mini'; return `<clipPath id="${id}"><rect width="897" height="496" rx="60"/></clipPath><g transform="translate(-112 -62) scale(.25)" clip-path="url(#${id})">${scenes['바다'].map(({ wide: [x, y, k, art] }, i) => `<g transform="translate(${x} ${y}) scale(${k})">${(i < 2 || i === 13 ? art : art.replace(/fill="#(?!33413f)[0-9a-f]{6}"/g, `fill="${PAPER}" stroke="${INKED}" stroke-width="${n1(5 / k)}"`))}</g>`).join('')}</g>`; })();
+  const mode = await chooser(root, SAY.how, [
+    ['free', '마음대로 그리기', sheet(`<g transform="translate(-112 -72) scale(.252)">${doodle.map(([d, q, w]) => line(d, q, w)).join('')}</g>`)],
+    ['copy', '보고 그리기', sheet(`<rect x="-114" y="-62" width="100" height="124" rx="14" fill="#e4ebe2"/><g transform="translate(-68 48) scale(.8)">${fox}</g><g transform="translate(42 56) scale(.95)">${faint}</g>`)],
+    ['paint', '색칠하기', sheet(beach)]], 36);
+  playRounds(root, 2, (layer) => new Promise((finish) => page(layer, mode, finish)), stories.draw(mode));
+
+  function page(layer, mode, finish) {
+    const born = view.tall, copy = mode === 'copy', looks = ART.learn.numbers.looks, look = looks[nextTheme('draw-look', looks)];
+    // 종이의 모양은 펼친 때의 방향으로 정하고, 돌리면 종이째 크기를 맞춘다
+    const [w, h] = copy ? (born ? [680, 450] : [563, 496]) : (born ? [680, 690] : [897, 496]);
+    const area = (t) => (copy ? (t ? [32, 352, 680, 450] : [452, 104, 563, 496]) : (t ? [32, 112, 680, 690] : [118, 104, 897, 496]));
+    const ground = backdrop(layer, look.bg, { ky: 1.53 });
+    const desk = el('g', {}, layer); // 도구와 보기 그림. 다 그리면 치운다
+    const board = seat(el('g', {}, layer), (t) => fitIn(w, h, area(t)));
+    board.dataset.role = 'sheet';
+    const cut = `sheet${++clips}`;
+    board.innerHTML = `<clipPath id="${cut}"><rect width="${w}" height="${h}" rx="26"/></clipPath><rect y="8" width="${w}" height="${h}" rx="26" fill="#93ab90"/><rect width="${w}" height="${h}" rx="26" fill="${PAPER}"/>`;
+    const under = el('g', { 'clip-path': `url(#${cut})` }, board), ink = el('g', { 'clip-path': `url(#${cut})` }, board);
+    const pad = el('rect', { width: w, height: h, rx: 26, fill: 'transparent' }, board);
+    const whole = { g: ink, ox: 0, oy: 0, k: 1 };
+    let parts = [], model = null, name = '';
+
+    if (copy) {
+      name = nextTheme('draw-model', models); model = { ...models[name] };
+      either(desk, '<rect x="118" y="112" width="316" height="496" rx="26" fill="#93ab90"/><rect x="118" y="104" width="316" height="496" rx="26" fill="#e4ebe2"/>', '<rect x="32" y="120" width="680" height="222" rx="26" fill="#93ab90"/><rect x="32" y="112" width="680" height="222" rx="26" fill="#e4ebe2"/>');
+      const tag = put(desk, '<rect x="-50" y="-24" width="100" height="46" rx="20" fill="#5f7f6c"/>');
+      text(tag, '보기', 0, 8, 25, '#fbf8ee'); seat(tag, (t) => (t ? [100, 156] : [186, 148]));
+      const sample = put(desk, model.art), b = sample.getBBox();
+      const into = (x, y, aw, ah) => { const [px, py, k] = fitIn(b.width, b.height, [x, y, aw, ah]); return [px - b.x * k, py - b.y * k, k]; };
+      seat(sample, (t) => (t ? into(180, 122, 384, 202) : into(138, 186, 276, 390)));
+      [model.x, model.y, model.k] = into(46, 30, w - 92, h - 60); model.box = b;
+      model.guide = put(under, model.art, model.x, model.y, model.k);
+      if (settings.draw) dotted(model.guide, model.k, settings.draw); else model.guide.replaceChildren();
+    } else if (mode === 'paint') {
+      name = nextTheme('draw-scene', scenes);
+      parts = scenery(under, scenes[name], born);
+    }
+    const cells = parts.flatMap((p) => p.cells);
+
+    // ---------- 도구 ----------
+    let color = copy ? 1 : mode === 'paint' ? 5 : 3, size = mode === 'paint' ? 2 : 1, erasing = false, over = false;
+    either(desk, '<rect x="118" y="647" width="897" height="90" rx="26" fill="#8a7462"/><rect x="118" y="641" width="897" height="90" rx="26" fill="#dcc9a9"/>', '<rect x="24" y="935" width="696" height="184" rx="26" fill="#8a7462"/><rect x="24" y="928" width="696" height="184" rx="26" fill="#dcc9a9"/>');
+    const round = (role, inner, spot, act, r = 36, enabled = () => !over) => {
+      const b = seat(put(desk, `<circle r="${r + 8}" fill="transparent"/><circle cy="5" r="${r}" fill="#93ab90"/><circle r="${r}" fill="#f1eadb"/>${inner}`), spot);
+      b.dataset.role = role; onTap(b, () => { act(b); show(); }, enabled);
+      return b;
+    };
+    const dots = [7, 13, 21].map((r, i) => round(`size${i}`, `<circle r="${r}"/>`, (t) => (t ? [84 + i * 88, 866] : [60, 190 + i * 96]), () => { size = i; sound.soft(); }));
+    const rubber = round('eraser', '<g transform="rotate(-28)"><rect x="-21" y="-12" width="42" height="24" rx="6" fill="#dba0a4"/><rect x="-21" y="-12" width="16" height="24" rx="6" fill="#f7f1e2"/></g>', (t) => (t ? [384, 866] : [1073, 190]), () => { erasing = !erasing; sound.soft(); });
+    const back = round('undo', line('M-8 -16L-19 -5L-8 6M-18 -5H6a10 10 0 0 1 0 20H-7', '#40544c', 5), (t) => (t ? [486, 866] : [1073, 290]), () => { const was = history.pop(); if (was) { strokes = was; lay(); sound.soft(); } });
+    round('done', `<circle cy="5" r="46" fill="#4a6656"/><circle r="46" fill="#5f7f6c"/>${line('M-20 2L-6 16L21 -14', '#fbf8ee', 9)}`, (t) => (t ? [644, 866] : [1073, 520]), () => {
+      if (strokes.length) wake(); else { say(SAY.first); wiggle(pens[color], 8); }
+    }, 46);
+    const pens = crayons.map(([label, q], i) => {
+      const n = put(desk, `<rect x="-36" y="-45" width="72" height="88" fill="transparent"/><g><path d="M-17 34V-12L-7 -34H7L17 -12V34Z" fill="${q}" stroke="${i === 10 ? '#cfc3a6' : 'none'}" stroke-width="2"/><rect x="-17" y="-4" width="34" height="26" fill="#fff" opacity=".28"/><circle cy="-44" r="5" fill="#5f7f6c"/></g>`);
+      seat(n, (t) => (t ? [372 + ((i % 6) - 2.5) * 112, 976 + Math.floor(i / 6) * 88, 1.05] : [566.5 + (i - 5.5) * 73, 690]));
+      n.dataset.crayon = i;
+      onTap(n, () => { color = i; erasing = false; sound.soft(); say(label); show(); }, () => !over);
+      return n;
+    });
+    function show() {
+      pens.forEach((n, i) => { const on = i === color && !erasing, body = n.lastChild; body.setAttribute('transform', `translate(0 ${on ? -13 : 0})`); body.lastChild.setAttribute('opacity', on ? 1 : 0); });
+      dots.forEach((b, i) => { const [, edge, face, dot] = b.childNodes; face.setAttribute('fill', i === size ? '#fbf7ea' : '#e2dcc9'); edge.setAttribute('fill', i === size ? '#5f7f6c' : '#93ab90'); dot.setAttribute('fill', erasing ? '#dba0a4' : crayons[color][1]); });
+      rubber.childNodes[1].setAttribute('fill', erasing ? '#5f7f6c' : '#93ab90'); rubber.childNodes[2].setAttribute('fill', erasing ? '#fbf7ea' : '#e2dcc9');
+      back.setAttribute('opacity', history.length ? 1 : 0.45);
+    }
+
+    // ---------- 그리기 ----------
+    let strokes = [], now = null, space = whole, last = null, begun = null;
+    const history = [];
+    const lay = () => { for (const s of [whole, ...cells]) { const mine = strokes.filter((q) => q.space === s).map((q) => q.node); if (mine.length || s.g.childNodes.length) s.g.replaceChildren(...mine); } };
+    const inside = (p) => p.x >= 0 && p.y >= 0 && p.x <= w && p.y <= h;
+    const into = (p) => [(p.x - space.ox) / space.k, (p.y - space.oy) / space.k];
+    /** 손가락이 닿은 가장 위의 칸 */
+    const cellAt = (p) => {
+      const m = stage.getScreenCTM(), q = stage.createSVGPoint();
+      q.x = p.x * m.a + m.e; q.y = p.y * m.d + m.f;
+      return cells.findLast((c) => c.shape.isPointInFill(q.matrixTransform(c.shape.getScreenCTM().inverse())));
+    };
+    const pen = (p) => { now = { pts: [into(p)], color: crayons[color][1], w: SIZES[mode][size] / space.k, space }; now.node = crayon(now); space.g.append(now.node); strokes = [...strokes, now]; };
+    const rub = (a, b) => {
+      const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 12)); let hit = false;
+      for (let i = 1; i <= n; i++) {
+        const q = into({ x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n });
+        const cuts = strokes.map((s) => (s.space === space ? wipe(s, q, WIPE[size] / space.k) : null));
+        if (cuts.some(Boolean)) { hit = true; strokes = strokes.flatMap((s, j) => cuts[j] ?? [s]); } // 닿은 것이 없으면 되돌릴 일도 없다
+      }
+      if (hit) lay();
+    };
+    const down = (at) => {
+      const p = local(board, at);
+      begun = strokes; now = null; last = p;
+      space = mode === 'paint' ? cellAt(at) ?? cells[0] : whole;
+      if (erasing) rub(p, p); else pen(p);
+    };
+    const go = (at) => {
+      const p = local(board, at);
+      if (erasing) rub(last, p);
+      else if (!inside(p)) now = null; // 종이 밖에서는 선을 끊는다
+      else if (!now) pen(p);
+      else if (Math.hypot(p.x - last.x, p.y - last.y) < 3) return;
+      else { now.pts.push(into(p)); redraw(now); if (now.pts.length > 260) pen(p); }
+      last = p;
+    };
+    const up = () => { if (begun && begun !== strokes) { history.push(begun); if (history.length > 60) history.shift(); } begun = now = null; show(); };
+    touchable(pad, { enabled: () => !over, start: (p, from) => { down(from); }, move: go, end: () => { if (begun) up(); }, tap: (p) => { down(p); up(); } });
+    show(); chrome(layer, { line: look.line, plain: true, panel: '#e4ebe2' });
+    say({ free: SAY.free, copy: copyStart(name), paint: paintStart(name) }[mode]);
+    layer.sheet = () => ({ ...board.pos, w, h, strokes: strokes.length });
+    const clock = setInterval(() => {
+      if (!layer.isConnected || over) return clearInterval(clock);
+      if (session.used >= settings.minutes * 60 + WAKE_AT && strokes.length) wake();
+    }, 1000);
+
+    // ---------- 다 그린 뒤 ----------
+    async function wake() {
+      if (over) return;
+      if (begun) up();
+      over = true; sound.good();
+      const world = el('g', { opacity: 0 }, layer);
+      const hello = { free: SAY.awake, copy: copyDone(name, model?.place), paint: paintDone(name) }[mode];
+      if (mode === 'paint') {
+        world.setAttribute('opacity', 1); fade(desk, 1, 0, 400).then(() => desk.remove());
+        world.append(board); pad.remove();
+        await settle(board, 900, (t) => fitIn(w, h, t ? [14, 120, 716, 800] : [40, 94, 1053, 552]));
+        // 칠하는 동안에는 가려져 있던 자리도 종이 색이라 움직여도 빈틈이 보이지 않는다
+        parts.forEach(({ inner, how, k, i }) => { if (how) live(inner, 1 / k, (t) => MOVES[how](t, Math.min(1, t / 1.5), i, 1 / k, w)); });
+      } else {
+        if (copy) comeAlive(world); else dance(world);
+        await fade(world, 0, 1, 700);
+        ground.remove(); desk.remove(); board.remove();
+      }
+      const tell = caption(world); tell(hello.replace('우와! ', '우와, ')); say(hello);
+      chrome(world, { line: look.line, plain: true, ...(mode === 'paint' ? { panel: '#e4ebe2' } : {}) });
+      const skip = new Promise((next) => {
+        const b = seat(put(world, `<circle r="54" fill="transparent"/><circle cy="5" r="44" fill="#4a6656"/><circle r="44" fill="#5f7f6c"/>${line('M-20 2L-6 16L21 -14', '#fbf8ee', 9)}`), (t) => (t ? [662, 948] : [1030, 688]));
+        b.dataset.role = 'next'; onTap(b, () => { sound.soft(); next(); });
+      });
+      await Promise.race([wait(world, 13000), skip]);
+      finish();
+    }
+    /** 마음대로 그린 그림: 떨어져 있는 것끼리 따로 움직인다. 위쪽은 떠다니고, 아래쪽은 폴짝이거나 살랑거린다. */
+    function dance(world) {
+      backdrop(world, look.bg, { ky: 1.53 });
+      const all = seat(el('g', {}, world), (t) => fitIn(w, h, t ? [32, 140, 680, 740] : [93, 100, 947, 536]));
+      const some = gather(strokes);
+      for (const [i, s] of some.entries()) {
+        const g = put(all, underlay(s.strokes, 13)), cx = (s.x1 + s.x2) / 2, cy = (s.y1 + s.y2) / 2, bw = s.x2 - s.x1, bh = s.y2 - s.y1, u = Math.min(1, 9 / some.length + 0.3);
+        g.append(...s.strokes.map((q) => q.node));
+        const f = (t, v, p = i) => Math.sin(t * v + p * 1.3);
+        const squash = (t) => `translate(${cx} ${s.y2}) scale(${1 + f(t, 3) * 0.025} ${1 - f(t, 3) * 0.04}) translate(${-cx} ${-s.y2})`;
+        live(g, 1, bw > w * 0.55 ? squash
+          : cy < h * 0.42 ? (t) => `translate(${f(t, 0.8) * 24 * u} ${f(t, 1.6) * 12 * u}) rotate(${Math.max(bw, bh) < 1.4 * Math.min(bw, bh) ? t * 12 : f(t, 1.4) * 8} ${cx} ${cy})`
+          : bh > bw * 1.25 && bw < 110 ? (t) => `rotate(${f(t, 2.4) * 10} ${cx} ${s.y2})`
+          : bw > 170 || bh > 230 ? squash
+          : (t) => `translate(${f(t, 1.2) * 46 * u} ${-Math.abs(f(t, 4)) * 30 * u}) rotate(${f(t, 4) * 7} ${cx} ${s.y2})`);
+      }
+    }
+    /** 보고 그린 친구: 그린 그대로 오려져 숲이나 바다로 놀러 간다. */
+    function comeAlive(world) {
+      const { place, move: how, tail, x, y, k } = model, home = ART.homes[place];
+      backdrop(world, (home ?? places[place]).bg, { ky: 1.53 });
+      if (place === 'winter') weather(world, 'snow', 26, view);
+      const wide = (p) => [(p[0] - x) / k, (p[1] - y) / k], help = settings.draw > 0;
+      const [bx, by, bw, bh] = help ? [model.box.x * k + x, model.box.y * k + y, model.box.width * k, model.box.height * k] : (() => { const b = ink.getBBox(); return [b.x, b.y, b.width, b.height]; })();
+      const cx = bx + bw / 2, foot = by + bh, swim = how !== 'walk';
+      // 꼬리 쪽에 그린 선은 꼬리와 함께 흔들린다. 몸에서 이어 그렸으면 떼지 않는다
+      const share = (s) => { const q = dense(s, 8).map(wide); return q.filter(([a, b]) => a > tail[0] && b > tail[1] && a < tail[2] && b < tail[3]).length / q.length; };
+      const shares = help && tail ? strokes.map(share) : [], split = shares.some((v) => v > 0.75) && shares.every((v) => v > 0.75 || v < 0.3);
+      if (!swim) { // 구경 나온 친구들과 그림자
+        const pals = shuffle({ forest: ['squirrel', 'hedgehog', 'mouse'], farm: ['sheep', 'hen', 'cow'], winter: ['seal', 'reindeer', 'hare'] }[place]).slice(0, 2);
+        pals.forEach((who, i) => { const q = put(seat(el('g', {}, world), (t) => (t ? [i ? 640 : 104, 972, 1] : [i ? 1040 : 916, 596 + i * 24, 1])), home.cast[who][0]); live(q, 1, (t) => `translate(0 ${-Math.abs(Math.sin(t * 3 + i)) * 12})`); });
+      }
+      const spot = seat(el('g', {}, world), (t) => { const s = Math.min((t ? 440 : 380) / bh, (t ? 560 : 520) / bw); return [t ? 372 : swim ? 566 : 470, swim ? (t ? 520 : 350) + (bh * s) / 2 : t ? 880 : 616, s]; });
+      const shade = swim ? null : put(spot, `<ellipse rx="${bw * 0.36}" ry="13" fill="#40544c" opacity=".2"/>`);
+      const fig = el('g', {}, spot), frame = put(fig, '', -cx, -foot), back = el('g', {}, frame), body = el('g', {}, frame);
+      const shapes = help ? leaves(put(el('g'), model.art)) : [], solid = shapes.filter((n) => n.getAttribute('fill') !== 'none');
+      const inTail = (n) => { if (!split) return false; body.append(n); const b = n.getBBox(); n.remove(); const a = [b.x + b.width / 2, b.y + b.height / 2]; return a[0] > tail[0] && a[1] > tail[1] && a[0] < tail[2] && a[1] < tail[3]; };
+      for (const [g, mine] of [[back, true], [body, false]]) {
+        const sil = put(g, '', x, y, k), own = strokes.filter((_, i) => (split && shares[i] > 0.75) === mine);
+        for (const n of solid) if (inTail(n) === mine) { const q = alone(n); for (const [a, v] of Object.entries({ fill: CUT, stroke: CUT, 'stroke-width': 16 / k, 'stroke-linejoin': 'round' })) q.setAttribute(a, v); sil.append(q); }
+        put(g, underlay(own, 14)); g.append(...own.map((s) => s.node));
+      }
+      // 눈을 안 그렸으면 눈만 붙여 준다
+      const face = put(body, '', x, y, k), seen = strokes.flatMap((s) => dense(s, 6).map(wide));
+      for (const n of shapes) if (n.getAttribute('fill') === DARK) { const a = [Number(n.getAttribute('cx')), Number(n.getAttribute('cy'))]; if (!seen.some((q) => Math.hypot(q[0] - a[0], q[1] - a[1]) < 9)) face.append(n); }
+      const s0 = () => spot.pos.k;
+      live(fig, 1.5, (t) => {
+        const come = Math.min(1, t / 3), far = (1 - come) * 760 / s0();
+        if (how === 'fly') return `translate(${Math.sin(t * 1.1) * 40} ${-far * 0.8 + Math.sin(t * 2.6) * 18}) rotate(${Math.sin(t * 2.6) * 5} 0 ${-bh / 2})`;
+        if (swim) return `translate(${far - Math.sin(t * 0.7) * 26} ${Math.sin(t * 2) * 16}) rotate(${Math.sin(t * 2 + 1) * 5} 0 ${-bh / 2})`;
+        const step = come < 1 ? Math.abs(Math.sin(t * 6)) : Math.max(0, Math.sin((t - 3) * 3.4)) * 0.8;
+        shade.setAttribute('transform', `translate(${-far} 6) scale(${1 - step * 0.18})`);
+        return `translate(${-far} ${-step * 26}) rotate(${come < 1 ? Math.sin(t * 6) * 3 : 0})`;
+      });
+      if (split) { const [px, py] = [tail[4] * k + x, tail[5] * k + y]; everyFrame(back, (t) => back.setAttribute('transform', `rotate(${Math.sin(t * 7) * 10} ${px} ${py})`)); }
+      if (place === 'sea') {
+        const drops = Array.from({ length: 9 }, (_, i) => put(world, `<circle r="${5 + (i % 3) * 4}" fill="none" stroke="#e6f1f1" stroke-width="3"/>`));
+        drops.forEach((n) => n.setAttribute('pointer-events', 'none'));
+        everyFrame(world, (t) => drops.forEach((n, i) => { const r = (t * 0.16 + i * 0.137) % 1; n.setAttribute('transform', `translate(${((i * 0.618) % 1) * view.W + Math.sin(t * 2 + i) * 9} ${view.H * (0.9 - 0.75 * r)})`); n.setAttribute('opacity', 1 - r); }));
+      }
+    }
+  }
+}

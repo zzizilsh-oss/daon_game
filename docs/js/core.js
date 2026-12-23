@@ -150,7 +150,7 @@ export function point(e) {
   return { x: e.clientX * m.a + m.e, y: e.clientY * m.d + m.f };
 }
 let active = null; // 한 번에 손가락 하나만 받는다. 손바닥이나 다른 손가락은 무시한다.
-/** 끌기와 톡 누르기를 함께 다룬다. h = { start, move, end, tap } */
+/** 끌기와 톡 누르기를 함께 다룬다. h = { start, move, end, tap }. start는 지금 자리와 처음 닿은 자리를 받는다 */
 export function touchable(n, h) {
   n.classList.add(h.move ? 'grab' : 'tap');
   n.addEventListener('pointerdown', (e) => {
@@ -175,7 +175,7 @@ window.addEventListener('pointermove', (e) => {
   if (!active.n.isConnected) { active = null; return; }
   const p = point(e);
   active.last = p;
-  if (!active.moved && active.h.move && Math.hypot(p.x - active.from.x, p.y - active.from.y) > 12) { active.moved = true; active.h.start?.(p); }
+  if (!active.moved && active.h.move && Math.hypot(p.x - active.from.x, p.y - active.from.y) > 12) { active.moved = true; active.h.start?.(p, active.from); }
   if (active.moved) active.h.move(p);
 });
 window.addEventListener('pointerup', (e) => { unlockSound(); if (active?.id === e.pointerId) release(false, point(e)); });
@@ -184,7 +184,7 @@ export const dropTouch = () => { if (active) release(true, active.last ?? active
 
 // ---------- 저장 ----------
 const KEY = 'calm-play';
-const DEFAULTS = { friends: 6, stones: 6, mirror: 3, cards: 16, hidden: 12, numbers: 10, market: 10, blend: 2, sounds: 3, trace: 20, minutes: 10, voice: true, music: true, callName: true, name: '' };
+const DEFAULTS = { friends: 6, stones: 6, mirror: 3, cards: 16, hidden: 12, draw: 1, market: 10, blend: 2, sounds: 3, trace: 20, minutes: 10, voice: true, music: true, callName: true, name: '' };
 const read = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || '{}') }; } catch { return { ...d }; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 저장이 막혀도 놀이는 계속된다 */ } };
 export const settings = read(KEY, DEFAULTS);

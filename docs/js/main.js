@@ -8,13 +8,13 @@ import * as stones from './games/stones.js';
 import * as mirror from './games/mirror.js';
 import * as cards from './games/cards.js';
 import * as hidden from './games/hidden.js';
-import * as numbers from './games/numbers.js';
+import * as draw from './games/draw.js';
 import * as market from './games/market.js';
 import * as blend from './games/blend.js';
 import * as sounds from './games/sounds.js';
 import * as trace from './games/trace.js';
 
-const SCENES = { home: pages.home, sleep: pages.sleep, end: pages.end, friends: friends.start, stones: stones.start, mirror: mirror.start, cards: cards.start, hidden: hidden.start, numbers: numbers.start, market: market.start, blend: blend.start, sounds: sounds.start, trace: trace.start };
+const SCENES = { home: pages.home, sleep: pages.sleep, end: pages.end, friends: friends.start, stones: stones.start, mirror: mirror.start, cards: cards.start, hidden: hidden.start, draw: draw.start, market: market.start, blend: blend.start, sounds: sounds.start, trace: trace.start };
 const GRACE = 180; // 시간이 다 돼도 하던 판은 이만큼(초) 마저 할 수 있다
 const isGame = (n) => !['home', 'sleep', 'end'].includes(n);
 let now = null, root = null;

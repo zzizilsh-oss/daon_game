@@ -1,7 +1,7 @@
 // 한붓그리기: 점을 차례로 이어 그림을 깨우거나, 갈림길을 한 번씩 모두 지나거나, 글자를 획순대로 따라 쓴다.
 import { ART } from '../art.js';
 import { put, el, move, text, fade, wiggle, wait, touchable, onTap, everyFrame, pick, settings, sound, say, line, nextTheme, backdrop, seat, settle, adapt, either, local, view, INK } from '../core.js';
-import { app, chrome, playRounds } from '../ui.js';
+import { app, chrome, playRounds, caption, chooser } from '../ui.js';
 import { SAY, WAYS, dotsStart, dotsMore, dotsDone, forksDone, stroke, glyphDone } from '../lines.js';
 import { stories } from '../stories.js';
 import { josa, sino } from '../korean.js';
@@ -10,19 +10,6 @@ const REACH = 62; // 손가락이 선에서 이만큼 벗어나도 따라오는 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const pathOf = (pts) => 'M' + pts.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('L');
 
-/** 무대 아래쪽 말풍선. 돌려준 함수로 말을 바꾼다. */
-function caption(layer) {
-  const g = put(layer, '');
-  either(g, '<rect x="196" y="662" width="740" height="66" rx="26" fill="#8a7462"/><rect x="196" y="656" width="740" height="66" rx="26" fill="#fbf7ea"/>', '<rect x="42" y="1016" width="660" height="86" rx="30" fill="#8a7462"/><rect x="42" y="1010" width="660" height="86" rx="30" fill="#fbf7ea"/>');
-  const t = text(g, '', 0, 0, 29);
-  const fit = (tall) => { // 세로에서는 크게 쓰되 긴 말은 칸에 맞게 줄인다
-    const size = tall ? Math.min(33, 25 * 33 / Math.max(1, t.textContent.length)) : 29;
-    for (const [a, v] of Object.entries(tall ? { x: 372, y: 1065, 'font-size': size } : { x: 566, y: 699, 'font-size': size })) t.setAttribute(a, v);
-  };
-  adapt(g, fit);
-  g.setAttribute('pointer-events', 'none');
-  return (str) => { t.textContent = str; fit(view.tall); };
-}
 /** 그림이 놓이는 판. 세로에서는 그림을 화면 가운데에 되도록 크게 맞춘다. */
 function easel(layer, pts, { w = 580, h = 760, y = 545, max = 1.35 } = {}) {
   const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y), [x1, x2, y1, y2] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
@@ -244,26 +231,13 @@ function letters(layer, sky, skyName, mode, finish) {
   begin(true);
 }
 
-const MODES = [['picture', '그림'], ['hangul', '한글'], ['number', '숫자']];
 function choose(root) {
-  const layer = el('g', { opacity: 0 }, root), { skies, pictures, strokes } = ART.trace;
-  backdrop(layer, ART.bg.meadow, { ky: 1.53 }); chrome(layer);
-  const title = seat(put(layer, ''), (t) => (t ? [372, 152, 0.95] : [566.5, 166, 1]));
-  text(title, SAY.draw, 0, 0, 40);
-  const glyph = (ch, n) => `<g transform="translate(-64 -69) scale(1.28)">${strokes[ch].map((d) => line(d, '#cdbb92', 23)).join('')}${strokes[ch].slice(0, n).map((d) => line(d, '#c97f5f', 16)).join('')}${strokes[ch].slice(n).map((d) => line(d, '#fff', 2, 'stroke-dasharray="1 6"')).join('')}</g>`;
-  const whale = pictures['고래'].path;
-  const art = { picture: `<rect x="-126" y="-115" width="252" height="230" rx="28" fill="#46586f"/><g transform="scale(.36) translate(-566.5 -370)">${line(`M${whale.join(' ')}Z`, '#f3d58c', 14)}<g color="#f3d58c">${Array.from({ length: 12 }, (_, i) => `<g transform="translate(${whale[i * 50]} ${whale[i * 50 + 1]}) scale(1.8)">${skies.night.dot}</g>`).join('')}</g></g>`, hangul: `<rect x="-126" y="-115" width="252" height="230" rx="28" fill="#e2d3b0"/>${glyph('ㅂ', 2)}`, number: `<rect x="-126" y="-115" width="252" height="230" rx="28" fill="#e2d3b0"/>${glyph('5', 1)}` };
-  return new Promise((go) => {
-    let picked = false;
-    MODES.forEach(([mode, label], i) => {
-      const b = put(layer, `<rect x="-150" y="-131" width="300" height="346" rx="40" fill="#93ab90"/><rect x="-150" y="-139" width="300" height="346" rx="40" fill="#f1eadb"/>${art[mode]}`);
-      seat(b, (t) => (t ? [372, 306 + i * 290, 0.82] : [240 + i * 326.5, 345, 1]));
-      text(b, label, 0, 175, 42);
-      b.dataset.mode = mode;
-      onTap(b, async () => { picked = true; sound.soft(); await fade(layer, 1, 0, 300); layer.remove(); go(mode); }, () => !picked);
-    });
-    fade(layer, 0, 1); say(SAY.draw);
-  });
+  const { skies, pictures, strokes } = ART.trace, whale = pictures['고래'].path;
+  const sheet = (fill, inner) => `<rect x="-126" y="-115" width="252" height="230" rx="28" fill="${fill}"/>${inner}`;
+  const glyph = (ch, n) => sheet('#e2d3b0', `<g transform="translate(-64 -69) scale(1.28)">${strokes[ch].map((d) => line(d, '#cdbb92', 23)).join('')}${strokes[ch].slice(0, n).map((d) => line(d, '#c97f5f', 16)).join('')}${strokes[ch].slice(n).map((d) => line(d, '#fff', 2, 'stroke-dasharray="1 6"')).join('')}</g>`);
+  return chooser(root, SAY.draw, [
+    ['picture', '그림', sheet('#46586f', `<g transform="scale(.36) translate(-566.5 -370)">${line(`M${whale.join(' ')}Z`, '#f3d58c', 14)}<g color="#f3d58c">${Array.from({ length: 12 }, (_, i) => `<g transform="translate(${whale[i * 50]} ${whale[i * 50 + 1]}) scale(1.8)">${skies.night.dot}</g>`).join('')}</g></g>`)],
+    ['hangul', '한글', glyph('ㅂ', 2)], ['number', '숫자', glyph('5', 1)]]);
 }
 export async function start(root) {
   const mode = await choose(root), first = nextTheme('trace', ART.trace.skies);

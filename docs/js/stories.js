@@ -133,18 +133,21 @@ export const stories = {
       ['어떡해, 물건들이 여기저기 숨어 버렸네.\n같이 찾아 주자!', async () => { wiggle(p, 4); await wait(layer, 700); await Promise.all(dropped.childNodes.length ? [...dropped.childNodes].map((n, i) => { glide(n, 120 + ((i * 397) % 880), 230 + ((i * 131) % 260), 0.3, 1100); return fade(n, 1, 0, 1200); }) : []); }],
     ];
   },
-  numbers: (name) => (layer) => {
-    const { looks, friends } = ART.learn.numbers;
-    put(layer, looks[name].bg);
-    const a = put(layer, friends[3], 260, 520, 1.6), b = put(layer, friends[2], 880, 520, 1.6);
+  draw: (mode) => (layer) => {
+    const { crayons, doodle } = ART.draw;
+    put(layer, ART.learn.numbers.looks.meadow.bg);
+    put(layer, '<rect x="-300" y="8" width="600" height="380" rx="26" fill="#93ab90"/><rect x="-300" width="600" height="380" rx="26" fill="#fdfaf1"/>', 566, 124);
+    const sheet = put(layer, doodle.map(([d, q, w]) => line(d, q, w)).join(''), 296, 150, 0.6), strokes = [...sheet.childNodes].map((n) => ({ n, len: n.getTotalLength() }));
+    const show = ({ n, len }, t) => { n.setAttribute('stroke-dasharray', `${len * t} ${len + 99}`); n.setAttribute('opacity', t > 0 ? 1 : 0); };
+    strokes.forEach((s) => show(s, 0));
+    const pals = [1, 3, 6, 8].map((c, i) => put(layer, `<path d="M-30 0V-104L-13 -146H13L30 -104V0Z" fill="${crayons[c][1]}"/><rect x="-30" y="-84" width="60" height="58" fill="#fff" opacity=".28"/><circle cx="-11" cy="-62" r="4.5" fill="#33413f"/><circle cx="11" cy="-62" r="4.5" fill="#33413f"/>${line('M-7 -48q7 7 14 0', '#33413f', 3)}`, [110, 205, 928, 1023][i], 590, 1));
     return [
-      ['숫자 친구들이 소풍을 가려고 해.\n그런데 혼자 가면 심심하대.', async () => { await bob(a, 1); await bob(b, 1); }],
-      ['둘이 나란히 붙으면\n짠! 새 숫자 친구가 돼.', async () => {
-        await Promise.all([glide(a, 492, 520, 1.6, 1500), glide(b, 676, 520, 1.6, 1500)]);
-        await wait(layer, 400);
-        const c = put(layer, friends[5], 566, 520, 1.6); a.remove(); b.remove(); await bob(c, 1);
+      ['크레용 친구들이\n하얀 종이를 찾아왔어.', async () => { await Promise.all(pals.map((p, i) => bob(p, 1 + (i % 2)))); }],
+      ['쓱쓱 그림을 그리면\n어? 그림이 살아서 움직인대!', async () => {
+        await tween(sheet, 2600, (t) => strokes.forEach((s, i) => show(s, Math.max(0, Math.min(1, t * 1.8 - (i / strokes.length) * 0.8)))));
+        await wiggle(sheet, 3);
       }],
-      ['친구들을 열 칸 판에 태우고\n모두 몇인지 세어 주자!', null],
+      [{ free: '무엇이든 좋아.\n마음대로 그려 보자!', copy: '그림을 잘 보고\n똑같이 그려 보자!', paint: '하얀 곳을 모두\n알록달록 칠해 보자!' }[mode], async () => { await Promise.all(pals.map((p) => bob(p, 1))); }],
     ];
   },
   market: (name, queue) => (layer) => {

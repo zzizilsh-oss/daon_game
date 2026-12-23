@@ -40,12 +40,15 @@ def drag(pg, a, b):
     pg.mouse.move(*b, steps=3); pg.mouse.up()
 
 
-def enter(pg, game, story=False, mode='picture'):
+MODES = dict(trace=['picture', 'hangul', 'number'], draw=['free', 'copy', 'paint'])
+
+
+def enter(pg, game, story=False, mode=None):
     """게임을 연다. 시작 이야기는 건너뛰기 단추로 넘긴다."""
     pg.evaluate("g => testing.app.go(g)", game)
-    if game == 'trace':
+    if game in MODES:
         until(pg, "document.querySelectorAll('#stage > g').length === 1 && Boolean(document.querySelector('[data-mode]'))")
-        at = ['picture', 'hangul', 'number'].index(mode); tap(pg, *((372, 306 + at * 290) if tall(pg) else (240 + at * 326.5, 345)))
+        at = MODES[game].index(mode or MODES[game][0]); tap(pg, *((372, 306 + at * 290) if tall(pg) else (240 + at * 326.5, 345)))
     until(pg, "document.querySelectorAll('#stage > g').length === 1 && Boolean(document.querySelector('[data-role=skip]'))")
     if story: return
     tap(pg, *((372, 1030) if tall(pg) else (1030, 670)))
@@ -108,18 +111,28 @@ def market(pg):
         for _ in range(n): drag(pg, (x, y), basket); pg.wait_for_timeout(50)
 
 
-def answer(pg, n):
-    until(pg, '() => {' + LAYER + "return Boolean(L.querySelector('[data-num]'))}")
-    tap(pg, *ask(pg, f"return at(L.querySelector(`[data-num='{n}']`))"))
+def role(pg, name): return ask(pg, f"return at(L.querySelector('[data-role={name}]'))")
 
 
-def numbers(pg):
-    pair = ask(pg, "return [...L.querySelectorAll('[data-friend]')].map((f,i)=>{f.id='nf'+i;return Number(f.dataset.friend)})")
-    for i in (0, 1):
-        x, y = ask(pg, f"return at(document.getElementById('nf{i}'))")
-        drag(pg, (x, y - 30), (372, 700) if tall(pg) else (566, 500))
-        until(pg, '() => {' + LAYER + f"return L.querySelectorAll('[data-block]').length === {sum(pair[:i + 1])}}}"); pg.wait_for_timeout(150)
-    answer(pg, sum(pair))
+def paper(pg):
+    """종이의 비율(0~1)을 화면 자리로 바꾸는 함수"""
+    s = ask(pg, "return L.sheet()")
+    return lambda u, v: (s['x'] + s['w'] * s['k'] * u, s['y'] + s['h'] * s['k'] * v)
+
+
+def lines_drawn(pg): return ask(pg, "return L.sheet().strokes")
+
+
+def draw(pg):
+    """색을 바꾸며 선 몇 개를 긋고, 지우고, 되돌리고, 초록 단추를 누른다"""
+    at = paper(pg)
+    for i, way in enumerate([[(.2, .2), (.35, .5), (.2, .6)], [(.5, .15), (.6, .2), (.55, .3)], [(.4, .75), (.6, .8), (.75, .7)]]):
+        tap(pg, *ask(pg, f"return at(L.querySelector('[data-crayon=\"{i * 3}\"]'))"))
+        stroke(pg, [at(*p) for p in way], 1)
+    tap(pg, *at(.8, .3))
+    assert lines_drawn(pg) == 4
+    tap(pg, *role(pg, 'undo')); assert lines_drawn(pg) == 3
+    tap(pg, *role(pg, 'done'))
 
 
 def blend(pg):
@@ -159,8 +172,8 @@ def trace(pg):
         stroke(pg, ask(pg, "return L.way().map(p=>[p.x,p.y])")); pg.wait_for_timeout(30)
 
 
-PLAY = dict(friends=friends, stones=stones, mirror=mirror, cards=cards, hidden=hidden, numbers=numbers, market=market, blend=blend, sounds=sounds, trace=trace)
-ROUNDS = dict(friends=3, stones=3, mirror=3, cards=2, hidden=2, numbers=4, market=3, blend=4, sounds=3, trace=3)
+PLAY = dict(friends=friends, stones=stones, mirror=mirror, cards=cards, hidden=hidden, draw=draw, market=market, blend=blend, sounds=sounds, trace=trace)
+ROUNDS = dict(friends=3, stones=3, mirror=3, cards=2, hidden=2, draw=2, market=3, blend=4, sounds=3, trace=3)
 
 
 def solve_quiz(pg):

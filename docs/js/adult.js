@@ -53,7 +53,7 @@ const ROWS = [
   ['mirror', '쌍둥이 꽃밭', g(ART.mirror.garden.kinds[0], 0, 42, 1.05), [[0, '자유'], [2, '2줄'], [3, '3줄'], [4, '넓게']]],
   ['cards', '짝꿍 카드', g(ART.petals, 0, 0, 1), [[12, '12장'], [16, '16장'], [20, '20장'], [24, '24장']]],
   ['hidden', '숨은그림', g(ART.items.umbrella, 0, 0, 0.9), [[8, '8개'], [12, '12개'], [16, '16개']]],
-  ['numbers', '숫자 친구', g(ART.learn.numbers.friends[1], 0, 30, 1.3), [[5, '5까지'], [10, '10까지'], [20, '20까지']]],
+  ['draw', '그림 그리기', g(ART.draw.crayons.slice(0, 3).map(([, q], i) => `<path d="M-13 30V-14L-5 -34H5L13 -14V30Z" fill="${q}" transform="translate(${(i - 1) * 32} 0)"/>`).join(''), 0, 4, 1), [[2, '밑선 진하게'], [1, '흐리게'], [0, '없이']]],
   ['market', '마트 놀이', g(ART.learn.goods.apple[2], 0, 2, 1), [[5, '2가지'], [10, '3가지'], [15, '4가지']]],
   ['blend', '글자 합치기', g(ART.learn.blend.meadow.vowel + '<text y="44" font-size="72" fill="#f6f8f0" text-anchor="middle">ㅏ</text>', 0, 6, 0.62), [[1, '모음만'], [2, '두 글자'], [3, '세 글자']]],
   ['sounds', '초성 찾기', g(ART.learn.letters.sky.body + '<text y="44" font-size="72" fill="#f6f8f0" text-anchor="middle">ㄱ</text>', 0, 2, 0.66), [[2, '2장'], [3, '3장'], [4, '4장']]],

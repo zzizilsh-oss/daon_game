@@ -10,12 +10,6 @@ def test_orders_stay_in_range(page, cap):
         assert all(len(o) == {5: 2, 10: 3, 15: 4}[cap] and all(1 <= n <= 5 for n in o) and sum(o) <= cap for o in r)  # 한 물건은 다섯 개까지
     if cap == 15: assert all(sum(r[0]) <= 10 and sum(r[1]) > 10 and sum(r[2]) > 10 for r in rounds)
 
-def test_number_sentence_reads_naturally(page):
-    f = "async v => (await import('./js/lines.js')).adding(...v).join(' ')"
-    assert page.evaluate(f, [4, 3]) == '사 더하기 삼은 칠!'
-    assert page.evaluate(f, [6, 9]) == '육 더하기 구는 십오!'
-    assert page.evaluate(f, [10, 10]) == '십 더하기 십은 이십!'
-
 def basket(page): return ask(page, "return [...L.querySelectorAll('g')].filter(n=>n.pos&&n.pos.k===0.54).length")
 
 def test_market_returns_unasked_and_extra_goods(page):
@@ -37,9 +31,25 @@ def test_market_finishes_without_asking_for_a_sum(page):
         assert ask(page, "return ![...L.querySelectorAll('text')].some(t => /[+=]/.test(t.textContent)) && !L.querySelector('[data-num]')")
         page.wait_for_timeout(15)
 
-def test_only_number_friends_adds(page):
-    r = page.evaluate("""async () => { const out = {}; for (const g of ['friends', 'stones', 'mirror', 'cards', 'hidden', 'numbers', 'market', 'blend', 'sounds', 'trace']) { const s = await (await fetch(`js/games/${g}.js`)).text(); out[g] = /adding|numberTray|makeSums/.test(s); } return out; }""")
-    assert [g for g, v in r.items() if v] == ['numbers']
+def test_market_shows_how_many_with_pictures(page):
+    """부탁한 수는 숫자가 아니라 그 수만큼의 그림으로 보인다. 그림끼리 겹치거나 말풍선을 넘지 않는다"""
+    for level in (5, 10, 15):
+        configure(page, market=level)
+        for side in range(2):
+            turn(page); enter(page, 'market'); ready(page)
+            wants, digits, edge = ask(page, """const box=n=>{const r=n.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]},W=[...L.querySelectorAll('[data-want]')];
+              return [W.map(w=>[Number(w.dataset.n),[...w.children].map(box)]),[...L.querySelectorAll('text')].length,innerHeight>innerWidth?[316,116,720,346]:[40,108,340,354]]""")
+            assert digits == 0 and len(wants) == {5: 2, 10: 3, 15: 4}[level]
+            for n, goods in wants:
+                assert len(goods) == n
+                mid = [((a + c) / 2, (b + d) / 2) for a, b, c, d in goods]
+                assert all(abs(p[0] - q[0]) > 35 or abs(p[1] - q[1]) > 35 for i, p in enumerate(mid) for q in mid[:i])
+                assert all(a >= edge[0] and b >= edge[1] and c <= edge[2] and d <= edge[3] for a, b, c, d in goods)
+
+def test_nothing_asks_for_addition(page):
+    r = page.evaluate("""async () => { const out = []; for (const g of ['friends', 'stones', 'mirror', 'cards', 'hidden', 'draw', 'market', 'blend', 'sounds', 'trace']) { const s = await (await fetch(`js/games/${g}.js`)).text(); if (/adding|numberTray|makeSums/.test(s)) out.push(g); }
+      const m = await import('./js/lines.js'), c = await import('./js/core.js'), l = m.everyLine(c.el('g', {}, c.stage)); return [out, [...l.story, ...l.clear].filter((s) => /더하기|모두 몇/.test(s))]; }""")
+    assert r == [[], []]
 
 def test_wrong_letter_goes_home_and_right_letter_stays_available(page):
     enter(page, 'sounds'); ready(page)
@@ -62,7 +72,7 @@ def test_words_can_always_be_spelled(page, count):
         need = {CHO[(ord(s) - 0xac00) // 588] for w in r['words'] for s in w}
         assert need < set(r['letters']) and not set(r['letters']) & set('ㄲㄸㅃㅆㅉ')
 
-def test_new_letters_and_numbers_are_big_enough(page):
+def test_letters_are_big_enough(page):
     configure(page, sounds=4, market=15); enter(page, 'sounds'); ready(page); page.wait_for_timeout(500)
     for w, h in ask(page, "return [...L.querySelectorAll('[data-letter]')].map(n=>{const r=n.getBoundingClientRect();return [r.width,r.height]})"): assert w >= 44 and h >= 44
 
@@ -71,27 +81,6 @@ def test_every_customer_fits_under_the_bubble(page):
         enter(page, 'market'); ready(page)
         tops = ask(page, "return [...L.children].filter(n=>n.pos&&n.pos.y===524).map(n=>n.pos.y+n.getBBox().y*n.pos.k)")
         assert len(tops) == 3 and min(tops) >= 395
-
-@pytest.mark.parametrize('cap', [5, 10, 20])
-def test_number_friends_stay_in_range(page, cap):
-    rounds = page.evaluate("async cap => { const { makeSums } = await import('./js/games/numbers.js'); return Array.from({ length: 1000 }, () => makeSums(cap)); }", cap)
-    for r in rounds:
-        assert len(r) == 4 and len({a + b for a, b in r}) == 4 and all(1 <= a <= 10 and 1 <= b <= 10 and a + b <= cap for a, b in r)
-        if cap == 20: assert sum(r[0]) <= 10 and all(a + b > 10 for a, b in r[1:])
-
-def test_number_friend_dropped_outside_goes_home_and_wrong_answer_can_be_retried(page):
-    fast(page, 4); enter(page, 'numbers'); ready(page); mark_done(page)
-    n, x, y = ask(page, "const f=L.querySelector('[data-friend]');f.id='f0';return [Number(f.dataset.friend),f.pos.x,f.pos.y]")
-    drag(page, (x, y - 30), (200, 660)); page.wait_for_timeout(500)
-    assert page.evaluate("(() => { const p = document.getElementById('f0').pos; return [p.x, p.y] })()") == pytest.approx([x, y])
-    total = ask(page, "return [...L.querySelectorAll('[data-friend]')].reduce((a,f)=>a+Number(f.dataset.friend),0)")
-    for i in (0, 1):
-        x, y = ask(page, "const p=L.querySelector('[data-friend]').pos;return [p.x,p.y]"); drag(page, (x, y - 30), (566, 500)); page.wait_for_timeout(1500)
-    answer(page, 1)
-    until(page, '() => {' + LAYER + f"return L.querySelectorAll('circle[r=\"15\"][stroke]').length === {total}}}")
-    assert ask(page, "return L.id") == 'done'
-    answer(page, total)
-    until(page, '() => {' + LAYER + "return L && L.id !== 'done'}")
 
 @pytest.mark.parametrize('level', [1, 2, 3])
 def test_blend_words_can_always_be_spelled(page, level):

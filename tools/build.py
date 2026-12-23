@@ -6,7 +6,7 @@ from parts import *  # noqa: F403 (그림 부품)
 from friends import *  # noqa: F403
 from village import *  # noqa: F403
 from learning import LEARN, butterfly
-import themes, traces
+import drawing, themes, traces
 
 SITE = pathlib.Path(__file__).resolve().parent.parent / 'docs'
 FOOT = '#7b6653'
@@ -139,7 +139,7 @@ def outline(svg, width=3.2, col='#463f35'):
 
 ART = dict(
     outlines={n: outline(v[1]) for n, v in ITEMS.items()},
-    learn=LEARN, trace=traces.trace(),
+    learn=LEARN, trace=traces.trace(), draw=drawing.DRAW,
     stars=stars(),
     items={n: v[1] for n, v in ITEMS.items()}, itemNames={n: v[0] for n, v in ITEMS.items()},
     sign=sign(), petals=petals(),
