@@ -1,0 +1,57 @@
+// 화면 전환과 하루 놀이 시간
+import { stage, el, fade, session, setPaused, setSpeed, dropTouch, hush, settings, setMusic, quiet } from './core.js';
+import { app } from './ui.js';
+import * as pages from './home.js';
+import * as adult from './adult.js';
+import * as friends from './games/friends.js';
+import * as stones from './games/stones.js';
+import * as mirror from './games/mirror.js';
+import * as cards from './games/cards.js';
+import * as hidden from './games/hidden.js';
+
+const SCENES = { home: pages.home, sleep: pages.sleep, end: pages.end, friends: friends.start, stones: stones.start, mirror: mirror.start, cards: cards.start, hidden: hidden.start };
+const GRACE = 180; // 시간이 다 돼도 하던 판은 이만큼(초) 마저 할 수 있다
+const isGame = (n) => !['home', 'sleep', 'end'].includes(n);
+let now = null, root = null;
+
+app.go = (name) => {
+  if (name !== 'sleep' && name !== 'end') {
+    if (session.ended) name = 'end';
+    else if (session.over) name = 'sleep';
+  }
+  const old = root;
+  dropTouch(); hush();
+  now = name;
+  stage.dataset.scene = name;
+  document.documentElement.style.background = document.body.style.background = name === 'end' ? '#41545c' : '#cfdcd6';
+  root = el('g', { opacity: 0 }, stage);
+  setMusic(name); // 끝 화면에는 음악이 없다
+  SCENES[name](root);
+  const fresh = root;
+  fade(fresh, 0, 1, 400).then(() => old?.remove());
+  if (old) old.setAttribute('pointer-events', 'none');
+};
+app.openAdult = adult.open;
+
+setInterval(() => {
+  if (document.hidden) return;
+  if (session.roll() && now === 'end') { app.go('home'); return; }
+  if (!isGame(now) || !document.getElementById('adult').hidden) return;
+  session.used += 1;
+  if (session.used % 5 === 0) session.save();
+  if (session.used >= settings.minutes * 60 + GRACE) app.go('sleep');
+}, 1000);
+document.addEventListener('visibilitychange', () => {
+  quiet(document.hidden);
+  if (document.hidden) { dropTouch(); hush(); session.save(); }
+});
+addEventListener('pagehide', () => session.save());
+addEventListener('resize', adult.fit);
+for (const t of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(t, (e) => e.preventDefault());
+
+app.go('home');
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+  navigator.storage?.persist?.().catch(() => {});
+}
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.testing = { app, session, settings, setSpeed }; // 자동 점검용

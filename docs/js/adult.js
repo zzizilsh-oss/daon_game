@@ -1,0 +1,86 @@
+// 어른 설정: 두 자리 덧셈을 숫자판으로 맞혀야 열린다.
+import { ART } from './art.js';
+import { settings, saveSettings, session, rand, setPaused, dropTouch, hush, setMusic, W, H } from './core.js';
+import { app } from './ui.js';
+
+const box = document.getElementById('adult');
+export function fit() {
+  const k = Math.min(innerWidth / W, innerHeight / H);
+  box.style.transform = `scale(${k}) translate(-50%, -50%)`;
+}
+const html = (s) => { box.innerHTML = s; };
+const $ = (q) => box.querySelector(q);
+
+export function open() {
+  dropTouch(); hush(); setMusic(null); setPaused(true);
+  box.hidden = false; fit(); quiz(0);
+}
+function close(to) {
+  document.activeElement?.blur?.();
+  scrollTo(0, 0); // 화면 키보드가 밀어 올린 화면을 되돌린다
+  if (session.ended && !session.over) { session.ended = false; session.save(); to = 'home'; } // 놀이 시간을 늘렸으면 이어서 논다
+  box.hidden = true; html(''); setPaused(false);
+  if (to) app.go(to); else setMusic(document.getElementById('stage').dataset.scene);
+}
+/** 받아올림이 있는 두 자리 덧셈. 매번 바뀐다. */
+export function makeQuiz() {
+  const a1 = 1 + rand(4), b1 = 1 + rand(4), a0 = 3 + rand(7), b0 = 10 - a0 + rand(a0);
+  return [a1 * 10 + a0, b1 * 10 + b0];
+}
+function quiz(misses) {
+  const [a, b] = makeQuiz();
+  let typed = '';
+  html(`<button class="close" aria-label="닫기">✕</button><div class="panel quiz"><p>${misses ? '다른 문제예요. 다시 풀어 주세요.' : '어른만 들어갈 수 있어요. 답을 눌러 주세요.'}</p>
+    <div class="sum" data-a="${a}" data-b="${b}">${a} + ${b} = <span class="answer">&nbsp;</span></div>
+    <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-n="${n}">${n}</button>`).join('')}<button class="del">지우기</button><button data-n="0">0</button><button class="ok">확인</button></div></div>`);
+  const show = () => { $('.answer').innerHTML = typed || '&nbsp;'; };
+  $('.close').onclick = () => close();
+  $('.del').onclick = () => { typed = typed.slice(0, -1); show(); };
+  box.querySelectorAll('[data-n]').forEach((n) => { n.onclick = () => { if (typed.length < 3) typed += n.dataset.n; show(); }; });
+  $('.ok').onclick = () => {
+    if (!typed) return;
+    if (Number(typed) === a + b) panel();
+    else if (misses >= 2) close(); // 세 번 틀리면 놀이로 돌아간다
+    else quiz(misses + 1);
+  };
+}
+
+const g = (svg, x, y, k) => `<svg viewBox="-60 -60 120 120"><circle r="58" fill="#dfe6d6"/><g transform="translate(${x} ${y}) scale(${k})">${svg}</g></svg>`;
+const ROWS = [
+  ['friends', '숲속 친구들', g(ART.homes.forest.cast.fox[0], -6, 46, 0.8), [[4, '4마리'], [6, '6마리'], [8, '8마리']]],
+  ['stones', '징검다리', g(ART.crossing.pond.hero, -4, 28, 0.95), [[4, '조각 4'], [6, '조각 6'], [8, '조각 8']]],
+  ['mirror', '거울 꽃밭', g(ART.mirror.garden.kinds[0], 0, 42, 1.05), [[0, '자유롭게'], [2, '2줄'], [3, '3줄']]],
+  ['cards', '짝꿍 카드', g(ART.petals, 0, 0, 1), [[12, '12장'], [16, '16장'], [20, '20장'], [24, '24장']]],
+  ['hidden', '숨은그림', g(ART.items.umbrella, 0, 0, 0.9), [[8, '8개'], [12, '12개'], [16, '16개']]],
+];
+function panel() {
+  let changed = false;
+  html(`<h1>어른 설정</h1><button class="close" aria-label="닫기">✕</button>
+    <div class="panel opt" style="left:48px;top:104px;width:508px"><span>하루 놀이 시간</span><span class="step"><button class="less" aria-label="줄이기">−</button><span class="min"></span><button class="more" aria-label="늘리기">＋</button></span></div>
+    <div class="panel opt" style="left:572px;top:104px;width:513px"><span class="used"></span><button class="solid again">새로 시작</button></div>
+    <div class="panel opt" style="left:48px;top:196px;width:508px"><span>이름 부르기</span><input maxlength="10" placeholder="아이 이름" aria-label="아이 이름" autocomplete="off"><button class="switch" role="switch" data-sw="callName" aria-label="이름 부르기"></button></div>
+    <div class="panel opt" style="left:572px;top:196px;width:513px"><span>말소리</span><button class="switch" role="switch" data-sw="voice" aria-label="말소리"></button><span>배경음악</span><button class="switch" role="switch" data-sw="music" aria-label="배경음악"></button></div>
+    <div class="panel rows">${ROWS.map(([id, label, icon, opts]) => `<div class="row">${icon}<b>${label}</b><div class="seg" role="group" aria-label="${label}">${opts.map(([v, t]) => `<button data-set="${id}" data-v="${v}">${t}</button>`).join('')}</div></div>`).join('')}</div>
+    <p class="note"><span class="off">오프라인 준비를 확인하고 있어요.</span> 이름은 이 기기에만 저장돼요.</p>`);
+  const paint = () => {
+    box.querySelectorAll('[data-set]').forEach((b) => b.setAttribute('aria-pressed', settings[b.dataset.set] === Number(b.dataset.v)));
+    box.querySelectorAll('[data-sw]').forEach((b) => b.setAttribute('aria-checked', settings[b.dataset.sw]));
+    $('.min').textContent = `${settings.minutes}분`;
+    $('.used').textContent = `오늘 ${Math.floor(session.used / 60)}분 놀았어요`;
+  };
+  const save = () => { saveSettings(); paint(); };
+  box.querySelectorAll('[data-set]').forEach((b) => { b.onclick = () => { settings[b.dataset.set] = Number(b.dataset.v); changed = true; save(); }; });
+  box.querySelectorAll('[data-sw]').forEach((b) => { b.onclick = () => { settings[b.dataset.sw] = !settings[b.dataset.sw]; if (b.dataset.sw === 'callName') changed = true; save(); }; });
+  $('.less').onclick = () => { settings.minutes = Math.max(5, settings.minutes - 5); save(); };
+  $('.more').onclick = () => { settings.minutes = Math.min(60, settings.minutes + 5); save(); };
+  const name = $('input');
+  name.value = settings.name;
+  name.oninput = () => { settings.name = name.value.trim(); changed = true; saveSettings(); };
+  $('.again').onclick = () => { session.reset(); close('home'); };
+  $('.close').onclick = () => close(session.ended ? 'end' : changed ? 'home' : null);
+  paint();
+  offlineReady().then((ok) => { const n = $('.off'); if (n) n.textContent = ok ? '비행기 모드에서도 할 수 있어요.' : '오프라인 준비가 아직 안 됐어요. 인터넷에 연결한 채 한 번 더 열어 주세요.'; });
+}
+async function offlineReady() {
+  try { return Boolean(navigator.serviceWorker?.controller) && Boolean(await caches.match('./js/art.js')); } catch { return false; }
+}

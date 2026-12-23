@@ -1,0 +1,78 @@
+"""하루 놀이 시간, 자러 가기, 어른 설정, 오프라인"""
+from play import *
+
+def test_time_up_goes_to_sleep_then_end_and_stays(page):
+    enter(page, 'cards'); page.evaluate("testing.session.used = testing.settings.minutes * 60 + 200")
+    until(page, "document.getElementById('stage').dataset.scene === 'sleep'")
+    fast(page); until(page, "document.getElementById('stage').dataset.scene === 'end'")
+    page.reload(); until(page, 'Boolean(window.testing)')
+    assert scene(page) == 'end'  # 새로 열어도 다시 시작되지 않는다
+    page.mouse.click(566, 600); page.wait_for_timeout(200)
+    assert scene(page) == 'end'
+
+def test_running_round_can_finish_when_time_is_up(page):
+    configure(page, cards=12); fast(page); enter(page, 'cards'); ready(page)
+    page.evaluate("testing.session.used = testing.settings.minutes * 60")
+    page.wait_for_timeout(1200); assert scene(page) == 'cards'
+    cards(page); until(page, "['sleep', 'end'].includes(document.getElementById('stage').dataset.scene)")
+
+def test_new_day_starts_fresh(page):
+    page.evaluate("testing.session.ended = true; testing.session.used = 900; testing.session.day = '2000-1-1'; testing.app.go('end')")
+    until(page, "document.getElementById('stage').dataset.scene === 'home'")
+    assert page.evaluate('testing.session.used') == 0
+
+def test_clock_counts_only_while_playing(page):
+    page.wait_for_timeout(1300); assert page.evaluate('testing.session.used') == 0
+    enter(page, 'cards'); page.wait_for_timeout(2300); used = page.evaluate('testing.session.used'); assert used >= 2
+    tap(page, 1070, 62); page.wait_for_timeout(1500); assert page.evaluate('testing.session.used') <= used + 1
+
+def test_quiz_guards_settings(page):
+    tap(page, 1070, 62); page.wait_for_selector('.quiz')
+    seen = set()
+    for i in range(3):
+        seen.add(page.inner_text('.sum')); page.click('[data-n="1"]'); page.click('.ok')
+    assert page.is_hidden('#adult') and len(seen) == 3
+    tap(page, 1070, 62); solve_quiz(page)
+    assert page.inner_text('h1') == '어른 설정'
+
+def test_settings_persist_and_restart_day(page):
+    page.evaluate("testing.session.used = 9999; testing.session.ended = true; testing.app.go('end')")
+    page.wait_for_timeout(600); tap(page, 1070, 62); solve_quiz(page)
+    page.click('[data-set=cards][data-v="24"]'); page.click('.more'); page.click('[data-sw=voice]'); page.fill('#adult input', '하늘')
+    page.click('.again'); until(page, "document.getElementById('stage').dataset.scene === 'home'")
+    assert '하늘아, 뭐 하고 놀까?' in page.text_content('#stage')
+    page.reload(); until(page, 'Boolean(window.testing)')
+    s = page.evaluate('({ ...testing.settings })')
+    assert (s['cards'], s['minutes'], s['voice'], s['name']) == (24, 15, False, '하늘')
+
+def test_closing_without_changes_keeps_the_game(page):
+    enter(page, 'cards'); tap(page, 1070, 62); solve_quiz(page); page.click('.close'); assert scene(page) == 'cards'
+
+def test_works_offline_after_first_visit(context, page, server):
+    until(page, 'Boolean(navigator.serviceWorker.controller)')
+    server.stop()  # 비행기 모드와 같게 서버를 완전히 끈다
+    page.goto(server.url); until(page, 'Boolean(window.testing)')
+    assert page.evaluate("document.fonts.load('20px Jua', '가').then(f => f.length)") >= 1
+    fast(page); configure(page, cards=12); enter(page, 'cards'); ready(page); mark_done(page); cards(page)
+    tap(page, 1070, 62); solve_quiz(page); until(page, "document.querySelector('.off').textContent.includes('비행기 모드')")
+    page.problems[:] = [p for p in page.problems if 'ERR_CONNECTION_REFUSED' not in p and 'sw.js' not in p]  # 새 버전 확인 실패는 정상
+
+def test_everything_stays_on_this_device(context, server):
+    urls = []; pg = context.new_page(); pg.on('request', lambda r: urls.append(r.url)); pg.goto(server.url); until(pg, 'Boolean(window.testing)')
+    for g in PLAY: enter(pg, g)
+    assert all(u.startswith((server.url, 'data:')) for u in urls)
+
+def test_fits_other_ipad_sizes(page):
+    for w, h in ((1133, 744), (744, 1133), (1158, 756), (1024, 768), (1366, 1024)):
+        page.set_viewport_size({'width': w, 'height': h}); page.wait_for_timeout(120)
+        r = page.evaluate("(() => { const m = stage.getScreenCTM(); return [m.e, m.f, m.e + 1133 * m.a, m.f + 744 * m.d] })()")
+        assert r[0] >= -.5 and r[1] >= -.5 and r[2] <= w + .5 and r[3] <= h + .5
+        x, y = r[0] + 1070 * (r[2] - r[0]) / 1133, r[1] + 62 * (r[3] - r[1]) / 744
+        page.mouse.click(x, y); page.wait_for_selector('.quiz')
+        b = page.locator('.quiz').bounding_box(); assert b['x'] >= 0 and b['y'] >= 0 and b['x'] + b['width'] <= w and b['y'] + b['height'] <= h
+        page.click('.close')
+
+def test_more_minutes_after_the_end_continues_today(page):
+    page.evaluate("testing.session.used = 700; testing.session.ended = true; testing.app.go('end')")
+    page.wait_for_timeout(500); tap(page, 1070, 62); solve_quiz(page); page.click('.more'); page.click('.close')
+    assert scene(page) == 'home' and page.evaluate('testing.session.used') == 700
