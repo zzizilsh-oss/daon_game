@@ -41,11 +41,11 @@ def test_themes_rotate_without_repeats(page):
     assert all(len(set(names[i:i + 5])) == 5 for i in range(0, 60, 5))
 
 def test_every_theme_has_enough_unique_content(page):
-    r = page.evaluate("""async () => { const { ART } = await import('./js/art.js'); return {
+    r = page.evaluate("""async () => { const { ART } = await import('./js/art.js'), { clear } = await import('./js/games/hidden.js'); return {
       decks: Object.values(ART.decks).map(d => new Set(d.faces).size),
       casts: Object.values(ART.homes).map(h => [Object.keys(h.cast).length, new Set(Object.values(h.cast).map(c => c[2])).size, new Set(Object.values(h.cast).map(c => c[3])).size]),
       kinds: Object.values(ART.mirror).map(m => [m.kinds.length, m.packets.length]),
-      slots: Object.values(ART.hidden).map(h => [false, true].map(flip => h.slots.filter(([x, y]) => { const q = flip ? 1133 - x : x; return y < 612 && !(y < 118 && (q < 124 || q > 1010 || (q > 390 && q < 745))) }).length)),
+      slots: Object.values(ART.hidden).map(h => [false, true].map(flip => h.slots.filter((s) => clear(s, flip)).length)),
       items: Object.values(ART.hidden).map(h => Object.keys(ART.items).filter(n => !h.skip.includes(n)).length) } }""")
     assert all(n == 12 for n in r['decks'])
     assert all(c == [8, 8, 8] for c in r['casts'])  # 단서 하나만 보여도 집이 하나로 정해진다

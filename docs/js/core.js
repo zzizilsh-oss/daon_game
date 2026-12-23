@@ -2,6 +2,7 @@
 import { playMusic, stopMusic, duck } from './music.js';
 import { VOICE } from './voice.js';
 
+// 가로 화면의 크기. 세로 화면은 두 값을 바꾼 744x1133이다.
 export const W = 1133, H = 744, INK = '#40544c';
 const NS = 'http://www.w3.org/2000/svg';
 export const stage = document.getElementById('stage');
@@ -30,6 +31,63 @@ export function text(parent, str, x, y, size, fill = INK) {
   return t;
 }
 export const line = (d, stroke, w, extra = '') => `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`;
+
+// ---------- 가로 화면과 세로 화면 ----------
+// 기기를 돌려도 그림을 새로 만들지 않고 자리만 옮긴다. 그래서 하던 놀이가 그대로 이어진다.
+export const view = { tall: false, get W() { return this.tall ? H : W; }, get H() { return this.tall ? W : H; } };
+let layouts = [];
+/** 화면 방향에 맞추는 일을 맡긴다. 지금 한 번, 그리고 돌릴 때마다 lay(세로인지)를 부른다. */
+export function adapt(n, lay) {
+  if (layouts.length > 400) layouts = layouts.filter((a) => a.n.isConnected);
+  layouts.push({ n, lay });
+  lay(view.tall);
+  return n;
+}
+/** 창의 모양을 보고 방향을 정한다. 바뀌었으면 하던 끌기를 멈추고 모두 새 자리로 옮긴다. */
+export function turnScreen() {
+  const tall = innerHeight > innerWidth;
+  if (tall === view.tall) return;
+  dropTouch();
+  view.tall = tall;
+  stage.setAttribute('viewBox', `0 0 ${view.W} ${view.H}`);
+  layouts = layouts.filter((a) => a.n.isConnected);
+  for (const a of [...layouts]) if (a.n.isConnected) a.lay(tall);
+}
+/** 움직이던 중이어도 멈추고 바로 그 자리에 놓는다. */
+export function place(n, x, y, k = 1, rot = n.base ?? 0) { n.motion = (n.motion ?? 0) + 1; return move(n, x, y, k, rot); }
+/** 제자리를 정해 준다. spot(세로인지)은 [x, y, 크기, 기울기]를 돌려준다. */
+export function seat(n, spot) {
+  const known = n.seatAt;
+  n.seatAt = spot;
+  if (known) return place(n, ...spot(view.tall));
+  return adapt(n, (tall) => place(n, ...n.seatAt(tall)));
+}
+/** 새 제자리로 미끄러져 간다. 자리를 주지 않으면 지금 제자리로 돌아간다. */
+export function settle(n, ms = 350, spot = n.seatAt) {
+  if (!n.seatAt) { const from = { ...n.pos }; seat(n, spot); move(n, from.x, from.y, from.k, from.rot); }
+  n.seatAt = spot;
+  const [x, y, k, rot] = spot(view.tall);
+  return glide(n, x, y, k, ms, rot);
+}
+/** 방향마다 다른 그림. 하나만 보인다. */
+export function either(parent, wide, tall) {
+  const g = el('g', {}, parent), a = el('g', {}, g), b = el('g', {}, g);
+  a.innerHTML = wide; b.innerHTML = tall;
+  return adapt(g, (t) => { a.setAttribute('display', t ? 'none' : 'inline'); b.setAttribute('display', t ? 'inline' : 'none'); });
+}
+/** 배경. 세로에서는 가로 그림을 옮기고 늘려 쓰고, 모자란 아래쪽은 땅 색으로 채운다. */
+export function backdrop(parent, svg, { kx = 1, ky = 1, x = (H - W * kx) / 2, y = 0, ground = 'none' } = {}) {
+  const g = el('g', { 'pointer-events': 'none' }, parent), art = el('g', {}, g), end = y + H * ky - 3;
+  const under = el('rect', { y: end, width: H, height: Math.max(0, W - end), fill: ground }, g); // 그림의 아래 끝을 살짝 덮어 이음매가 보이지 않는다
+  art.innerHTML = svg;
+  return adapt(g, (t) => { under.setAttribute('display', t ? 'inline' : 'none'); art.setAttribute('transform', t ? `translate(${x} ${y}) scale(${kx} ${ky})` : 'scale(1)'); });
+}
+/** 무대의 점을 묶음 안의 점으로, 묶음 안의 그림이 놓인 자리를 바깥 묶음의 점으로 */
+export const local = (g, p) => ({ x: (p.x - g.pos.x) / g.pos.k, y: (p.y - g.pos.y) / g.pos.k });
+export function where(n, inside = stage) {
+  const a = inside.getScreenCTM(), b = n.getScreenCTM();
+  return { x: (b.e - a.e) / a.a, y: (b.f - a.f) / a.d };
+}
 
 // ---------- 움직임 ----------
 // 화면에서 사라진 그림의 움직임은 그대로 멈춘다. 약속(Promise)도 끝나지 않으므로 지난 게임이 뒤늦게 이어지지 않는다.

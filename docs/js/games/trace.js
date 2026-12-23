@@ -1,6 +1,6 @@
 // 한붓그리기: 점을 차례로 이어 그림을 깨우거나, 갈림길을 한 번씩 모두 지나거나, 글자를 획순대로 따라 쓴다.
 import { ART } from '../art.js';
-import { put, el, move, text, fade, glide, wiggle, wait, tween, touchable, onTap, everyFrame, pick, settings, sound, say, line, nextTheme, INK } from '../core.js';
+import { put, el, move, text, fade, wiggle, wait, touchable, onTap, everyFrame, pick, settings, sound, say, line, nextTheme, backdrop, seat, settle, adapt, either, local, view, INK } from '../core.js';
 import { app, chrome, playRounds } from '../ui.js';
 import { SAY, WAYS, dotsStart, dotsMore, dotsDone, forksDone, stroke, glyphDone } from '../lines.js';
 import { stories } from '../stories.js';
@@ -12,17 +12,32 @@ const pathOf = (pts) => 'M' + pts.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)
 
 /** 무대 아래쪽 말풍선. 돌려준 함수로 말을 바꾼다. */
 function caption(layer) {
-  const g = put(layer, '<rect x="196" y="662" width="740" height="66" rx="26" fill="#8a7462"/><rect x="196" y="656" width="740" height="66" rx="26" fill="#fbf7ea"/>');
-  const t = text(g, '', 566, 699, 29);
+  const g = put(layer, '');
+  either(g, '<rect x="196" y="662" width="740" height="66" rx="26" fill="#8a7462"/><rect x="196" y="656" width="740" height="66" rx="26" fill="#fbf7ea"/>', '<rect x="42" y="1016" width="660" height="86" rx="30" fill="#8a7462"/><rect x="42" y="1010" width="660" height="86" rx="30" fill="#fbf7ea"/>');
+  const t = text(g, '', 0, 0, 29);
+  const fit = (tall) => { // 세로에서는 크게 쓰되 긴 말은 칸에 맞게 줄인다
+    const size = tall ? Math.min(33, 25 * 33 / Math.max(1, t.textContent.length)) : 29;
+    for (const [a, v] of Object.entries(tall ? { x: 372, y: 1065, 'font-size': size } : { x: 566, y: 699, 'font-size': size })) t.setAttribute(a, v);
+  };
+  adapt(g, fit);
   g.setAttribute('pointer-events', 'none');
-  return (str) => { t.textContent = str; };
+  return (str) => { t.textContent = str; fit(view.tall); };
 }
-/** 화면 전체로 손가락을 받는다. 빨리 움직여도 지나간 길을 촘촘히 돌려준다. */
-function pencil(layer, { down, move: moved, tap, enabled }) {
+/** 그림이 놓이는 판. 세로에서는 그림을 화면 가운데에 되도록 크게 맞춘다. */
+function easel(layer, pts, { w = 580, h = 760, y = 545, max = 1.35 } = {}) {
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y), [x1, x2, y1, y2] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const k = Math.min(w / (x2 - x1), h / (y2 - y1), max);
+  return seat(el('g', {}, layer), (t) => (t ? [372 - ((x1 + x2) / 2) * k, y - ((y1 + y2) / 2) * k, k] : [0, 0, 1]));
+}
+const onStage = (board, p) => ({ x: board.pos.x + p.x * board.pos.k, y: board.pos.y + p.y * board.pos.k });
+/** 화면 전체로 손가락을 받는다. 받은 자리는 판 안의 점으로 바꿔 돌려준다. 빨리 움직여도 지나간 길을 촘촘히 돌려준다. */
+function pencil(layer, board, { down, move: moved, tap, enabled }) {
   let last = null;
-  const pad = el('rect', { x: 0, y: 100, width: 1133, height: 550, fill: 'transparent' }, layer);
+  const pad = el('rect', { x: 0, y: 100, fill: 'transparent' }, layer);
+  adapt(pad, (t) => { pad.setAttribute('width', t ? 744 : 1133); pad.setAttribute('height', t ? 900 : 550); });
   const go = (p) => { const n = Math.max(1, Math.ceil(dist(last, p) / 9)), a = last; for (let i = 1; i <= n; i++) moved({ x: a.x + ((p.x - a.x) * i) / n, y: a.y + ((p.y - a.y) * i) / n }); last = p; };
-  touchable(pad, { enabled, tap, start: (p) => { last = p; down?.(p); }, move: go });
+  const at = (p) => local(board, p);
+  touchable(pad, { enabled, tap: tap && ((p) => tap(p && at(p))), start: (p) => { last = at(p); down?.(last); }, move: (p) => go(at(p)) });
   return pad;
 }
 /** 길 하나를 손가락으로 따라간다. 떼었다가 다시 대면 멈춘 곳에서 이어진다. */
@@ -72,9 +87,9 @@ function dots(layer, sky, finish) {
   const pts = Array.from({ length: path.length / 2 }, (_, i) => ({ x: path[i * 2], y: path[i * 2 + 1] }));
   pts.push(pts[0]);
   const stops = Array.from({ length: count }, (_, i) => Math.round((i * (pts.length - 1)) / count)), marks = labelSpots(pts, stops);
-  const guide = put(layer, line(pathOf(pts), sky.dim, 4, 'stroke-dasharray="1 13" opacity=".85"')), lines = glow(layer, sky.ink), ring = pulse(layer, sky.ink);
-  const nodes = stops.map((j) => { const n = put(layer, sky.dot, pts[j].x, pts[j].y); n.style.color = sky.idle; return n; });
-  const labels = stops.map((_, i) => text(layer, i + 1, marks[i].x, marks[i].y + 10, count > 10 ? 28 : 34, sky.num));
+  const board = easel(layer, pts), guide = put(board, line(pathOf(pts), sky.dim, 4, 'stroke-dasharray="1 13" opacity=".85"')), lines = glow(board, sky.ink), ring = pulse(board, sky.ink);
+  const nodes = stops.map((j) => { const n = put(board, sky.dot, pts[j].x, pts[j].y); n.style.color = sky.idle; return n; });
+  const labels = stops.map((_, i) => text(board, i + 1, marks[i].x, marks[i].y + 10, count > 10 ? 28 : 34, sky.num));
   const tell = caption(layer);
   let reached = -1, spoke = 0, over = false;
   const point = (i) => { const j = i < count ? stops[i] : 0; move(ring, pts[j].x, pts[j].y); };
@@ -95,7 +110,7 @@ function dots(layer, sky, finish) {
   });
   const end = async () => {
     ring.remove(); sound.good();
-    const pic = put(layer, art, ...at); layer.insertBefore(pic, lines[0].parentNode); pic.setAttribute('pointer-events', 'none');
+    const pic = put(board, art, ...at); board.insertBefore(pic, lines[0].parentNode); pic.setAttribute('pointer-events', 'none');
     labels.forEach((l) => fade(l, 1, 0, 400)); guide.remove();
     await fade(pic, 0, 1, 900);
     const hello = dotsDone(name, sky);
@@ -104,8 +119,8 @@ function dots(layer, sky, finish) {
     await wait(layer, 1500);
     finish();
   };
-  pencil(layer, { down: (p) => walk.grab(p), move: (p) => walk.to(p), enabled: () => !over, tap: () => { wiggle(nodes[Math.max(reached, 0)], 14); say(dotsMore(Math.max(reached, 0) + 1)); } });
-  layer.way = () => pts;
+  pencil(layer, board, { down: (p) => walk.grab(p), move: (p) => walk.to(p), enabled: () => !over, tap: () => { wiggle(nodes[Math.max(reached, 0)], 14); say(dotsMore(Math.max(reached, 0) + 1)); } });
+  layer.way = () => pts.map((p) => onStage(board, p));
   reach(0);
   tell(`${josa(sky.point, '을', '를')} 1부터 차례대로 이어 줘!`);
   say(dotsStart(sky));
@@ -118,12 +133,12 @@ function forks(layer, sky, finish) {
   const key = (a, b) => [a, b].sort().join('');
   const all = shape.edges.map(([a, b]) => key(a, b)), way = [first];
   const used = () => new Set(way.slice(1).map((v, i) => key(way[i], v)));
-  const face = put(layer, shape.fills.map(([vs, fill]) => `<polygon points="${[...vs].map((v) => `${V[v].x},${V[v].y}`).join(' ')}" fill="${fill}"/>`).join(''));
+  const board = easel(layer, Object.values(V), { h: 640, y: 510 }), face = put(board, shape.fills.map(([vs, fill]) => `<polygon points="${[...vs].map((v) => `${V[v].x},${V[v].y}`).join(' ')}" fill="${fill}"/>`).join(''));
   face.setAttribute('opacity', 0);
-  put(layer, shape.edges.map(([a, b]) => line(pathOf([V[a], V[b]]), sky.dim, 5, 'stroke-dasharray="1 14"')).join(''));
-  const lines = glow(layer, sky.ink), ring = pulse(layer, sky.ink, 36);
-  const nodes = Object.fromEntries(Object.entries(V).map(([k, p]) => { const n = put(layer, sky.dot, p.x, p.y, 1.3); n.style.color = sky.idle; return [k, n]; }));
-  const high = V[first].y < 200, start = text(layer, '시작', V[first].x + (high ? 78 : 0), V[first].y + (high ? 0 : V[first].y > 370 ? 62 : -46), 28, sky.num);
+  put(board, shape.edges.map(([a, b]) => line(pathOf([V[a], V[b]]), sky.dim, 5, 'stroke-dasharray="1 14"')).join(''));
+  const lines = glow(board, sky.ink), ring = pulse(board, sky.ink, 36);
+  const nodes = Object.fromEntries(Object.entries(V).map(([k, p]) => { const n = put(board, sky.dot, p.x, p.y, 1.3); n.style.color = sky.idle; return [k, n]; }));
+  const high = V[first].y < 200, start = text(board, '시작', V[first].x + (high ? 78 : 0), V[first].y + (high ? 0 : V[first].y > 370 ? 62 : -46), 28, sky.num);
   const tell = caption(layer);
   let over = false, held = false;
   const paint = (tip) => {
@@ -139,7 +154,7 @@ function forks(layer, sky, finish) {
     return { w, spot, off: dist(p, spot), gone: t * L };
   };
   const goal = '같은 길은 한 번만! 모든 길을 지나가 봐.';
-  const undo = put(layer, '<circle r="50" fill="transparent"/><circle cy="4" r="38" fill="#4a6656"/><circle r="38" fill="#5f7f6c"/>' + line('M-8 -18L-20 -6L-8 6M-19 -6H6a11 11 0 0 1 0 22H-8', '#fbf8ee', 5.5), 1030, 690);
+  const undo = seat(put(layer, '<circle r="50" fill="transparent"/><circle cy="4" r="38" fill="#4a6656"/><circle r="38" fill="#5f7f6c"/>' + line('M-8 -18L-20 -6L-8 6M-19 -6H6a11 11 0 0 1 0 22H-8', '#fbf8ee', 5.5)), (t) => (t ? [660, 940] : [1030, 690]));
   undo.dataset.role = 'undo';
   const back = () => { if (way.length < 2) return; way.pop(); held = false; paint(); sound.soft(); tell(goal); };
   const arrive = async (w) => {
@@ -155,7 +170,7 @@ function forks(layer, sky, finish) {
       tell(SAY.stuck); say(SAY.stuck); wiggle(undo, 12);
     }
   };
-  const pad = pencil(layer, {
+  const pad = pencil(layer, board, {
     enabled: () => !over,
     down: (p) => { held = dist(p, V[way.at(-1)]) < 80; if (!held) wiggle(nodes[way.at(-1)], 14); },
     move: (p) => {
@@ -167,7 +182,7 @@ function forks(layer, sky, finish) {
   });
   onTap(undo, back, () => !over);
   layer.append(undo); pad.dataset.role = 'pad';
-  layer.puzzle = { points: V, edges: all, first };
+  layer.puzzle = { get points() { return Object.fromEntries(Object.entries(V).map(([k, p]) => [k, onStage(board, p)])); }, edges: all, first };
   paint(); tell(goal); say(SAY.forks);
 }
 
@@ -177,11 +192,12 @@ const ways = (pts) => (pts.every((p) => Math.abs(p.y - pts[0].y) < 6) ? WAYS[0] 
 function letters(layer, sky, skyName, mode, finish) {
   const pool = Object.fromEntries(Object.keys(ART.trace.strokes).filter((ch) => /\d/.test(ch) === (mode === 'number')).map((ch) => [ch, 1]));
   const ch = nextTheme(`trace-${mode}`, pool), strokes = ART.trace.strokes[ch];
-  const k = SIDE / 100, sheet = put(layer, '', LEFT, TOP, k);
+  const board = seat(el('g', {}, layer), (t) => (t ? [-477.75, -28, 1.5] : [0, 0, 1]));
+  const k = SIDE / 100, sheet = put(board, '', LEFT, TOP, k);
   sheet.innerHTML = strokes.map((d) => line(d, PALE[skyName], 74 / k)).join('') + strokes.map((d) => `<g data-guide>${line(d, '#fff', 0.8, 'stroke-dasharray=".6 2.4" opacity=".95"')}</g>`).join('');
   const guides = [...sheet.querySelectorAll('[data-guide]')];
   const tracks = guides.map(({ firstChild: s }) => { const L = s.getTotalLength(), n = Math.max(12, Math.round((L * k) / 8)); return Array.from({ length: n + 1 }, (_, i) => { const q = s.getPointAtLength((L * i) / n); return { x: LEFT + q.x * k, y: TOP + q.y * k }; }); });
-  const done = el('g', {}, layer), ink = put(layer, line('', sky.ink, 53)).firstChild, tags = el('g', { 'pointer-events': 'none' }, layer);
+  const done = el('g', {}, board), ink = put(board, line('', sky.ink, 53)).firstChild, tags = el('g', { 'pointer-events': 'none' }, board);
   const tell = caption(layer);
   let now = 0, walk, over = false;
   const badge = (i) => { // 시작하는 곳의 숫자. 획이 같은 곳에서 시작하면 조금 안쪽에 둔다.
@@ -205,9 +221,10 @@ function letters(layer, sky, skyName, mode, finish) {
   };
   const end = async () => {
     sound.good(); tags.remove(); guides.forEach((g) => g.remove());
-    const whole = el('g', {}, layer); whole.append(sheet, done); layer.insertBefore(whole, ink.parentNode); move(whole, 0, 0);
-    await glide(whole, -145, 67, 0.82, 800); // 글자를 왼쪽으로 옮기고 오른쪽에 낱말 그림을 놓는다
-    const right = el('g', {}, layer);
+    const whole = el('g', {}, board); whole.append(sheet, done); board.insertBefore(whole, ink.parentNode); move(whole, 0, 0);
+    // 글자를 왼쪽(세로에서는 위쪽)으로 옮기고 그 옆에 낱말 그림을 놓는다
+    await settle(whole, 800, (t) => (t ? [215, 21, 0.62] : [-145, 67, 0.82]));
+    const right = seat(el('g', {}, layer), (t) => (t ? [-497, 306, 1.1] : [0, 0, 1]));
     if (mode === 'number') {
       const n = Number(ch);
       if (n) put(right, ART.learn.numbers.friends[n], 790, 430, n > 5 ? 1.5 : 1.7); else put(right, ART.learn.basket, 790, 400, 0.8);
@@ -222,23 +239,25 @@ function letters(layer, sky, skyName, mode, finish) {
     await Promise.race([Promise.all([say(...hello), wait(layer, 2600)]), wait(layer, 11000)]);
     finish();
   };
-  pencil(layer, { down: (p) => { walk.grab(p); }, move: (p) => { if (!over) walk.to(p); }, enabled: () => !over, tap: () => begin(true) });
-  layer.way = () => tracks[now]; layer.letter = ch;
+  pencil(layer, board, { down: (p) => { walk.grab(p); }, move: (p) => { if (!over) walk.to(p); }, enabled: () => !over, tap: () => begin(true) });
+  layer.way = () => tracks[now].map((p) => onStage(board, p)); layer.letter = ch;
   begin(true);
 }
 
 const MODES = [['picture', '그림'], ['hangul', '한글'], ['number', '숫자']];
 function choose(root) {
   const layer = el('g', { opacity: 0 }, root), { skies, pictures, strokes } = ART.trace;
-  put(layer, ART.bg.meadow); chrome(layer);
-  text(layer, SAY.draw, 566.5, 166, 40);
+  backdrop(layer, ART.bg.meadow, { ky: 1.53 }); chrome(layer);
+  const title = seat(put(layer, ''), (t) => (t ? [372, 152, 0.95] : [566.5, 166, 1]));
+  text(title, SAY.draw, 0, 0, 40);
   const glyph = (ch, n) => `<g transform="translate(-64 -69) scale(1.28)">${strokes[ch].map((d) => line(d, '#cdbb92', 23)).join('')}${strokes[ch].slice(0, n).map((d) => line(d, '#c97f5f', 16)).join('')}${strokes[ch].slice(n).map((d) => line(d, '#fff', 2, 'stroke-dasharray="1 6"')).join('')}</g>`;
   const whale = pictures['고래'].path;
   const art = { picture: `<rect x="-126" y="-115" width="252" height="230" rx="28" fill="#46586f"/><g transform="scale(.36) translate(-566.5 -370)">${line(`M${whale.join(' ')}Z`, '#f3d58c', 14)}<g color="#f3d58c">${Array.from({ length: 12 }, (_, i) => `<g transform="translate(${whale[i * 50]} ${whale[i * 50 + 1]}) scale(1.8)">${skies.night.dot}</g>`).join('')}</g></g>`, hangul: `<rect x="-126" y="-115" width="252" height="230" rx="28" fill="#e2d3b0"/>${glyph('ㅂ', 2)}`, number: `<rect x="-126" y="-115" width="252" height="230" rx="28" fill="#e2d3b0"/>${glyph('5', 1)}` };
   return new Promise((go) => {
     let picked = false;
     MODES.forEach(([mode, label], i) => {
-      const b = put(layer, `<rect x="-150" y="-131" width="300" height="346" rx="40" fill="#93ab90"/><rect x="-150" y="-139" width="300" height="346" rx="40" fill="#f1eadb"/>${art[mode]}`, 240 + i * 326.5, 345);
+      const b = put(layer, `<rect x="-150" y="-131" width="300" height="346" rx="40" fill="#93ab90"/><rect x="-150" y="-139" width="300" height="346" rx="40" fill="#f1eadb"/>${art[mode]}`);
+      seat(b, (t) => (t ? [372, 306 + i * 290, 0.82] : [240 + i * 326.5, 345, 1]));
       text(b, label, 0, 175, 42);
       b.dataset.mode = mode;
       onTap(b, async () => { picked = true; sound.soft(); await fade(layer, 1, 0, 300); layer.remove(); go(mode); }, () => !picked);
@@ -250,7 +269,7 @@ export async function start(root) {
   const mode = await choose(root), first = nextTheme('trace', ART.trace.skies);
   playRounds(root, mode === 'picture' ? 3 : 4, (layer, round) => new Promise((finish) => {
     const name = round ? nextTheme('trace', ART.trace.skies) : first, sky = ART.trace.skies[name];
-    put(layer, sky.bg);
+    backdrop(layer, sky.bg, { ky: 1.53 });
     if (mode === 'picture') (settings.trace === 30 ? forks : dots)(layer, sky, finish); else letters(layer, sky, name, mode, finish);
     chrome(layer, sky.chrome); // 단추가 손가락 받는 판보다 위에 있어야 눌린다
   }), stories.trace(first, mode, settings.trace === 30));

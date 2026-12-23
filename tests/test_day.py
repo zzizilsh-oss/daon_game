@@ -64,11 +64,11 @@ def test_everything_stays_on_this_device(context, server):
     assert all(u.startswith((server.url, 'data:')) for u in urls)
 
 def test_fits_other_ipad_sizes(page):
-    for w, h in ((1133, 744), (744, 1133), (1158, 756), (1024, 768), (1366, 1024)):
+    for w, h in ((1133, 744), (744, 1133), (1158, 756), (1024, 768), (1366, 1024), (768, 1024), (1024, 1366), (390, 780)):
         page.set_viewport_size({'width': w, 'height': h}); page.wait_for_timeout(120)
-        r = page.evaluate("(() => { const m = stage.getScreenCTM(); return [m.e, m.f, m.e + 1133 * m.a, m.f + 744 * m.d] })()")
+        r = page.evaluate("(() => { const m = stage.getScreenCTM(); return [m.e, m.f, m.e + (innerHeight > innerWidth ? 744 : 1133) * m.a, m.f + (innerHeight > innerWidth ? 1133 : 744) * m.d] })()")
         assert r[0] >= -.5 and r[1] >= -.5 and r[2] <= w + .5 and r[3] <= h + .5
-        x, y = r[0] + 1070 * (r[2] - r[0]) / 1133, r[1] + 62 * (r[3] - r[1]) / 744
+        wide = 1133 if w > h else 744; x, y = r[0] + (wide - 63) * (r[2] - r[0]) / wide, r[1] + 62 * (r[2] - r[0]) / wide
         page.mouse.click(x, y); page.wait_for_selector('.quiz')
         b = page.locator('.quiz').bounding_box(); assert b['x'] >= 0 and b['y'] >= 0 and b['x'] + b['width'] <= w and b['y'] + b['height'] <= h
         page.click('.close')

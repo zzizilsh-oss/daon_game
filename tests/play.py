@@ -26,6 +26,12 @@ def scene(pg): return pg.evaluate("document.getElementById('stage').dataset.scen
 def fast(pg, v=30): pg.evaluate('v => testing.setSpeed(v)', v)
 def configure(pg, **kw): pg.evaluate('kw => Object.assign(testing.settings, kw)', kw)
 def tap(pg, x, y): pg.mouse.click(x, y)
+def tall(pg): return pg.evaluate('innerHeight > innerWidth')
+def turn(pg):
+    """기기를 돌린다"""
+    size = pg.viewport_size
+    pg.set_viewport_size({'width': size['height'], 'height': size['width']})
+    until(pg, "(document.getElementById('stage').getAttribute('viewBox') === '0 0 744 1133') === (innerHeight > innerWidth)")
 
 
 def drag(pg, a, b):
@@ -39,91 +45,90 @@ def enter(pg, game, story=False, mode='picture'):
     pg.evaluate("g => testing.app.go(g)", game)
     if game == 'trace':
         until(pg, "document.querySelectorAll('#stage > g').length === 1 && Boolean(document.querySelector('[data-mode]'))")
-        tap(pg, 240 + ['picture', 'hangul', 'number'].index(mode) * 326.5, 345)
+        at = ['picture', 'hangul', 'number'].index(mode); tap(pg, *((372, 306 + at * 290) if tall(pg) else (240 + at * 326.5, 345)))
     until(pg, "document.querySelectorAll('#stage > g').length === 1 && Boolean(document.querySelector('[data-role=skip]'))")
     if story: return
-    tap(pg, 1030, 670)
+    tap(pg, *((372, 1030) if tall(pg) else (1030, 670)))
     until(pg, "!document.querySelector('[data-story]')")
 
 
+CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'
 # 가장 위에 있는(지금 하는) 판만 본다
-LAYER = "const L=[...document.querySelectorAll('#stage > g:last-child > g')].at(-1);"
+# at(그림)은 그 그림의 기준점이 놓인 무대 위의 자리다. 가로와 세로, 묶음 안팎에서 똑같이 쓴다.
+LAYER = "const at=n=>{const m=n.getScreenCTM(),s=document.getElementById('stage').getScreenCTM();return [(m.e-s.e)/s.a,(m.f-s.f)/s.d]};const L=[...document.querySelectorAll('#stage > g:last-child > g')].at(-1);"
 def ask(pg, body): return pg.evaluate('() => {' + LAYER + body + '}')
 def mark_done(pg): ask(pg, "L.id = 'done'")
 def ready(pg): until(pg, '() => {' + LAYER + "return Boolean(L) && L.parentNode.children.length === 1 && L.id !== 'done'}")
 
 
 def friends(pg):
-    doors = dict(ask(pg, "return [...L.querySelectorAll('[data-door]')].map(d=>[d.dataset.door,[d.pos.x,d.pos.y]])"))
+    doors = dict(ask(pg, "return [...L.querySelectorAll('[data-door]')].map(d=>[d.dataset.door,at(d)])"))
     for who, (x, y) in doors.items():
-        px, py, k = ask(pg, f"const p=L.querySelector('[data-pet={who}]').pos; return [p.x,p.y,p.k]")
+        px, py, k = ask(pg, f"const p=L.querySelector('[data-pet={who}]'); return [...at(p),p.pos.k]")
         drag(pg, (px, py - 45 * k), (x, y - 60))
         pg.wait_for_timeout(120)
+
+
+def stone_at(pg, x, y): return (162 + 84 * (y + .5), 178 + 84 * (x + .5)) if tall(pg) else ((1133 - 8 * 94) / 2 + 94 * x + 47, 122 + 94 * y + 47)
+def packet(pg, i): return (112 + i * 130, 1050) if tall(pg) else (322 + i * 122, 690)
 
 
 def stones(pg):
     todo = ask(pg, """return [...L.querySelectorAll('g')].filter(n=>n.piece&&n.piece.answer).map((n,i)=>{n.id='pc'+i;return {id:n.id,turn:n.piece.turn,answer:n.piece.answer}})""")
     for q in todo:
-        find = f"const p=document.getElementById('{q['id']}').pos; return [p.x,p.y]"
+        find = f"return at(document.getElementById('{q['id']}'))"
         for _ in range((4 - q['turn']) % 4):
             tap(pg, *ask(pg, find)); pg.wait_for_timeout(30)
-        x, y = (1133 - 8 * 94) / 2 + 94 * q['answer'][0] + 47, 122 + 94 * q['answer'][1] + 47
+        x, y = stone_at(pg, *q['answer'])
         drag(pg, ask(pg, find), (x, y + 26)); pg.wait_for_timeout(60)
 
 
 def mirror(pg):
-    todo = ask(pg, "return [...L.querySelectorAll('[data-spot]')].map(g=>[g.spot.x,g.spot.y,g.spot.want])")
+    todo = ask(pg, "return [...L.querySelectorAll('[data-spot]')].map(g=>[...at(g),g.plot.want])")
     for i, (x, y, want) in enumerate(todo):
-        if i % 2: drag(pg, (322 + want * 122, 690), (x, y))
-        else: tap(pg, 322 + want * 122, 690); tap(pg, x, y)
+        if i % 2: drag(pg, packet(pg, want), (x, y))
+        else: tap(pg, *packet(pg, want)); tap(pg, x, y)
         pg.wait_for_timeout(60)
 
 
 def cards(pg):
-    pairs = ask(pg, "const m={};L.querySelectorAll('[data-card]').forEach(c=>(m[c.dataset.card]??=[]).push([c.pos.x,c.pos.y]));return Object.values(m)")
+    pairs = ask(pg, "const m={};L.querySelectorAll('[data-card]').forEach(c=>(m[c.dataset.card]??=[]).push(at(c)));return Object.values(m)")
     for i, (a, b) in enumerate(pairs):  # 앞의 짝이 다 뒤집힌 뒤에 다음 짝을 누른다
         if i: until(pg, '() => {' + LAYER + f"return L.querySelectorAll('[stroke=\"#d9b86f\"]').length === {2 * i}}}")
         tap(pg, *a); tap(pg, *b)
 
 
 def hidden(pg):
-    for x, y in ask(pg, "return [...L.querySelectorAll('[data-item]')].map(n=>[n.pos.x,n.pos.y])"): tap(pg, x, y)
+    for x, y in ask(pg, "return [...L.querySelectorAll('[data-item]')].map(at)"): tap(pg, x, y)
 
 
 def market(pg):
-    for name, n, x, y in ask(pg, "return [...L.querySelectorAll('[data-want]')].map(w=>{const c=L.querySelector(`[data-crate=${w.dataset.want}]`).pos;return [w.dataset.want,Number(w.dataset.n),c.x,c.y]})"):
-        for _ in range(n): drag(pg, (x, y), (610, 540)); pg.wait_for_timeout(50)
+    x, y = ask(pg, "return at(L.querySelector('[data-role=basket]'))"); basket = (x, y - 26)
+    for name, n, x, y in ask(pg, "return [...L.querySelectorAll('[data-want]')].map(w=>{return [w.dataset.want,Number(w.dataset.n),...at(L.querySelector(`[data-crate=${w.dataset.want}]`))]})"):
+        for _ in range(n): drag(pg, (x, y), basket); pg.wait_for_timeout(50)
     answer(pg, ask(pg, "return [...L.querySelectorAll('[data-want]')].reduce((a,w)=>a+Number(w.dataset.n),0)"))
-
-
-CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'
-def sounds(pg):
-    for word, x in ask(pg, "return [...L.querySelectorAll('[data-word]')].map(c=>[c.dataset.word,c.pos.x])"):
-        four = ask(pg, "return L.querySelectorAll('[data-word]').length") == 4
-        step = 74 if len(word) == 3 else 100 if four else 122
-        for i, s in enumerate(word):
-            ch = CHO[(ord(s) - 0xac00) // 588]
-            drag(pg, ask(pg, f"const p=L.querySelector('[data-letter={ch}]').pos;return [p.x,p.y]"), (x + (i - (len(word) - 1) / 2) * step, 474))
-            pg.wait_for_timeout(60)
 
 
 def answer(pg, n):
     until(pg, '() => {' + LAYER + "return Boolean(L.querySelector('[data-num]'))}")
-    tap(pg, *ask(pg, f"const p=L.querySelector(`[data-num='{n}']`).pos;return [p.x,p.y]"))
+    tap(pg, *ask(pg, f"return at(L.querySelector(`[data-num='{n}']`))"))
 
 
 def numbers(pg):
     pair = ask(pg, "return [...L.querySelectorAll('[data-friend]')].map((f,i)=>{f.id='nf'+i;return Number(f.dataset.friend)})")
     for i in (0, 1):
-        x, y = ask(pg, f"const p=document.getElementById('nf{i}').pos;return [p.x,p.y]")
-        drag(pg, (x, y - 30), (566, 500))
+        x, y = ask(pg, f"return at(document.getElementById('nf{i}'))")
+        drag(pg, (x, y - 30), (372, 700) if tall(pg) else (566, 500))
         until(pg, '() => {' + LAYER + f"return L.querySelectorAll('[data-block]').length === {sum(pair[:i + 1])}}}"); pg.wait_for_timeout(150)
     answer(pg, sum(pair))
 
 
 def blend(pg):
-    for want, x, y in ask(pg, "return [...L.querySelectorAll('[data-hole]')].map(h=>[h.dataset.hole,Number(h.dataset.x),Number(h.dataset.y)])"):
-        drag(pg, ask(pg, f"const p=L.querySelector('[data-letter={want}]').pos;return [p.x,p.y]"), (x, y)); pg.wait_for_timeout(60)
+    for want, x, y in ask(pg, "return [...L.querySelectorAll('[data-hole]')].map(h=>[h.dataset.hole,...at(h)])"):
+        drag(pg, ask(pg, f"return at(L.querySelector('[data-letter={want}]'))"), (x, y)); pg.wait_for_timeout(60)
+
+
+def sounds(pg): blend(pg)
 
 
 def one_line(edges, first):

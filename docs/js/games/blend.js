@@ -1,6 +1,6 @@
 // 글자 합치기: 자음 친구와 모음 친구가 한집에 들어가면 글자가 된다. 받침 없는 낱말만 쓴다.
 import { ART } from '../art.js';
-import { put, glide, wiggle, wait, onTap, shuffle, settings, sound, say, line, text, nextTheme } from '../core.js';
+import { put, glide, wiggle, wait, onTap, shuffle, settings, sound, say, line, text, nextTheme, backdrop, seat, local } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
 import { stories } from '../stories.js';
 import { initial, vowel, isVowel, BASIC_CONSONANTS, BASIC_VOWELS } from '../korean.js';
@@ -20,24 +20,26 @@ export function start(root) {
   const bodyOf = (ch) => (isVowel(ch) ? look.vowel : look.consonant);
   playRounds(root, 4, (layer, round) => new Promise((done) => {
     const level = settings.blend, { word, letters } = makeWord(level);
-    put(layer, look.bg);
+    backdrop(layer, look.bg, { ky: 1.53 });
     chrome(layer, { line: look.line });
-    const card = put(layer, '<rect x="456" y="110" width="221" height="156" rx="28" fill="#8a7462"/><rect x="456" y="104" width="221" height="156" rx="28" fill="#fbf7ea"/>');
-    const art = put(card, ART.learn.blendWords[word] ?? ART.learn.blendLong[word], 566.5, 182, 1.5);
+    const card = put(layer, '<rect x="-110.5" y="-72" width="221" height="156" rx="28" fill="#8a7462"/><rect x="-110.5" y="-78" width="221" height="156" rx="28" fill="#fbf7ea"/>');
+    seat(card, (t) => (t ? [372, 220, 1.35] : [566.5, 182, 1]));
+    const art = put(card, ART.learn.blendWords[word] ?? ART.learn.blendLong[word], 0, 0, 1.5);
     card.dataset.word = word;
     onTap(card, () => { wiggle(art, 3); say(word); });
 
     const slots = [];
     [...word].forEach((syllable, i) => {
       const x = 566.5 + (i - (word.length - 1) / 2) * (word.length === 3 ? 336 : 473);
-      const house = put(layer, `<path d="M-164 372L0 ${word.length === 3 && i === 1 ? 300 : 288}L164 372Z" fill="${look.roofs[i]}"/><rect x="-146" y="366" width="292" height="222" rx="16" fill="#f1eadb"/>`, x, 0);
+      const house = put(layer, `<path d="M-164 372L0 ${word.length === 3 && i === 1 ? 300 : 288}L164 372Z" fill="${look.roofs[i]}"/><rect x="-146" y="366" width="292" height="222" rx="16" fill="#f1eadb"/>`);
+      seat(house, (t) => (t ? (word.length === 3 ? [128 + i * 244, 270, 0.72] : [192 + i * 360, 140, 1.08]) : [x, 0, 1]));
       const flat = 'ㅗㅛㅜㅠㅡ'.includes(vowel(syllable)); // 가로 모음은 자음 아래에 앉는다
       const places = flat ? [[-62, 420, 0.7], [-62, 524, 0.7]] : [[-66, 452, 0.94], [64, 452, 0.94]];
       const mine = [initial(syllable), vowel(syllable)].map((want, j) => {
-        const [sx, y, k] = places[j], s = { want, syllable, house, x, sx, y, k, flat, full: false };
+        const [sx, y, k] = places[j], s = { want, syllable, house, sx, y, k, flat, full: false };
         if (j === 0 && level === 1) { s.full = true; letterFriend(house, bodyOf(want), want, sx, y, k); } else {
           s.hole = put(house, `<rect x="-52" y="-58" width="104" height="116" rx="28" fill="none" stroke="${j ? look.ink[1] : look.ink[0]}" stroke-width="5" stroke-dasharray="2 12" stroke-linecap="round"/>`, sx, y, k);
-          Object.assign(s.hole.dataset, { hole: want, x: x + sx, y });
+          s.hole.dataset.hole = want;
         }
         return s;
       });
@@ -48,14 +50,14 @@ export function start(root) {
 
     // 집만 맞으면 자음은 자음 자리, 모음은 모음 자리로 알아서 들어간다
     letterTray(layer, letters, bodyOf, look.tray, (ch, p) => {
-      const s = slots.find((q) => !q.full && q.want === ch && Math.abs(p.x - q.x) < 160 && p.y > 300 && p.y < 610);
+      const s = slots.find((q) => { const at = local(q.house, p); return !q.full && q.want === ch && Math.abs(at.x) < 160 && at.y > 300 && at.y < 610; });
       if (s) settle(s, ch, p);
       return Boolean(s);
     });
     async function settle(s, ch, p) {
       s.full = true;
       s.hole.remove();
-      const n = letterFriend(s.house, bodyOf(ch), ch, p.x - s.x, p.y, 0.8);
+      const at = local(s.house, p), n = letterFriend(s.house, bodyOf(ch), ch, at.x, at.y, 0.8 / s.house.pos.k);
       const made = s.mates.every((q) => q.full), last = slots.every((q) => q.full);
       sound.good();
       if (made) { s.dots.remove(); say(s.syllable, ...(last ? [word] : [])); }

@@ -7,7 +7,7 @@ import { stories, CROSSERS } from './stories.js';
 export const SAY = {
   who: '누구 집일까? 살짝 보이는 조각이랑 문 옆 그림을 잘 봐.',
   turn: '조각을 톡 누르면 돌아가.',
-  plant: '왼쪽 꽃밭이랑 똑같이 만들어 보자.', decorate: '마음대로 꾸며 보자.',
+  plant: '왼쪽 꽃밭이랑 똑같이 만들어 보자.', plantTall: '위쪽 꽃밭이랑 똑같이 만들어 보자.', decorate: '마음대로 꾸며 보자.',
   find: '아래 그림과 똑같은 것을 찾아보자.',
   names: '그림을 누르면 이름을 들려줄게.',
   total: '모두 몇일까?', totalGoods: '모두 몇 개일까?', together: '같이 세어 볼까?',
@@ -46,7 +46,7 @@ export function everyLine(layer) {
   const each = (o, f) => Object.keys(o).forEach(f);
   each(homes, (n) => tell(stories.friends(n)));
   each(CROSSERS, (n) => tell(stories.stones(n)));
-  each(mirror, (n) => { tell(stories.mirror(n, false)); tell(stories.mirror(n, true)); });
+  each(mirror, (n) => { tell(stories.mirror(n, false, false)); tell(stories.mirror(n, false, true)); tell(stories.mirror(n, true)); });
   each(decks, (n) => tell(stories.cards(n)));
   each(hidden, (n) => tell(stories.hidden(n)));
   each(learn.numbers.looks, (n) => tell(stories.numbers(n)));

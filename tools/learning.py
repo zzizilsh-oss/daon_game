@@ -26,10 +26,10 @@ def basket(): return (p('M-190 -44H190L164 56H-164Z', '#c2a274') + ln('M-184 -18
 
 
 SHOPS = dict(
-    grocery=dict(bg=shop(), cast='forest', goods='apple carrot fish milk egg strawberry corn cheese'.split()),
-    farmstand=dict(bg=recolor(shop(), to={'#dcd6c2': '#d6d9c6', '#d5cfb9': '#cdd2bc', '#a5b88a': '#cf9f86', '#b98f6b': '#a98f70', '#cda57f': '#c2a886', '#a87e5b': '#98805f'}),
+    grocery=dict(outside='#cfdcd6', floor='#b98f6b', bg=shop(), cast='forest', goods='apple carrot fish milk egg strawberry corn cheese'.split()),
+    farmstand=dict(outside='#cbdbe0', floor='#a98f70', bg=recolor(shop(), to={'#dcd6c2': '#d6d9c6', '#d5cfb9': '#cdd2bc', '#a5b88a': '#cf9f86', '#b98f6b': '#a98f70', '#cda57f': '#c2a886', '#a87e5b': '#98805f'}),
                    cast='farm', goods='pumpkin eggplant mush honey grapes corn strawberry carrot'.split()),
-    things=dict(bg=recolor(shop(), to={'#dcd6c2': '#d5dadd', '#d5cfb9': '#ccd3d7', '#a5b88a': '#8fa9b8', '#b98f6b': '#ab917d', '#cda57f': '#c3aa95', '#a87e5b': '#9a816c'}),
+    things=dict(outside='#d3dfe6', floor='#ab917d', bg=recolor(shop(), to={'#dcd6c2': '#d5dadd', '#d5cfb9': '#ccd3d7', '#a5b88a': '#8fa9b8', '#b98f6b': '#ab917d', '#cda57f': '#c3aa95', '#a87e5b': '#9a816c'}),
                 cast='winter', goods='ball book pencil hat cup candle yarn umbrella'.split()))
 
 

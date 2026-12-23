@@ -1,5 +1,5 @@
 // 화면 전환과 하루 놀이 시간
-import { stage, el, fade, session, setPaused, setSpeed, dropTouch, hush, settings, setMusic, quiet } from './core.js';
+import { stage, el, fade, session, setPaused, setSpeed, dropTouch, hush, settings, setMusic, quiet, turnScreen } from './core.js';
 import { app } from './ui.js';
 import * as pages from './home.js';
 import * as adult from './adult.js';
@@ -53,9 +53,14 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { dropTouch(); hush(); session.save(); }
 });
 addEventListener('pagehide', () => session.save());
-addEventListener('resize', adult.fit);
+/** 이름을 적을 때 화면 키보드가 창을 줄여도 돌린 것으로 보지 않는다. */
+const turned = () => { if (document.activeElement?.tagName !== 'INPUT') turnScreen(); adult.fit(); };
+addEventListener('resize', turned);
+addEventListener('orientationchange', () => { turned(); setTimeout(turned, 400); }); // 돌린 직후에는 창 크기가 늦게 바뀌는 기기가 있다
+document.addEventListener('focusout', () => setTimeout(turned, 300));
 for (const t of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(t, (e) => e.preventDefault());
 
+turnScreen();
 app.go('home');
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   const updating = Boolean(navigator.serviceWorker.controller);

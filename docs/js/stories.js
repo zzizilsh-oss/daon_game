@@ -1,19 +1,19 @@
 // 게임마다 왜 하는지 들려주는 짧은 시작 이야기. 장면을 그리고 [말, 움직임]의 목록을 돌려준다.
 import { ART } from './art.js';
-import { put, el, move, glide, wiggle, wait, fade, tween, shuffle, pick, line, text, everyFrame, W, H } from './core.js';
+import { put, el, move, glide, wiggle, wait, fade, tween, shuffle, pick, line, text, everyFrame, view, W, H } from './core.js';
 import { josa } from './korean.js';
 import { letterFriend } from './trays.js';
 
 /** 천천히 내리는 비나 눈 */
-export function weather(layer, kind, count = 26) {
+export function weather(layer, kind, count = 26, sky = { W, H }) {
   const g = el('g', { 'pointer-events': 'none' }, layer), snow = kind === 'snow';
   const drops = Array.from({ length: count }, (_, i) => ({
     n: put(g, snow ? '<circle r="4" fill="#fbfcfa" opacity=".85"/>' : line('M0 0L-4 20', '#e6eef0', 3, 'opacity=".5"')),
-    x: ((i * 0.618) % 1) * W, y: ((i * 0.377) % 1) * H, v: (snow ? 45 : 250) * (0.8 + ((i * 7) % 5) / 10),
+    x: (i * 0.618) % 1, y: (i * 0.377) % 1, v: (snow ? 45 : 250) * (0.8 + ((i * 7) % 5) / 10),
   }));
   everyFrame(g, (t) => drops.forEach(({ n, x, y, v }, i) => {
-    const down = (y + v * t) % (H + 40);
-    n.setAttribute('transform', `translate(${(x + (snow ? Math.sin(t + i) * 14 : -down / 5) + W) % W} ${down - 30})`);
+    const { W, H } = sky, down = (y * H + v * t) % (H + 40);
+    n.setAttribute('transform', `translate(${(x * W + (snow ? Math.sin(t + i) * 14 : -down / 5) + W) % W} ${down - 30})`);
   }));
   return g;
 }
@@ -69,33 +69,36 @@ export const stories = {
       }],
     ];
   },
-  mirror: (name, free) => (layer) => {
+  mirror: (name, free, forced) => Object.assign((layer) => {
+    const tall = forced ?? view.tall; // 세로에서는 두 꽃밭이 위아래로 놓인다
     const theme = ART.mirror[name], { guide, thing, verb, gone, place } = GARDENS[name];
-    put(layer, theme.bg);
-    const at = (side, c, r) => [566.5 + side * 236 + (c - 1) * 132, 330 + r * 130]; // 두 꽃밭은 같은 차례로 놓인다
+    put(layer, tall ? theme.bg.replace(/<rect x="(?:94|108|230)" y="(?:226|238|622)"[^>]*>/g, '') : theme.bg);
+    if (tall) put(layer, `<rect x="300" y="60" width="533" height="640" rx="34" fill="${theme.hole}"/><rect x="312" y="72" width="509" height="616" rx="26" fill="${theme.soil}"/>`);
+    const at = (side, c, r) => (tall ? [566.5 + (c - 1) * 150, 166 + (side + 1) * 156 + r * 126] : [566.5 + side * 236 + (c - 1) * 132, 330 + r * 130]); // 두 꽃밭은 같은 차례로 놓인다
     const spots = [0, 1, 2].flatMap((c) => [0, 1].map((r) => ({ c, r, kind: (c * 2 + r) % 5 })));
-    put(layer, `<rect x="552.5" y="232" width="28" height="362" fill="${theme.hole}"/>`);
+    put(layer, tall ? `<rect x="324" y="362" width="485" height="24" fill="${theme.hole}"/>` : `<rect x="552.5" y="232" width="28" height="362" fill="${theme.hole}"/>`);
     const flower = (side, s) => put(layer, theme.kinds[s.kind], ...at(side, s.c, s.r), 1.05);
     spots.forEach((s) => [-1, 1].forEach((side) => { const [x, y] = at(side, s.c, s.r); el('ellipse', { cx: x, cy: y, rx: 46, ry: 15, fill: theme.hole }, layer); }));
     const friend = (x, y) => put(layer, theme.guide, x, y, 1.6);
     if (free) return [[`${josa(guide, '이', '가')} 놀러 올 수 있게\n마음대로 꾸며 보자!`, async () => { const f = friend(200, 260); for (const s of shuffle(spots).slice(0, 5)) { const [x, y] = at(1, s.c, s.r); await glide(f, x, y - 90, 1.6, 500); flower(1, s); } }]];
     spots.forEach((s) => { s.left = flower(-1, s); s.right = flower(1, s); });
-    const f = friend(566, 190);
+    const f = tall ? friend(900, 372) : friend(566, 190);
     const show = async (s) => { // 왼쪽과 같은 자리를 이어 보여 준다
       const [lx, y] = at(-1, s.c, s.r), [rx] = at(1, s.c, s.r);
-      const ring = (x) => `<circle cx="${x}" cy="${y - 20}" r="56" fill="none" stroke="#fbf7ea" stroke-width="6"/>`;
-      const g = put(layer, line(`M${lx} ${y - 84}Q${(lx + rx) / 2} ${y - 170} ${rx} ${y - 84}`, '#fbf7ea', 6, 'stroke-dasharray="1 15"') + ring(lx) + ring(rx));
+      const [, ry] = at(1, s.c, s.r);
+      const ring = (x, y) => `<circle cx="${x}" cy="${y - 20}" r="56" fill="none" stroke="#fbf7ea" stroke-width="6"/>`;
+      const g = put(layer, line(tall ? `M${lx + 58} ${y - 20}Q${lx + 120} ${(y + ry) / 2 - 20} ${rx + 58} ${ry - 20}` : `M${lx} ${y - 84}Q${(lx + rx) / 2} ${y - 170} ${rx} ${y - 84}`, '#fbf7ea', 6, 'stroke-dasharray="1 15"') + ring(lx, y) + ring(rx, ry));
       await fade(g, 0, 1, 400);
       const n = put(layer, theme.kinds[s.kind], lx, y, 1.05);
-      await glide(n, rx, y, 1.05, 1000);
+      await glide(n, rx, ry, 1.05, 1000);
       await fade(g, 1, 0, 300); g.remove();
     };
     return [
-      [`두 꽃밭은 똑 닮은 쌍둥이였어. 그런데\n앗! ${gone} 오른쪽 ${josa(thing, '이', '가')} 다 사라졌대!`.replace('꽃밭', place), async () => { bob(f, 1); await wait(layer, 1600); await Promise.all(spots.map(async (s, i) => { await wait(layer, 1 + i * 90); glide(s.right, 1200, s.right.pos.y - 130, 0.9, 1100); await fade(s.right, 1, 0, 1000); s.right.remove(); })); }],
-      [`왼쪽 첫째 자리는 오른쪽도 첫째 자리,\n셋째 자리는 셋째 자리에 ${verb} 돼.`, async () => { await show(spots[0]); await show(spots[4]); }],
-      ['왼쪽을 잘 보고\n다시 똑같은 쌍둥이로 만들어 주자!', async () => { for (const i of [1, 2, 3, 5]) { const s = spots[i]; fade(flower(1, s), 0, 1, 300); await wait(layer, 260); } bob(f, 1); }],
+      [`두 꽃밭은 똑 닮은 쌍둥이였어. 그런데\n앗! ${gone} ${tall ? '아래쪽' : '오른쪽'} ${josa(thing, '이', '가')} 다 사라졌대!`.replace('꽃밭', place), async () => { bob(f, 1); await wait(layer, 1600); await Promise.all(spots.map(async (s, i) => { await wait(layer, 1 + i * 90); glide(s.right, 1200, s.right.pos.y - 130, 0.9, 1100); await fade(s.right, 1, 0, 1000); s.right.remove(); })); }],
+      [`${tall ? '위쪽 첫째 자리는 아래쪽도' : '왼쪽 첫째 자리는 오른쪽도'} 첫째 자리,\n셋째 자리는 셋째 자리에 ${verb} 돼.`, async () => { await show(spots[0]); await show(spots[4]); }],
+      [`${tall ? '위쪽을' : '왼쪽을'} 잘 보고\n다시 똑같은 쌍둥이로 만들어 주자!`, async () => { for (const i of [1, 2, 3, 5]) { const s = spots[i]; fade(flower(1, s), 0, 1, 300); await wait(layer, 260); } bob(f, 1); }],
     ];
-  },
+  }, { sided: true }),
   cards: (name) => (layer) => {
     const { faces, style: [back, trim, leaf, disc] } = ART.decks[name];
     put(layer, ART.bg.table);

@@ -82,6 +82,26 @@ def table():
 def petals(): return ''.join(g(p('M0 0Q-13 -18 0 -38Q13 -18 0 0Z', '#a9c0c0'), 0, 0, 1, a) for a in range(0, 360, 60)) + c(0, 0, 6, '#e0cf9f')
 
 
+def pond_tall():
+    """세로 징검다리: 위 물가에서 아래 물가로 건넌다"""
+    s = rr(0, 0, H, W, 0, '#b9c3a0') + p('M0 120Q200 92 380 110T744 98V0H0Z', '#a9b691') + rr(132, 166, 480, 696, 66, '#d8cfb2') + rr(143, 175, 458, 678, 58, '#8fb0b0')
+    return s + ''.join(tuft(x, y, '#8d9d74', 1.2) for x, y in ((60, 260), (90, 620), (686, 330), (664, 760), (50, 840)))
+
+
+def bed_tall(svg, ground):
+    """가로 꽃밭 그림에서 밭과 쟁반만 세로 자리로 바꾼다"""
+    rects = re.findall(r'<rect x="(?:94|108|230)" y="(?:226|238|622)"[^>]*>', svg)
+    edge, soil, tray = (re.search('fill="(#[0-9a-f]{6})"', r)[1] for r in rects)
+    for r in rects: svg = svg.replace(r, '')
+    return soil, (rr(0, 0, H, W, 0, ground) + g(svg, -194.5, 0) + rr(42, 214, 660, 746, 34, edge) + rr(54, 226, 636, 722, 26, soil) + rr(24, 984, 696, 126, 26, tray))
+
+
+def table_tall():
+    s = rr(0, 0, H, W, 0, '#c5b79c') + ''.join(ln(f'M0 {y}H744', '#b9aa8d', 4) for y in range(150, 1100, 150))
+    s += ''.join(ln(f'M{x} {y + 4}V{y + 146}', '#b9aa8d', 4) for x, y in ((210, 0), (560, 0)))
+    return s + rr(22, 104, 700, 1008, 34, '#a3b098') + rr(34, 116, 676, 984, 26, 'none', 'stroke="#bcc6ae" stroke-width="3" stroke-dasharray="10 10"')
+
+
 def night():
     s = rr(0, 0, W, H, 0, '#41545c'); random.seed(8)
     s += ''.join(c(random.randint(30, 1100), random.randint(24, 260), random.choice([1.6, 2, 2.6]), '#a9b7b4') for _ in range(26))
@@ -127,7 +147,7 @@ ART = dict(
     # 주제 묶음: 게임마다 이 가운데 하나를 고른다
     homes=dict(
         forest=dict(bg=forest(), line='#e7e2d0', door=door(), quilt=quilt(), cast={n: [f(0), f(1), LIKES[n](), FEET[n], tones(f(0))] for n, f in ANIMALS.items()}),
-        **{t: dict(bg=themes.DOORS[t][0], line=themes.DOORS[t][2], door=recolor(door(), to=themes.DOORS[t][1]), quilt=quilt(), cast={n: [f(0), f(1), like(), mark, tones(f(0))] for n, (f, like, mark) in cast.items()}) for t, cast in (('farm', themes.FARM), ('winter', themes.WINTER))}),
+        **{t: dict(bg=themes.DOORS[t][0], ground={'farm': '#c2b183', 'winter': '#d3dde0'}[t], line=themes.DOORS[t][2], door=recolor(door(), to=themes.DOORS[t][1]), quilt=quilt(), cast={n: [f(0), f(1), like(), mark, tones(f(0))] for n, (f, like, mark) in cast.items()}) for t, cast in (('farm', themes.FARM), ('winter', themes.WINTER))}),
     crossing=dict(
         pond=dict(bg=pond(), tiles=[stone(0), stone(1)], link='#a39d8f', pads=[pad(0), pad(1)], goal=nest(), hero=duck(), dot='#a8c3c1', ghost='#c3d5d0', line='#8d9d74', done='#e6c98c', mark='#b8643f'),
         **{t: {**{k: v for k, v in d.items() if k != 'water'}, 'bg': recolor(pond(), to=d['water'])} for t, d in themes.STONES.items()}),
@@ -137,6 +157,12 @@ ART = dict(
     decks={t: dict(faces=f, style=themes.DECK_STYLE[t]) for t, f in themes.DECKS.items()},
     hidden=dict(village=dict(bg=village(), slots=VILLAGE_SLOTS, skip=[]), winter=dict(bg=winter_village(), slots=VILLAGE_SLOTS, skip=[]),
                 farm=dict(bg=farm(), slots=FARM_SLOTS, skip=['carrot']), reef=dict(bg=reef(), slots=REEF_SLOTS, skip=['fish', 'shell', 'star'])))
+
+
+for name, ground in dict(garden='#a5bc9f', beach='#e6d8b8', veg='#aebb88').items(): ART['mirror'][name]['soil'], ART['mirror'][name]['tall'] = bed_tall(ART['mirror'][name]['bg'], ground)
+ART['bg']['tableTall'] = table_tall()
+ART['crossing']['pond']['tall'] = pond_tall()
+for name, d in themes.STONES.items(): ART['crossing'][name]['tall'] = recolor(pond_tall(), to=d['water'])
 
 
 def icon(size, out):

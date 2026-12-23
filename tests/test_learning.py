@@ -105,7 +105,7 @@ def test_blend_words_can_always_be_spelled(page, level):
 
 def test_blend_wrong_letter_goes_home(page):
     enter(page, 'blend'); ready(page)
-    x, y = ask(page, "const h=L.querySelector('[data-hole]');return [Number(h.dataset.x),Number(h.dataset.y)]")
+    x, y = ask(page, "const h=L.querySelector('[data-hole]');return at(h)")
     count = lambda: ask(page, "return L.querySelectorAll('[data-hole]').length")
     before = count()
     ch, hx, hy = ask(page, "const w=L.querySelector('[data-word]').dataset.word,c=0xac00,h=[...L.querySelectorAll('[data-hole]')].map(q=>q.dataset.hole),n=[...L.querySelectorAll('[data-letter]')].find(q=>!h.includes(q.dataset.letter));return [n.dataset.letter,n.pos.x,n.pos.y]")

@@ -1,6 +1,6 @@
 // 초성 찾기: 그림의 이름을 떠올리고 글자마다 첫소리 친구를 넣는다.
 import { ART } from '../art.js';
-import { put, glide, wiggle, wait, onTap, shuffle, settings, sound, say, line, text, nextTheme } from '../core.js';
+import { el, put, wiggle, wait, onTap, shuffle, settings, sound, say, line, text, nextTheme, backdrop, either, seat, settle as slide, local, view } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
 import { SAY } from '../lines.js';
 import { stories } from '../stories.js';
@@ -25,42 +25,50 @@ export function start(root) {
   const name = nextTheme('sounds', ART.learn.letters), look = ART.learn.letters[name];
   playRounds(root, 3, (layer, round) => new Promise((done) => {
     const count = settings.sounds, { words, letters } = makeRound(count);
-    put(layer, look.bg);
+    backdrop(layer, look.bg, { ky: 1.53 });
     chrome(layer, { line: look.line });
     const wide = count === 4 ? 244 : 300, gap = count === 4 ? 266 : 354;
+    // 세로에서는 카드가 옆으로 길어져 위아래로 놓인다: 왼쪽에 그림, 오른쪽에 글자 자리
+    const [tallH, pitch, artK] = { 2: [310, 350, 2.1], 3: [234, 252, 1.7], 4: [180, 194, 1.3] }[count];
     const slots = [];
     words.forEach((word, i) => {
       const x = 566.5 + (i - (count - 1) / 2) * gap, half = wide / 2;
-      const card = put(layer, `<rect x="${-half}" y="126" width="${wide}" height="456" rx="34" fill="${look.edge}"/><rect x="${-half}" y="118" width="${wide}" height="456" rx="34" fill="#fbf7ea"/><rect x="${24 - half}" y="142" width="${wide - 48}" height="232" rx="24" fill="#e6ebe0"/>`, x, 0);
-      const art = put(card, (ART.learn.words[word] ?? ART.learn.longWords[word]), 0, 258, count === 4 ? 1.75 : 2.1);
+      const card = seat(el('g', {}, layer), (t) => (t ? [372, 500 + (i - (count - 1) / 2) * pitch] : [x, 0]));
+      either(card, `<rect x="${-half}" y="126" width="${wide}" height="456" rx="34" fill="${look.edge}"/><rect x="${-half}" y="118" width="${wide}" height="456" rx="34" fill="#fbf7ea"/><rect x="${24 - half}" y="142" width="${wide - 48}" height="232" rx="24" fill="#e6ebe0"/>`,
+        `<rect x="-332" y="${8 - tallH / 2}" width="664" height="${tallH}" rx="34" fill="${look.edge}"/><rect x="-332" y="${-tallH / 2}" width="664" height="${tallH}" rx="34" fill="#fbf7ea"/><rect x="-312" y="${20 - tallH / 2}" width="250" height="${tallH - 40}" rx="24" fill="#e6ebe0"/>`);
+      const art = seat(put(card, ART.learn.words[word] ?? ART.learn.longWords[word]), (t) => (t ? [-187, 0, artK] : [0, 258, count === 4 ? 1.75 : 2.1]));
       card.dataset.word = word;
       onTap(card, () => { wiggle(art, 3); say(word); });
       const step = word.length === 3 ? 74 : count === 4 ? 100 : 122, k = word.length === 3 ? 0.62 : count === 4 ? 0.78 : 0.86;
       const mine = [...word].map((syllable, j) => {
-        const sx = (j - (word.length - 1) / 2) * step;
-        const hole = put(card, `<rect x="-52" y="-58" width="104" height="116" rx="28" fill="none" stroke="${look.slot}" stroke-width="5" stroke-dasharray="2 12" stroke-linecap="round"/>`, sx, 456, k);
-        const mark = put(card, '<circle r="7" fill="none" stroke="#b9c0b4" stroke-width="3"/>', sx, 544);
-        return { syllable, want: initial(syllable), card, hole, mark, sx, x: x + sx, y: 456, k, full: false, step };
+        const mid = j - (word.length - 1) / 2, sx = mid * step, tallStep = word.length === 3 ? 122 : 170;
+        const spot = (t) => (t ? [135 + mid * tallStep, -tallH * 0.11, word.length === 3 ? 0.76 : count === 4 ? 0.82 : 1.05] : [sx, 456, k]);
+        const under = (t) => (t ? [135 + mid * tallStep, tallH * 0.35] : [sx, 544]);
+        const hole = put(card, `<rect x="-52" y="-58" width="104" height="116" rx="28" fill="none" stroke="${look.slot}" stroke-width="5" stroke-dasharray="2 12" stroke-linecap="round"/>`);
+        seat(hole, spot).dataset.hole = initial(syllable);
+        const mark = seat(put(card, '<circle r="7" fill="none" stroke="#b9c0b4" stroke-width="3"/>'), under);
+        return { syllable, want: initial(syllable), card, hole, mark, spot, under, full: false, reach: (t) => (t ? tallStep : step) / 2 + 14 };
       });
       mine.forEach((s) => { s.word = word; s.mates = mine; });
       slots.push(...mine);
     });
 
     letterTray(layer, letters, () => look.body, look.tray, (ch, p) => {
-      const s = slots.filter((q) => !q.full && Math.abs(p.x - q.x) < q.step / 2 + 14 && Math.abs(p.y - q.y) < 105).sort((a, b) => Math.abs(p.x - a.x) - Math.abs(p.x - b.x))[0];
+      const t = view.tall, high = t ? Math.min(105, tallH / 2) : 105, off = (q) => { const at = local(q.card, p), [x, y] = q.spot(t); return { x: Math.abs(at.x - x), y: Math.abs(at.y - y) }; };
+      const s = slots.filter((q) => !q.full && off(q).x < q.reach(t) && off(q).y < high).sort((a, b) => off(a).x - off(b).x)[0];
       if (s?.want !== ch) return false;
       s.full = true;
       settle(s, ch, p);
       return true;
     });
     async function settle(s, ch, p) {
-      const n = letterFriend(s.card, look.body, ch, p.x - (s.x - s.sx), p.y, 0.8);
+      const at = local(s.card, p), n = letterFriend(s.card, look.body, ch, at.x, at.y, 0.8);
       s.hole.remove(); s.mark.remove();
       const whole = s.mates.every((q) => q.full), last = slots.every((q) => q.full);
       sound.good(); say(s.syllable, ...(whole ? [s.word] : []));
-      text(s.card, s.syllable, s.sx, 558, 40);
-      await glide(n, s.sx, s.y, s.k, 220);
-      if (whole) put(s.card, `<circle r="24" fill="#7f9f7f"/>${line('M-11 0l8 8l15 -17', '#fffaf0', 6)}`, wide / 2 - 28, 146);
+      text(seat(put(s.card, ''), s.under), s.syllable, 0, 14, 40);
+      await slide(n, 220, s.spot);
+      if (whole) seat(put(s.card, `<circle r="24" fill="#7f9f7f"/>${line('M-11 0l8 8l15 -17', '#fffaf0', 6)}`), (t) => (t ? [304, 28 - tallH / 2] : [wide / 2 - 28, 146]));
       if (last) { await wait(layer, 900); done(); }
     }
     if (round === 0) say(SAY.names);

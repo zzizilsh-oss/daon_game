@@ -47,3 +47,22 @@ html, body {
 .pad button { height: 80px; border-radius: 20px; background: #e4e8df; font-size: 34px; }
 .pad .ok { background: #5f7f6c; color: #fbf8ee; font-size: 26px; }
 .pad .del { font-size: 24px; }
+.o1, .o3 { left: 48px; width: 508px; }
+.o2, .o4 { left: 572px; width: 513px; }
+.o1, .o2 { top: 104px; }
+.o3, .o4 { top: 196px; }
+/* 세로 화면: 744x1133 */
+#adult.tall { width: 744px; height: 1133px; }
+#adult.tall h1 { left: 40px; top: 30px; }
+#adult.tall .close { right: 32px; top: 24px; }
+#adult.tall .opt { left: 32px; width: 680px; height: 72px; }
+#adult.tall .o1 { top: 104px; }
+#adult.tall .o2 { top: 184px; }
+#adult.tall .o3 { top: 264px; }
+#adult.tall .o4 { top: 344px; }
+#adult.tall .rows { left: 32px; top: 424px; width: 680px; grid-template-columns: 1fr; padding: 4px 22px; }
+#adult.tall .row { height: 63px; }
+#adult.tall .row:nth-child(n+2) { border-top: 2px solid #e2ddcd; }
+#adult.tall .seg { width: 380px; }
+#adult.tall .note { left: 40px; right: 36px; top: 1070px; bottom: auto; font-size: 17px; line-height: 1.4; }
+#adult.tall .quiz { left: 122px; top: 250px; }

@@ -1,6 +1,6 @@
 // 첫 화면, 자러 가는 길, 끝 화면
 import { ART } from './art.js';
-import { put, el, move, text, onTap, tween, wait, fade, shuffle, calling, say, sound, session, line, W } from './core.js';
+import { put, el, move, text, onTap, tween, wait, fade, shuffle, calling, say, sound, session, line, adapt, seat, backdrop, view } from './core.js';
 import { app, sunTrack, lockButton } from './ui.js';
 import { SAY } from './lines.js';
 
@@ -20,47 +20,65 @@ const GAMES = [
   ['trace', '한붓그리기', () => { const { bg, ink, dot } = ART.trace.skies.night, { path } = ART.trace.pictures['고래']; return bg + `<polygon points="${path.join(' ')}" fill="none" stroke="${ink}" stroke-width="12" stroke-linejoin="round"/><g color="${ink}">` + Array.from({ length: 12 }, (_, i) => at(dot, path[i * 50], path[i * 50 + 1], 1.7)).join('') + '</g>'; }, 196, 134, 740],
 ];
 export function home(root) {
-  put(root, ART.bg.meadow);
-  const who = calling();
-  text(root, '다온게임천국', 566.5, 128, 40);
-  text(root, who ? `${who}, 뭐 하고 놀까?` : '오늘은 뭐 하고 놀까?', 566.5, 161, 24, '#5f7a68');
-  sunTrack(root);
-  lockButton(root);
-  const w = 180, h = 128;
-  GAMES.forEach((game, i) => {
-    const top = i < 5, x = 64.5 + (i % 5) * 206, y = top ? 186 : 410; // 윗줄은 놀이, 아랫줄은 숫자와 한글
-    const [id, label, art, vx, vy, vw] = game;
-    const b = put(root, `<rect x="-8" y="-3" width="${w + 16}" height="${h + 56}" rx="28" fill="#93ab90"/><rect x="-8" y="-8" width="${w + 16}" height="${h + 56}" rx="28" fill="#f1eadb"/>`
-      + `<clipPath id="c${i}"><rect width="${w}" height="${h}" rx="20"/></clipPath><g clip-path="url(#c${i})"><svg width="${w}" height="${h}" viewBox="${vx} ${vy} ${vw} ${(vw * h) / w}">${art()}</svg></g>`, x, y);
-    text(b, label, w / 2, h + 33, 25);
-    b.dataset.game = id;
-    onTap(b, () => { sound.soft(); app.go(id); });
+  adapt(root, (tall) => {
+    root.replaceChildren();
+    backdrop(root, ART.bg.meadow, { ky: 1.53 });
+    const who = calling(), mid = tall ? 372 : 566.5;
+    text(root, '다온게임천국', mid, tall ? 134 : 128, tall ? 42 : 40);
+    text(root, who ? `${who}, 뭐 하고 놀까?` : '오늘은 뭐 하고 놀까?', mid, tall ? 168 : 161, 24, '#5f7a68');
+    sunTrack(root);
+    lockButton(root);
+    const w = tall ? 278 : 180, h = tall ? 112 : 128, m = tall ? 10 : 8;
+    GAMES.forEach((game, i) => {
+      // 가로는 두 줄(윗줄은 놀이, 아랫줄은 숫자와 한글), 세로는 두 칸씩 다섯 줄
+      const x = tall ? 58 + (i % 2) * 350 : 64.5 + (i % 5) * 206, y = tall ? 194 + Math.floor(i / 2) * 181 : i < 5 ? 186 : 410;
+      const [id, label, art, vx, vy, vw] = game;
+      const box = tall ? `${vx - vw * 0.125} ${vy + vw * 0.1} ${vw * 1.25} ${(vw * 1.25 * h) / w}` : `${vx} ${vy} ${vw} ${(vw * h) / w}`;
+      const b = put(root, `<rect x="${-m}" y="-3" width="${w + 2 * m}" height="${h + 56}" rx="28" fill="#93ab90"/><rect x="${-m}" y="${-m}" width="${w + 2 * m}" height="${h + 56}" rx="28" fill="#f1eadb"/>`
+        + `<clipPath id="c${i}"><rect width="${w}" height="${h}" rx="20"/></clipPath><g clip-path="url(#c${i})"><svg width="${w}" height="${h}" viewBox="${box}">${art()}</svg></g>`, x, y);
+      text(b, label, w / 2, h + (tall ? 34 : 33), tall ? 28 : 25);
+      b.dataset.game = id;
+      onTap(b, () => { sound.soft(); app.go(id); });
+    });
   });
 }
 
 /** 놀이 시간이 끝나면 친구들이 등불을 따라 줄지어 자러 간다. */
 export async function sleep(root) {
   session.ended = true; session.save();
-  put(root, `<rect width="1133" height="744" fill="#dcc3b0"/><circle class="sun" cx="800" cy="290" r="60" fill="#f0d6a2"/><path d="M0 380Q220 300 480 356T1133 330V744H0Z" fill="#a9a58c"/><path d="M0 500Q300 440 640 484T1133 466V744H0Z" fill="#8d9a7c"/><path d="M0 640Q300 600 566 626T1133 604V744H0Z" fill="#7a8a6c"/>`);
-  const dusk = el('rect', { width: W, height: 744, fill: '#2c4068', opacity: 0, 'pointer-events': 'none' }, root);
+  const land = el('g', {}, root), ROAD = 'M60 1300Q90 1150 120 1100Q240 1010 470 960Q690 910 560 800Q440 720 250 690Q90 650 210 560Q330 500 548 474';
+  let road = null;
+  adapt(land, (tall) => {
+    land.innerHTML = tall ? `<rect width="744" height="1133" fill="#dcc3b0"/><circle class="sun" cx="220" r="56" fill="#f0d6a2"/><path d="M0 330Q200 250 420 310T744 290V1133H0Z" fill="#a9a58c"/><path d="M0 500Q240 440 460 490T744 470V1133H0Z" fill="#8d9a7c"/><path d="M0 760Q240 710 440 750T744 730V1133H0Z" fill="#7a8a6c"/>${line(ROAD, '#b3a583', 74)}`
+      : '<rect width="1133" height="744" fill="#dcc3b0"/><circle class="sun" cx="800" r="60" fill="#f0d6a2"/><path d="M0 380Q220 300 480 356T1133 330V744H0Z" fill="#a9a58c"/><path d="M0 500Q300 440 640 484T1133 466V744H0Z" fill="#8d9a7c"/><path d="M0 640Q300 600 566 626T1133 604V744H0Z" fill="#7a8a6c"/>';
+    road = tall ? land.lastChild : null;
+  });
+  const dusk = el('rect', { width: 1133, height: 1133, fill: '#2c4068', opacity: 0, 'pointer-events': 'none' }, root);
   const sky = put(root, ART.stars);
   sky.setAttribute('opacity', 0);
-  const house = put(root, ART.homes.forest.door, 1010, 610, 1.5);
+  const house = put(root, ART.homes.forest.door);
+  seat(house, (t) => (t ? [548, 474, 1.35] : [1010, 610, 1.5]));
   put(house, '<path d="M-62 0V-60Q-58 -132 0 -132Q58 -132 62 -60V0Z" fill="#e3bd78"/>');
   const walkers = el('g', {}, root);
   say(SAY.sleep);
-  const sun = root.querySelector('.sun');
-  tween(sun, 5000, (t) => sun.setAttribute('cy', 290 + 150 * t));
+  tween(land, 5000, (t) => land.querySelector('.sun')?.setAttribute('cy', view.tall ? 190 + 170 * t : 290 + 150 * t));
   tween(dusk, 8000, (t) => { dusk.setAttribute('opacity', 0.62 * t); sky.setAttribute('opacity', Math.max(0, t * 2 - 1)); });
   const lamp = line('M30 -52L58 -66V-50', '#6f5c48', 5) + '<circle cx="58" cy="-34" r="26" fill="#f3d58c" opacity=".35"/><rect x="48" y="-50" width="20" height="28" rx="6" fill="#f3d58c"/>';
+  /** 집까지 가는 길의 u(0~1)만큼 온 자리. i번째 친구는 그만큼 뒤에서 출발한다. */
+  const along = (u, i) => {
+    if (road) { // 세로에서는 굽은 길을 따라 멀어지며 올라간다
+      const all = road.getTotalLength(), d = u * (all + i * 125) - i * 125, q = road.getPointAtLength(Math.max(0, d));
+      return [q.x, q.y + 26 + Math.max(0, -d), 0.74 + 0.36 * Math.max(0, Math.min(1, (q.y - 474) / 620)), d];
+    }
+    const from = -90 - i * 125, d = (1010 - from) * u, near = Math.min(1, Math.max(0, (d + from - 800) / 210));
+    return [from + d, 690 - 78 * near, 1 - 0.25 * near, d];
+  };
   await Promise.all(['bear', 'rabbit', 'fox', 'hedgehog', 'squirrel', 'mouse'].map(async (name, i) => {
     const flip = name === 'hedgehog' ? -1 : 1; // 고슴도치 그림은 왼쪽을 보고 있어 뒤집는다
-    const p = put(walkers, `<g transform="scale(${flip} 1)">${face(name)}</g>` + (i ? '' : lamp), -90 - i * 125, 690, 1);
-    const from = p.pos.x, dist = 1010 - from;
-    await tween(p, dist * 8, (t) => { // 일정한 걸음으로 걷도록 완급을 되돌린다
-      const u = t < 0.5 ? Math.sqrt(t / 2) : 1 - Math.sqrt((1 - t) / 2);
-      const near = Math.max(0, (u * dist + from - 800) / 210);
-      move(p, from + dist * u, 690 - 78 * Math.min(near, 1) - Math.abs(Math.sin(u * dist / 26)) * 7, 1 - 0.25 * Math.min(near, 1), Math.sin(u * dist / 26) * 2.5);
+    const p = put(walkers, `<g transform="scale(${flip} 1)">${face(name)}</g>` + (i ? '' : lamp), -300, 690, 1);
+    await tween(p, (1100 + i * 125) * 8, (t) => { // 일정한 걸음으로 걷도록 완급을 되돌린다
+      const [x, y, k, d] = along(t < 0.5 ? Math.sqrt(t / 2) : 1 - Math.sqrt((1 - t) / 2), i);
+      move(p, x, y - Math.abs(Math.sin(d / 26)) * 7, k, Math.sin(d / 26) * 2.5);
     });
     sound.soft();
     await fade(p, 1, 0, 300);
@@ -71,12 +89,16 @@ export async function sleep(root) {
 
 /** 끝 화면. 아이가 누를 수 있는 '다시 하기'는 없다. */
 export function end(root) {
-  put(root, ART.bg.night);
-  text(root, '오늘은 여기까지', 566.5, 186, 58, '#ece4d0');
+  backdrop(root, ART.bg.night, { y: 210, ground: '#33473f' });
+  // 세로에서는 밤하늘이 위로 더 넓다
+  const above = el('rect', { width: 744, height: 212, fill: '#41545c' }, root), all = el('g', {}, root);
+  adapt(above, (t) => above.setAttribute('display', t ? 'inline' : 'none'));
+  adapt(all, (t) => all.setAttribute('transform', t ? 'translate(-194.5 210)' : 'scale(1)'));
+  text(all, '오늘은 여기까지', 566.5, 186, 58, '#ece4d0');
   const who = calling();
-  text(root, who ? `${who}, 잘 놀았어` : '재미있게 잘 놀았어', 566.5, 244, 32, '#c3ccc2');
+  text(all, who ? `${who}, 잘 놀았어` : '재미있게 잘 놀았어', 566.5, 244, 32, '#c3ccc2');
   ['z', 'z', 'z'].forEach((z, i) => {
-    const t = text(root, z, 560 + i * 18, 440 - i * 22, 22 + i * 6, '#c3ccc2');
+    const t = text(all, z, 560 + i * 18, 440 - i * 22, 22 + i * 6, '#c3ccc2');
     const breathe = async () => { for (;;) await tween(t, 4200, (u) => t.setAttribute('opacity', 0.15 + 0.65 * Math.sin(Math.PI * Math.max(0, Math.min(1, u * 1.2 - i * 0.1))))); };
     breathe();
   });

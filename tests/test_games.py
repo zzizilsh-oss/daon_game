@@ -25,14 +25,14 @@ def test_wrong_home_sends_friend_back(page):
 
 def test_mirror_mistake_can_be_fixed(page):
     configure(page, mirror=2); fast(page); enter(page, 'mirror'); ready(page)
-    x, y, want = ask(page, "const s=L.querySelector('[data-spot]').spot;return [s.x,s.y,s.want]")
+    x, y, want = ask(page, "const s=L.querySelector('[data-spot]');return [...at(s),s.plot.want]")
     tap(page, 322 + (want + 1) % 5 * 122, 690); tap(page, x, y)
     mirror(page)
-    until(page, '() => {' + LAYER + "return L && L.dataset && ![...L.querySelectorAll('[data-spot]')].some(g=>g.spot.kind!==null)}")
+    until(page, '() => {' + LAYER + "return L && L.dataset && ![...L.querySelectorAll('[data-spot]')].some(g=>g.plot.kind!==null)}")
 
 def test_free_garden_has_no_right_answer(page):
     configure(page, mirror=0); fast(page); enter(page, 'mirror'); ready(page)
-    spots = ask(page, "return [...L.querySelectorAll('[data-spot]')].map(g=>[g.spot.x,g.spot.y])")
+    spots = ask(page, "return [...L.querySelectorAll('[data-spot]')].map(at)")
     assert len(spots) == 24
     tap(page, 322, 690)
     for s in spots: tap(page, *s)
@@ -82,5 +82,5 @@ def test_interrupted_drag_returns_piece_to_tray(page):
 
 def test_twin_garden_copies_without_flipping(page):
     fast(page); enter(page, 'mirror'); ready(page)
-    spots = ask(page, "return [...L.querySelectorAll('[data-spot]')].map(g=>[g.spot.x-g.spot.twin.x,g.spot.y-g.spot.twin.y,g.spot.want-g.spot.twin.want])")
+    spots = ask(page, "return [...L.querySelectorAll('[data-spot]')].map(g=>{const [x,y]=at(g),[u,v]=at(g.plot.twin.g);return [x-u,y-v,g.plot.want-g.plot.twin.want]})")
     assert len(spots) == 12 and all(s == [472, 0, 0] for s in spots)

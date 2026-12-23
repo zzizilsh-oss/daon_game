@@ -1,11 +1,12 @@
 // 어른 설정: 두 자리 덧셈을 숫자판으로 맞혀야 열린다.
 import { ART } from './art.js';
-import { settings, saveSettings, session, rand, setPaused, dropTouch, hush, setMusic, line, W, H } from './core.js';
+import { settings, saveSettings, session, rand, setPaused, dropTouch, hush, setMusic, line, view } from './core.js';
 import { app } from './ui.js';
 
 const box = document.getElementById('adult');
 export function fit() {
-  const k = Math.min(innerWidth / W, innerHeight / H);
+  const k = Math.min(innerWidth / view.W, innerHeight / view.H);
+  box.classList.toggle('tall', view.tall);
   box.style.transform = `scale(${k}) translate(-50%, -50%)`;
 }
 const html = (s) => { box.innerHTML = s; };
@@ -61,10 +62,10 @@ const ROWS = [
 function panel() {
   let changed = false;
   html(`<h1>어른 설정</h1><button class="close" aria-label="닫기">✕</button>
-    <div class="panel opt" style="left:48px;top:104px;width:508px"><span>하루 놀이 시간</span><span class="step"><button class="less" aria-label="줄이기">−</button><span class="min"></span><button class="more" aria-label="늘리기">＋</button></span></div>
-    <div class="panel opt" style="left:572px;top:104px;width:513px"><span class="used"></span><button class="solid again">새로 시작</button></div>
-    <div class="panel opt" style="left:48px;top:196px;width:508px"><span>이름 부르기</span><input maxlength="10" placeholder="아이 이름" aria-label="아이 이름" autocomplete="off"><button class="switch" role="switch" data-sw="callName" aria-label="이름 부르기"></button></div>
-    <div class="panel opt" style="left:572px;top:196px;width:513px"><span>말소리</span><button class="switch" role="switch" data-sw="voice" aria-label="말소리"></button><span>배경음악</span><button class="switch" role="switch" data-sw="music" aria-label="배경음악"></button></div>
+    <div class="panel opt o1"><span>하루 놀이 시간</span><span class="step"><button class="less" aria-label="줄이기">−</button><span class="min"></span><button class="more" aria-label="늘리기">＋</button></span></div>
+    <div class="panel opt o2"><span class="used"></span><button class="solid again">새로 시작</button></div>
+    <div class="panel opt o3"><span>이름 부르기</span><input maxlength="10" placeholder="아이 이름" aria-label="아이 이름" autocomplete="off"><button class="switch" role="switch" data-sw="callName" aria-label="이름 부르기"></button></div>
+    <div class="panel opt o4"><span>말소리</span><button class="switch" role="switch" data-sw="voice" aria-label="말소리"></button><span>배경음악</span><button class="switch" role="switch" data-sw="music" aria-label="배경음악"></button></div>
     <div class="panel rows">${ROWS.map(([id, label, icon, opts]) => `<div class="row">${icon}<b>${label}</b><div class="seg" role="group" aria-label="${label}">${opts.map(([v, t]) => `<button data-set="${id}" data-v="${v}">${t}</button>`).join('')}</div></div>`).join('')}</div>
     <p class="note"><span class="off">오프라인 준비를 확인하고 있어요.</span> 이름은 이 기기에만 저장돼요. 말소리는 AI로 만든 음성이에요.</p>`);
   const paint = () => {

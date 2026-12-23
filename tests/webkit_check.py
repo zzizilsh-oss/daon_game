@@ -51,14 +51,17 @@ def main(games):
         pg.mouse.click(566, 175); d.set_script_timeout(20)
         ms = d.execute_async_script("const done=arguments[0];import('/js/core.js').then(async c=>{const t=performance.now();await c.say('하나','둘','셋','넷','다섯');done(performance.now()-t)}).catch(e=>done(String(e)))")
         print('다섯까지 세기', ms, 'ms'); assert isinstance(ms, (int, float)) and 2000 < ms < 9000
-        for g in games:
-            t = time.time(); enter(pg, g)
+        for side, g in [(side, g) for side in ('가로', '세로') for g in games]:
+            t = time.time(); d.set_window_size(*((1180, 860) if side == '가로' else (800, 1330))); time.sleep(.3)
+            m[:] = d.execute_script('const m=stage.getScreenCTM();return [m.a,m.e,m.f]'); assert tall(pg) == (side == '세로')
+            pg.mouse.at = (60, 60)  # 앞 화면의 손가락 자리는 새 창 밖일 수 있다
+            enter(pg, g)
             for i in range(ROUNDS[g]):
                 ready(pg); mark_done(pg); PLAY[g](pg)
                 if i < ROUNDS[g] - 1: until(pg, '() => {' + LAYER + "return Boolean(L && L.id !== 'done')}", 25)
             until(pg, "document.getElementById('stage').dataset.scene === 'home'", 25)
-            print(g, '끝까지 완료', round(time.time() - t, 1), '초')
-        tap(pg, 1070, 62); solve_quiz(pg); print(pg.inner_text('h1')); d.save_screenshot(f'/tmp/wk_{games[0]}.png'); pg.click('.close')
+            print(side, g, '끝까지 완료', round(time.time() - t, 1), '초')
+        tap(pg, 681 if tall(pg) else 1070, 62); solve_quiz(pg); print(pg.inner_text('h1')); d.save_screenshot(f'/tmp/wk_{games[0]}.png'); pg.click('.close')
         print('오류:', d.execute_script('return bad'))
         assert d.execute_script('return bad') == []
     finally: d.quit(); s.stop()
