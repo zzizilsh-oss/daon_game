@@ -3,7 +3,7 @@ import { ART } from '../art.js';
 import { put, el, move, glide, wiggle, touchable, onTap, everyFrame, shuffle, rand, pick, settings, sound, say, line, nextTheme, tween } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
 import { stories, CROSSERS } from '../stories.js';
-import { josa } from '../korean.js';
+import { SAY, crossing } from '../lines.js';
 
 export const COLS = 8, ROWS = 5;
 const C = 94, X = (1133 - COLS * C) / 2, Y = 122;
@@ -74,7 +74,7 @@ export function route(filled, start, goal) {
 export function start(root) {
   const first = nextTheme('stones', ART.crossing);
   playRounds(root, 3, (layer, round) => new Promise((done) => {
-    const name = round ? nextTheme('stones', ART.crossing) : first, theme = ART.crossing[name], { who, home, tile } = CROSSERS[name];
+    const name = round ? nextTheme('stones', ART.crossing) : first, theme = ART.crossing[name];
     const puzzle = makePuzzle(settings.stones);
     layer.puzzle = puzzle;
     put(layer, theme.bg);
@@ -93,7 +93,7 @@ export function start(root) {
     const flagY = goal.y < 200 ? goal.y + 118 : goal.y - 24;
     put(layer, line('M0 0V-62', '#8a7462', 6) + '<path d="M2 -62Q18 -72 32 -62T60 -62V-32Q46 -24 32 -32T2 -32Z" fill="#c96f5f"/>', 1040, flagY).dataset.role = 'flag';
     put(layer, theme.goal, 1062, goal.y);
-    const guide = `${who}부터 깃발이 있는 ${home}까지 ${josa(tile, '을', '를')} 이어 줘.`;
+    const guide = crossing(CROSSERS[name]);
     const wish = put(layer, `<circle cx="22" cy="${begin.y < 300 ? -44 : 44}" r="7" fill="#fbf7ea"/><ellipse rx="58" ry="37" fill="#fbf7ea"/><g transform="translate(0 6) scale(.62)">${theme.goal}</g>`, 74, begin.y < 300 ? begin.y + 96 : begin.y - 118);
     onTap(wish, () => { wiggle(wish, 3); say(guide); });
     for (const [c, mark] of [[begin, '<path d="M-14 -16L6 0L-14 16M4 -16L24 0L4 16"/>'], [goal, '<path d="M-10 22V-20M-10 -20H18L10 -9L18 2H-10"/>']]) {
@@ -193,6 +193,6 @@ export function start(root) {
         },
       });
     }
-    say(round ? guide : `${guide} 조각을 톡 누르면 돌아가.`);
+    say(guide, ...(round ? [] : [SAY.turn]));
   }), stories.stones(first));
 }

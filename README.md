@@ -32,12 +32,17 @@
 
 - `docs/`: 실제로 배포되는 앱. 사파리가 파이썬을 바로 실행하지 못해 게임은 자바스크립트로 만들었습니다. 외부 라이브러리는 없습니다.
 - `tools/`: 그림과 오프라인 목록을 만드는 파이썬 코드. 그림이나 `docs/`의 파일을 고친 뒤에는 `python3 tools/build.py`를 꼭 다시 실행해야 새 버전이 배포됩니다. 아이콘까지 다시 만들려면 `--icons`를 붙입니다.
+- `docs/js/lines.js`, `docs/js/stories.js`: 게임이 들려주는 말. 말을 고치거나 더하면 `python3 tools/voice.py`(새 말만 음성으로 만듦) → `python3 tools/voice_check.py`(받아쓰기로 발음 확인) → `python3 tools/build.py` 차례로 실행합니다. 말투의 빠르기와 쉼은 `tools/voice.py`의 `MOODS`에서 바꿉니다.
 - `tests/`: 모든 난이도를 끝까지 해 보는 자동 점검. `pip install playwright pytest pytest-xdist` 뒤 `python3 -m pytest tests -n 4`
 - `tests/webkit_check.py`: 사파리와 같은 계열의 엔진에서 해 보는 점검
 
 ## 개인정보
 
 아이 이름, 설정, 놀이 시간은 그 기기 안에만 저장되고 어디로도 보내지 않습니다. 이 저장소에는 개인정보를 넣지 않습니다.
+
+## 말소리
+
+게임에서 들리는 말은 사람이 녹음한 것이 아니라 AI로 만든 음성입니다. [Supertonic 3](https://huggingface.co/Supertone/supertonic-3)(코드 MIT, 모델 OpenRAIL-M)의 F1 목소리로 미리 만들어 `docs/voice.mp3`에 담았습니다. 아이 이름은 음성으로 만들지 않고 화면에 글자로만 보여 줍니다.
 
 ## 글꼴
 

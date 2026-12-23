@@ -2,13 +2,13 @@
 import { ART } from '../art.js';
 import { put, el, move, text, fade, glide, wiggle, wait, tween, touchable, onTap, everyFrame, pick, settings, sound, say, line, nextTheme, INK } from '../core.js';
 import { app, chrome, playRounds } from '../ui.js';
+import { SAY, WAYS, dotsStart, dotsMore, dotsDone, forksDone, stroke, glyphDone } from '../lines.js';
 import { stories } from '../stories.js';
-import { josa, sino, isVowel, initial, LETTER_NAMES, COUNT } from '../korean.js';
+import { josa, sino } from '../korean.js';
 
 const REACH = 62; // 손가락이 선에서 이만큼 벗어나도 따라오는 것으로 본다
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const pathOf = (pts) => 'M' + pts.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('L');
-const NTH = ['첫', '두', '세', '네'];
 
 /** 무대 아래쪽 말풍선. 돌려준 함수로 말을 바꾼다. */
 function caption(layer) {
@@ -98,17 +98,17 @@ function dots(layer, sky, finish) {
     const pic = put(layer, art, ...at); layer.insertBefore(pic, lines[0].parentNode); pic.setAttribute('pointer-events', 'none');
     labels.forEach((l) => fade(l, 1, 0, 400)); guide.remove();
     await fade(pic, 0, 1, 900);
-    const hello = `짠! ${josa(name, '이', '가')} ${sky.woke}`;
+    const hello = dotsDone(name, sky);
     tell(hello); say(hello);
     await wiggle(pic, 3);
     await wait(layer, 1500);
     finish();
   };
-  pencil(layer, { down: (p) => walk.grab(p), move: (p) => walk.to(p), enabled: () => !over, tap: () => { wiggle(nodes[Math.max(reached, 0)], 14); say(`${sino(Math.max(reached, 0) + 1)}에서 이어 그려 봐.`); } });
+  pencil(layer, { down: (p) => walk.grab(p), move: (p) => walk.to(p), enabled: () => !over, tap: () => { wiggle(nodes[Math.max(reached, 0)], 14); say(dotsMore(Math.max(reached, 0) + 1)); } });
   layer.way = () => pts;
   reach(0);
   tell(`${josa(sky.point, '을', '를')} 1부터 차례대로 이어 줘!`);
-  say(`${josa(sky.point, '을', '를')} 일부터 차례대로 이어 줘.`);
+  say(dotsStart(sky));
 }
 
 // ---------- 갈림길: 모든 길을 한 번씩 ----------
@@ -147,13 +147,12 @@ function forks(layer, sky, finish) {
     if (used().size === all.length) {
       over = true; ring.remove(); undo.remove(); sound.good();
       await fade(face, 0, 1, 900);
-      const hello = `짠! ${josa(name, '을', '를')} 한 번에 다 그렸어.`;
+      const hello = forksDone(name);
       tell(hello); say(hello);
       await wait(layer, 2400);
       finish();
     } else if (!exits().length) {
-      const stuck = '막다른 길이네. 되돌아가서 다른 길로 가 볼까?';
-      tell(stuck); say(stuck); wiggle(undo, 12);
+      tell(SAY.stuck); say(SAY.stuck); wiggle(undo, 12);
     }
   };
   const pad = pencil(layer, {
@@ -169,15 +168,15 @@ function forks(layer, sky, finish) {
   onTap(undo, back, () => !over);
   layer.append(undo); pad.dataset.role = 'pad';
   layer.puzzle = { points: V, edges: all, first };
-  paint(); tell(goal); say('시작에서 출발해서 모든 길을 한 번씩만 지나가 봐.');
+  paint(); tell(goal); say(SAY.forks);
 }
 
 // ---------- 글자: 획순대로 따라 쓰기 ----------
 const SIDE = 400, LEFT = 366.5, TOP = 172, PALE = { night: '#5d7088', beach: '#cdbb92', snow: '#c3d1d8' };
-const ways = (pts) => (pts.every((p) => Math.abs(p.y - pts[0].y) < 6) ? '왼쪽에서 오른쪽으로!' : pts.every((p) => Math.abs(p.x - pts[0].x) < 6) ? '위에서 아래로!' : '점선을 따라서!');
+const ways = (pts) => (pts.every((p) => Math.abs(p.y - pts[0].y) < 6) ? WAYS[0] : pts.every((p) => Math.abs(p.x - pts[0].x) < 6) ? WAYS[1] : WAYS[2]);
 function letters(layer, sky, skyName, mode, finish) {
   const pool = Object.fromEntries(Object.keys(ART.trace.strokes).filter((ch) => /\d/.test(ch) === (mode === 'number')).map((ch) => [ch, 1]));
-  const ch = nextTheme(`trace-${mode}`, pool), strokes = ART.trace.strokes[ch], name = mode === 'number' ? sino(Number(ch)) || '영' : LETTER_NAMES[ch];
+  const ch = nextTheme(`trace-${mode}`, pool), strokes = ART.trace.strokes[ch];
   const k = SIDE / 100, sheet = put(layer, '', LEFT, TOP, k);
   sheet.innerHTML = strokes.map((d) => line(d, PALE[skyName], 74 / k)).join('') + strokes.map((d) => `<g data-guide>${line(d, '#fff', 0.8, 'stroke-dasharray=".6 2.4" opacity=".95"')}</g>`).join('');
   const guides = [...sheet.querySelectorAll('[data-guide]')];
@@ -195,8 +194,8 @@ function letters(layer, sky, skyName, mode, finish) {
     tags.replaceChildren(); tracks.forEach((_, i) => i !== now && badge(i)); badge(now);
     guides.forEach((g, i) => g.setAttribute('opacity', i === now ? 1 : i < now ? 0 : 0.35));
     walk = follower(tracks[now], () => { ink.setAttribute('d', pathOf(tracks[now].slice(0, walk.at + 1))); if (walk.done) next(); });
-    const order = strokes.length === 1 ? `${josa(name, '은', '는')} 한 번에 써.` : `${name}의 ${NTH[now]} 번째 획이야.`, str = `${order} ${ways(tracks[now])}`;
-    tell(str); if (loud) say(str);
+    const lines = [stroke(ch, now, strokes.length), ways(tracks[now])];
+    tell(lines.join(' ')); if (loud) say(...lines);
   };
   const next = async () => {
     sound.soft();
@@ -209,20 +208,18 @@ function letters(layer, sky, skyName, mode, finish) {
     const whole = el('g', {}, layer); whole.append(sheet, done); layer.insertBefore(whole, ink.parentNode); move(whole, 0, 0);
     await glide(whole, -145, 67, 0.82, 800); // 글자를 왼쪽으로 옮기고 오른쪽에 낱말 그림을 놓는다
     const right = el('g', {}, layer);
-    let hello;
     if (mode === 'number') {
       const n = Number(ch);
-      hello = n ? `${josa(name, '을', '를')} 다 썼어! ${Array.from({ length: n }, (_, i) => COUNT[i + 1]).join(', ')}.` : '영을 다 썼어! 영은 아무것도 없다는 뜻이야.';
       if (n) put(right, ART.learn.numbers.friends[n], 790, 430, n > 5 ? 1.5 : 1.7); else put(right, ART.learn.basket, 790, 400, 0.8);
     } else {
       const [word, art] = ART.trace.samples[ch];
-      hello = isVowel(ch) ? `${josa(name, '을', '를')} 다 썼어! ${word}의 첫 글자에 ${josa(name, '이', '가')} 있어.` : `${josa(name, '을', '를')} 다 썼어! ${word}의 ${name}${josa(name, '이', '').slice(name.length)}야.`;
       put(right, art, 790, 340, 2.9); text(right, word, 790, 556, 58, skyName === 'night' ? sky.num : INK);
     }
     // 긴 말은 화면에 짧게 적고 소리로 다 들려준다
-    tell(hello.length > 30 ? hello.split('! ')[0] + '!' : hello);
+    const hello = glyphDone(ch), all = hello.join(' ');
+    tell(all.length > 30 ? hello[0] : all);
     fade(right, 0, 1, 500);
-    await Promise.race([Promise.all([say(hello), wait(layer, 2600)]), wait(layer, 9000)]);
+    await Promise.race([Promise.all([say(...hello), wait(layer, 2600)]), wait(layer, 11000)]);
     finish();
   };
   pencil(layer, { down: (p) => { walk.grab(p); }, move: (p) => { if (!over) walk.to(p); }, enabled: () => !over, tap: () => begin(true) });
@@ -234,8 +231,7 @@ const MODES = [['picture', '그림'], ['hangul', '한글'], ['number', '숫자']
 function choose(root) {
   const layer = el('g', { opacity: 0 }, root), { skies, pictures, strokes } = ART.trace;
   put(layer, ART.bg.meadow); chrome(layer);
-  const ask = '오늘은 무엇을 그려 볼까?';
-  text(layer, ask, 566.5, 166, 40);
+  text(layer, SAY.draw, 566.5, 166, 40);
   const glyph = (ch, n) => `<g transform="translate(-64 -69) scale(1.28)">${strokes[ch].map((d) => line(d, '#cdbb92', 23)).join('')}${strokes[ch].slice(0, n).map((d) => line(d, '#c97f5f', 16)).join('')}${strokes[ch].slice(n).map((d) => line(d, '#fff', 2, 'stroke-dasharray="1 6"')).join('')}</g>`;
   const whale = pictures['고래'].path;
   const art = { picture: `<rect x="-126" y="-115" width="252" height="230" rx="28" fill="#46586f"/><g transform="scale(.36) translate(-566.5 -370)">${line(`M${whale.join(' ')}Z`, '#f3d58c', 14)}<g color="#f3d58c">${Array.from({ length: 12 }, (_, i) => `<g transform="translate(${whale[i * 50]} ${whale[i * 50 + 1]}) scale(1.8)">${skies.night.dot}</g>`).join('')}</g></g>`, hangul: `<rect x="-126" y="-115" width="252" height="230" rx="28" fill="#e2d3b0"/>${glyph('ㅂ', 2)}`, number: `<rect x="-126" y="-115" width="252" height="230" rx="28" fill="#e2d3b0"/>${glyph('5', 1)}` };
@@ -247,7 +243,7 @@ function choose(root) {
       b.dataset.mode = mode;
       onTap(b, async () => { picked = true; sound.soft(); await fade(layer, 1, 0, 300); layer.remove(); go(mode); }, () => !picked);
     });
-    fade(layer, 0, 1); say(ask);
+    fade(layer, 0, 1); say(SAY.draw);
   });
 }
 export async function start(root) {

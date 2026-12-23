@@ -2,6 +2,7 @@
 import { ART } from '../art.js';
 import { put, glide, wiggle, wait, onTap, shuffle, settings, sound, say, line, text, nextTheme } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
+import { SAY } from '../lines.js';
 import { stories } from '../stories.js';
 import { initial, BASIC_CONSONANTS } from '../korean.js';
 import { letterFriend, letterTray } from '../trays.js';
@@ -56,12 +57,12 @@ export function start(root) {
       const n = letterFriend(s.card, look.body, ch, p.x - (s.x - s.sx), p.y, 0.8);
       s.hole.remove(); s.mark.remove();
       const whole = s.mates.every((q) => q.full), last = slots.every((q) => q.full);
-      sound.good(); say(whole ? `${s.syllable}. ${s.word}!` : s.syllable);
+      sound.good(); say(s.syllable, ...(whole ? [s.word] : []));
       text(s.card, s.syllable, s.sx, 558, 40);
       await glide(n, s.sx, s.y, s.k, 220);
       if (whole) put(s.card, `<circle r="24" fill="#7f9f7f"/>${line('M-11 0l8 8l15 -17', '#fffaf0', 6)}`, wide / 2 - 28, 146);
       if (last) { await wait(layer, 900); done(); }
     }
-    if (round === 0) say('그림을 누르면 이름을 들려줄게.');
+    if (round === 0) say(SAY.names);
   }), stories.sounds(name));
 }

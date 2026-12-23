@@ -2,6 +2,7 @@
 import { ART } from '../art.js';
 import { put, el, move, glide, wiggle, touchable, shuffle, rand, settings, sound, say, line, nextTheme, tween } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
+import { SAY } from '../lines.js';
 import { stories, weather, lookInside } from '../stories.js';
 
 export const doorSpots = (n) => {
@@ -64,6 +65,6 @@ export function start(root) {
         },
       });
     });
-    if (i === 0) say('누구 집일까? 살짝 보이는 조각이랑 문 옆 그림을 잘 봐.');
+    if (i === 0) say(SAY.who);
   }), stories.friends(first));
 }

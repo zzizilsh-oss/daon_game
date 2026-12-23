@@ -1,6 +1,7 @@
 // 배우는 놀이가 함께 쓰는 쟁반: 숫자판, 글자 친구들, 함께 세기
 import { put, el, move, glide, wiggle, wait, fade, touchable, onTap, sound, say, text, INK } from './core.js';
-import { COUNT, LETTER_NAMES } from './korean.js';
+import { LETTER_NAMES } from './korean.js';
+import { SAY, counting } from './lines.js';
 
 /** 1부터 cap까지 숫자판. pick(n, 타일)이 참을 돌려주면 더 누를 수 없게 닫힌다. */
 export function numberTray(layer, cap, pick, [edge, face] = ['#9d8a6e', '#c9b797']) {
@@ -18,7 +19,7 @@ export function numberTray(layer, cap, pick, [edge, face] = ['#9d8a6e', '#c9b797
 /** 물건마다 번호를 차례로 붙이며 함께 센다. 돌려준 그림을 지우면 멈춘다. */
 export function countTogether(layer, items) {
   const g = el('g', { 'pointer-events': 'none' }, layer);
-  say(`같이 세어 볼까? ${items.map((_, i) => COUNT[i + 1]).join(', ')}`);
+  say(SAY.together, ...counting(items.length));
   (async () => {
     for (const [i, item] of items.entries()) {
       const n = put(g, '<circle r="15" fill="#fbf7ea" stroke="#8a7462" stroke-width="2.5"/>', item.pos.x, item.pos.y - 4);

@@ -47,6 +47,10 @@ def main(games):
         # 무대 좌표를 창 좌표로 바꾼다
         m = d.execute_script('const m=stage.getScreenCTM();return [m.a,m.e,m.f]'); mv = pg.mouse.move
         pg.mouse.move = lambda x, y, steps=1: mv(x * m[0] + m[1], y * m[0] + m[2], steps)
+        # 사파리 계열에서도 음성이 풀리고 끝까지 들리는지: 다섯까지 세는 데 걸린 시간을 잰다
+        pg.mouse.click(566, 175); d.set_script_timeout(20)
+        ms = d.execute_async_script("const done=arguments[0];import('/js/core.js').then(async c=>{const t=performance.now();await c.say('하나','둘','셋','넷','다섯');done(performance.now()-t)}).catch(e=>done(String(e)))")
+        print('다섯까지 세기', ms, 'ms'); assert isinstance(ms, (int, float)) and 2000 < ms < 9000
         for g in games:
             t = time.time(); enter(pg, g)
             for i in range(ROUNDS[g]):

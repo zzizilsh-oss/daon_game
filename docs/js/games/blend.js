@@ -58,11 +58,11 @@ export function start(root) {
       const n = letterFriend(s.house, bodyOf(ch), ch, p.x - s.x, p.y, 0.8);
       const made = s.mates.every((q) => q.full), last = slots.every((q) => q.full);
       sound.good();
-      if (made) { s.dots.remove(); say(last ? `${s.syllable}. ${word}!` : s.syllable); }
+      if (made) { s.dots.remove(); say(s.syllable, ...(last ? [word] : [])); }
       await glide(n, s.sx, s.y, s.k, 220);
       if (made) text(s.house, s.syllable, s.flat ? 72 : 0, s.flat ? 508 : 574, s.flat ? 92 : 50);
       if (last) { await wait(layer, 1100); done(); }
     }
-    say(`${word}!`);
+    say(word);
   }), stories.blend(name));
 }

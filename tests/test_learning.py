@@ -11,11 +11,11 @@ def test_orders_stay_in_range(page, cap):
     if cap == 15: assert all(sum(r[0]) <= 10 and sum(r[1]) > 10 and sum(r[2]) > 10 for r in rounds)
 
 def test_number_sentence_reads_naturally(page):
-    f = "async v => (await import('./js/korean.js')).sentence(...v)"
-    assert page.evaluate(f, [4, 3]) == '사 더하기 삼은 칠'
-    assert page.evaluate(f, [6, 9]) == '육 더하기 구는 십오'
-    assert page.evaluate(f, [2, 3, 4]) == '이 더하기 삼 더하기 사는 구'
-    assert page.evaluate(f, [10, 10]) == '십 더하기 십은 이십'
+    f = "async v => (await import('./js/lines.js')).adding(...v).join(' ')"
+    assert page.evaluate(f, [4, 3]) == '사 더하기 삼은 칠!'
+    assert page.evaluate(f, [6, 9]) == '육 더하기 구는 십오!'
+    assert page.evaluate(f, [2, 3, 4]) == '이 더하기 삼 더하기 사는 구!'
+    assert page.evaluate(f, [10, 10]) == '십 더하기 십은 이십!'
 
 def basket(page): return ask(page, "return [...L.querySelectorAll('g')].filter(n=>n.pos&&n.pos.k===0.54).length")
 

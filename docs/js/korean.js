@@ -6,8 +6,6 @@ export const sino = (n) => (n >= 10 ? (n >= 20 ? DIGIT[Math.floor(n / 10)] : '')
 const batchim = (s) => (s.charCodeAt(s.length - 1) - 0xac00) % 28 > 0;
 /** 오리, 이/가 → "오리가" */
 export const josa = (word, withBatchim, without) => word + (batchim(word) ? withBatchim : without);
-/** 4, 3 → "사 더하기 삼은 칠" */
-export const sentence = (...ns) => `${josa(ns.map(sino).join(' 더하기 '), '은', '는')} ${sino(ns.reduce((a, b) => a + b))}`;
 
 const INITIALS = [...'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'], VOWELS = [...'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'];
 export const initial = (s) => INITIALS[Math.floor((s.charCodeAt(0) - 0xac00) / 588)];

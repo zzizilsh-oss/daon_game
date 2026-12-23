@@ -2,8 +2,9 @@
 import { ART } from '../art.js';
 import { put, el, move, glide, wiggle, wait, fade, touchable, onTap, shuffle, rand, pick, settings, sound, say, line, text, nextTheme } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
+import { SAY, adding, order as request } from '../lines.js';
 import { stories } from '../stories.js';
-import { COUNT, BEFORE, sentence } from '../korean.js';
+import { COUNT } from '../korean.js';
 import { numberTray, countTogether } from '../trays.js';
 
 /** 손님 셋의 주문. 여러 가지를 조금씩: 한 물건은 다섯 개까지, 모두 더해 정해 둔 수까지. 15까지일 때도 첫 손님은 10 이하로 몸을 푼다. */
@@ -49,9 +50,9 @@ export function start(root) {
       Object.assign(o.row.dataset, { want: o.id, n: o.n });
       text(bubble, o.n, o.nx ?? o.x + 56, o.y + 17, o.size, COLORS[i]);
     });
-    const phrase = order.map((o) => `${goods[o.id][0]} ${BEFORE[o.n]} ${goods[o.id][1]}`).join(', ') + ' 주세요.';
-    onTap(bubble, () => say(phrase));
-    onTap(customer, () => { wiggle(customer, 3); say(phrase); });
+    const phrase = request(order.map((o) => [o.id, o.n]));
+    onTap(bubble, () => say(...phrase));
+    onTap(customer, () => { wiggle(customer, 3); say(...phrase); });
 
     const inside = el('g', { 'pointer-events': 'none' }, layer);
     put(layer, ART.learn.basket, BASKET.x, BASKET.y).setAttribute('pointer-events', 'none');
@@ -103,13 +104,13 @@ export function start(root) {
       const answerAt = x0 + parts.length * gap + 10;
       const blank = put(board, line(`M${answerAt - 16} 522h32`, '#e8e4d4', 5, 'stroke-dasharray="1 10"'));
       fade(board, 0, 1);
-      say('모두 몇 개일까?');
+      say(SAY.totalGoods);
       let help = null;
       numberTray(layer, cap, (n) => {
         if (n !== total) { help ??= countTogether(layer, order.flatMap((o) => o.got)); return false; } // 틀리면 바구니를 함께 세어 본다
         help?.remove(); blank.remove();
         text(board, n, answerAt, 518, size, '#f3e3b4');
-        sound.good(); say(`${sentence(...counts)}. 고마워!`);
+        sound.good(); say(...adding(...counts), SAY.thanks);
         leave();
         return true;
       });
@@ -122,7 +123,7 @@ export function start(root) {
     }
     /** 마지막 손님이 가면 가게 문을 내린다. */
     async function close() {
-      say('손님이 모두 돌아갔어. 이제 가게 문을 닫자.');
+      say(SAY.closed);
       const shutter = el('g', {}, layer);
       for (let i = 0; i < 9; i++) {
         put(shutter, `<rect x="340" y="${112 + i * 33}" width="732" height="34" fill="${i % 2 ? '#d9d2be' : '#e2dccb'}"/>`);
@@ -131,6 +132,6 @@ export function start(root) {
       put(shutter, '<rect x="380" y="206" width="652" height="4" fill="#c4bca5"/>');
       await wait(layer, 900);
     }
-    say(phrase);
+    say(...phrase);
   }), stories.market(name, queue));
 }

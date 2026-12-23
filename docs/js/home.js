@@ -2,6 +2,7 @@
 import { ART } from './art.js';
 import { put, el, move, text, onTap, tween, wait, fade, shuffle, calling, say, sound, session, line, W } from './core.js';
 import { app, sunTrack, lockButton } from './ui.js';
+import { SAY } from './lines.js';
 
 const at = (svg, x, y, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})">${svg}</g>`;
 const face = (who, theme = 'forest') => ART.homes[theme].cast[who][0];
@@ -47,8 +48,7 @@ export async function sleep(root) {
   const house = put(root, ART.homes.forest.door, 1010, 610, 1.5);
   put(house, '<path d="M-62 0V-60Q-58 -132 0 -132Q58 -132 62 -60V0Z" fill="#e3bd78"/>');
   const walkers = el('g', {}, root);
-  const who = calling();
-  say(`해가 졌네. 친구들이 이제 자러 갈 시간이야. ${who ? `${who}, ` : ''}우리도 이제 쉬자.`);
+  say(SAY.sleep);
   const sun = root.querySelector('.sun');
   tween(sun, 5000, (t) => sun.setAttribute('cy', 290 + 150 * t));
   tween(dusk, 8000, (t) => { dusk.setAttribute('opacity', 0.62 * t); sky.setAttribute('opacity', Math.max(0, t * 2 - 1)); });

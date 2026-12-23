@@ -2,8 +2,9 @@
 import { ART } from '../art.js';
 import { put, el, move, glide, wiggle, wait, fade, touchable, shuffle, rand, settings, sound, say, line, text, nextTheme } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
+import { SAY, counting, adding } from '../lines.js';
 import { stories } from '../stories.js';
-import { COUNT, sentence } from '../korean.js';
+import { COUNT } from '../korean.js';
 import { numberTray, countTogether } from '../trays.js';
 
 /** 문제 넷. 답은 서로 다르다. 20까지일 때도 첫 문제는 10 이하로 몸을 푼다. */
@@ -54,7 +55,7 @@ export function start(root) {
       let home = true;
       touchable(pet, {
         enabled: () => home && !busy,
-        tap: () => { sound.soft(); wiggle(pet, 4); say(`${COUNT[n]}!`); },
+        tap: () => { sound.soft(); wiggle(pet, 4); say(COUNT[n]); },
         start: () => { front.append(pet); sound.soft(); },
         move: (p) => move(pet, p.x, p.y + 40),
         end: async (p, cancelled) => {
@@ -63,7 +64,7 @@ export function start(root) {
           busy = true;
           const from = seated.length;
           // 둘째 친구는 앞의 수에 이어서 센다: 셋, 그다음 넷 다섯 여섯
-          say(Array.from({ length: n }, (_, i) => COUNT[from + i + 1]).join(', '));
+          say(...counting(n, from));
           const at = { ...pet.pos };
           pet.remove(); tag.setAttribute('opacity', 0.35);
           for (let i = 0; i < n; i++) {
@@ -83,12 +84,12 @@ export function start(root) {
 
     function ask() {
       let help = null;
-      say('모두 몇일까?');
+      say(SAY.total);
       numberTray(layer, cap, (n) => {
         if (n !== total) { help ??= countTogether(layer, seated); return false; }
         help?.remove(); blank.remove();
         text(sign, n, 694, 178, 54, '#5f7f6c');
-        sound.good(); say(`${sentence(...pair)}!`);
+        sound.good(); say(...adding(...pair));
         finish();
         return true;
       });

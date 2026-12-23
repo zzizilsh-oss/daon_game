@@ -1,5 +1,6 @@
 // 무대, 움직임, 손가락 입력, 소리, 말소리, 저장. 모든 게임이 함께 쓴다.
 import { playMusic, stopMusic, duck } from './music.js';
+import { VOICE } from './voice.js';
 
 export const W = 1133, H = 744, INK = '#40544c';
 const NS = 'http://www.w3.org/2000/svg';
@@ -182,22 +183,52 @@ export const sound = {
   good: () => { note(392); note(523, 0.14, 0.7); },
   done: () => { note(330, 0, 0.8); note(392, 0.22, 0.8); note(494, 0.44, 1.2); },
 };
-/** 말한다. 말이 끝나면 약속이 풀린다. */
-export function say(str) {
-  if (!settings.voice || !('speechSynthesis' in window)) return Promise.resolve();
-  return new Promise((done) => { try {
-    hush();
-    const u = new SpeechSynthesisUtterance(str);
-    u.lang = 'ko-KR'; u.rate = 0.9;
-    const v = speechSynthesis.getVoices().filter((q) => q.lang.replace('_', '-').startsWith('ko'));
-    u.voice = v.find((q) => q.localService) ?? v[0] ?? null; // 오프라인에서도 되는 목소리를 먼저 쓴다
-    u.onstart = () => duck(true);
-    u.onend = u.onerror = () => { duck(false); done(); };
-    speechSynthesis.speak(u);
-  } catch { done(); /* 말소리가 없는 기기 */ } });
+// ---------- 말소리 ----------
+// 미리 만든 음성을 한 파일에 모아 두고 필요한 조각만 꺼내 튼다. 기기 목소리를 쓰지 않아 어디서나, 오프라인에서도 같은 목소리가 난다.
+let pack = null, turn = 0, talking = [], endTalk = null;
+const heard = new Map(); // 풀어 놓은 음성. 요즘 쓴 것만 남긴다
+const loadPack = () => (pack ??= fetch('./voice.mp3').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch((e) => { pack = null; throw e; }));
+loadPack().catch(() => {});
+async function clip(line) {
+  if (!heard.has(line)) {
+    const [from, size] = VOICE[line], bytes = (await loadPack()).slice(from, from + size);
+    // 사파리의 옛 방식까지 함께 받는다
+    heard.set(line, await new Promise((ok, no) => audio.decodeAudioData(bytes, ok, no)?.catch?.(no)));
+    if (heard.size > 60) heard.delete(heard.keys().next().value);
+  }
+  return heard.get(line);
 }
-// 말하지 않을 때 cancel을 부르면 사파리가 다음 말을 빠뜨릴 수 있어 확인하고 부른다
-export const hush = () => { try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); } catch { /* 없음 */ } duck(false); };
+/** 말을 차례로 이어 들려준다. 다 말하거나 다른 말에 끊기면 약속이 풀린다. */
+export async function say(...lines) {
+  hush();
+  const missing = lines.filter((s) => !VOICE[s]);
+  if (missing.length) console.error('음성이 없는 말:', missing.join(' | '));
+  const known = lines.filter((s) => VOICE[s]), mine = turn;
+  if (!settings.voice || !known.length) return;
+  unlockSound();
+  if (!audio) return;
+  try {
+    const parts = await Promise.all(known.map(clip));
+    if (audio.state !== 'running') await Promise.race([audio.resume(), new Promise((go) => setTimeout(go, 1500))]);
+    if (mine !== turn || audio.state !== 'running') return;
+    let at = audio.currentTime + 0.03;
+    talking = parts.map((buffer, i) => {
+      const s = audio.createBufferSource();
+      s.buffer = buffer; s.connect(audio.destination); s.start(at);
+      at += buffer.duration + (/(더하기|은|는)$/.test(known[i]) ? 0.03 : 0.2); // 덧셈 조각은 붙여 읽고, 세는 말은 사이를 둔다
+      return s;
+    });
+    duck(true);
+    await new Promise((done) => { endTalk = done; talking.at(-1).onended = done; });
+    if (mine === turn) { talking = []; duck(false); }
+  } catch { /* 소리를 못 풀어도 놀이는 계속된다 */ }
+}
+export function hush() {
+  turn += 1;
+  talking.forEach((s) => { try { s.stop(); } catch { /* 이미 멈춤 */ } });
+  if (talking.length) duck(false);
+  talking = []; endTalk?.(); endTalk = null;
+}
 /** 받침에 맞춰 부른다: 하늘아, 나무야 */
 export function calling() {
   const n = settings.callName && settings.name.trim();

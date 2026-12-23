@@ -46,8 +46,8 @@ export const stories = {
     put(sign, theme.cast[cast[3]][2], 21, -107, 0.52); put(sign, theme.cast[cast[3]][3], 21, -62, 0.82);
     const pets = cast.map((who, i) => put(layer, theme.cast[who][0], 150 + i * 150, 570, 1.1));
     return [
-      [snow ? '친구들이 신나게 놀고 있는데\n갑자기 눈이 펑펑 와!' : '친구들이 신나게 놀고 있는데\n갑자기 비가 와!', async () => { bob(pets[1], 1); await wait(layer, 900); const sky = weather(layer, snow ? 'snow' : 'rain', 34); home.before(sky); fade(sky, 0, 1, 900); await Promise.all(pets.map((p) => bob(p))); }],
-      [`${snow ? '꽁꽁 얼기' : '비에 흠뻑 젖기'} 전에\n저마다 자기 집에 데려다주자!`, () => bob(pets[0], 1)],
+      [snow ? '친구들이 신나게 놀고 있는데\n어머, 어머! 눈이 펑펑 와!' : '친구들이 신나게 놀고 있는데\n어머, 어머! 비가 와!', async () => { bob(pets[1], 1); await wait(layer, 900); const sky = weather(layer, snow ? 'snow' : 'rain', 34); home.before(sky); fade(sky, 0, 1, 900); await Promise.all(pets.map((p) => bob(p))); }],
+      [`빨리빨리! ${snow ? '꽁꽁 얼기' : '비에 흠뻑 젖기'} 전에\n저마다 자기 집에 데려다주자!`, () => bob(pets[0], 1)],
       ['문틈으로 살짝 보이는 조각이랑\n문 옆 그림을 함께 보면 알 수 있어.', async () => { await wiggle(sign, 3); await wait(layer, 500); await glide(pets[3], home.pos.x, 556, 1.05, 1500); inside.remove(); pets[3].innerHTML = theme.cast[cast[3]][1]; }],
     ];
   },
@@ -60,7 +60,7 @@ export const stories = {
     const thought = put(layer, `<circle cx="-54" cy="66" r="8" fill="#fbf7ea"/><circle cx="-36" cy="46" r="12" fill="#fbf7ea"/><ellipse rx="84" ry="54" fill="#fbf7ea"/><g transform="translate(0 10) scale(.95)">${theme.goal}</g>`, 290, 230);
     thought.setAttribute('opacity', 0);
     return [
-      [`${josa(who, '이', '가')} 집에 가고 싶은데\n깊은 물이 가로막고 있어.`, async () => { await fade(thought, 0, 1, 700); await bob(hero); }],
+      [`${josa(who, '이', '가')} 집에 가고 싶은데\n어떡해, 깊은 물이 가로막고 있어.`, async () => { await fade(thought, 0, 1, 700); await bob(hero); }],
       [`${josa(tile, '을', '를')} 놓아서 ${who}부터\n${home}까지 길을 이어 주자!`, async () => {
         for (let i = 0; i < 6; i++) { fade(put(layer, theme.tiles[i % 2], 285 + i * 108, 420 + (i % 2) * 14, 1.1), 0, 1, 260); await wait(layer, 330); }
         layer.append(hero);
@@ -91,7 +91,7 @@ export const stories = {
       await fade(g, 1, 0, 300); g.remove();
     };
     return [
-      [`두 꽃밭은 똑 닮은 쌍둥이였어. 그런데\n${gone} 오른쪽 ${josa(thing, '이', '가')} 다 사라졌대!`.replace('꽃밭', place), async () => { bob(f, 1); await wait(layer, 1600); await Promise.all(spots.map(async (s, i) => { await wait(layer, 1 + i * 90); glide(s.right, 1200, s.right.pos.y - 130, 0.9, 1100); await fade(s.right, 1, 0, 1000); s.right.remove(); })); }],
+      [`두 꽃밭은 똑 닮은 쌍둥이였어. 그런데\n앗! ${gone} 오른쪽 ${josa(thing, '이', '가')} 다 사라졌대!`.replace('꽃밭', place), async () => { bob(f, 1); await wait(layer, 1600); await Promise.all(spots.map(async (s, i) => { await wait(layer, 1 + i * 90); glide(s.right, 1200, s.right.pos.y - 130, 0.9, 1100); await fade(s.right, 1, 0, 1000); s.right.remove(); })); }],
       [`왼쪽 첫째 자리는 오른쪽도 첫째 자리,\n셋째 자리는 셋째 자리에 ${verb} 돼.`, async () => { await show(spots[0]); await show(spots[4]); }],
       ['왼쪽을 잘 보고\n다시 똑같은 쌍둥이로 만들어 주자!', async () => { for (const i of [1, 2, 3, 5]) { const s = spots[i]; fade(flower(1, s), 0, 1, 300); await wait(layer, 260); } bob(f, 1); }],
     ];
@@ -105,7 +105,7 @@ export const stories = {
     const set = shuffle(faces.map((_, i) => i)).slice(0, 3).flatMap((k, i) => [0, 1].map((j) => put(layer, front(k), 225 + i * 270 + j * 142, 350)));
     return [
       ['사이좋은 짝꿍 그림들이\n나란히 붙어 있었어.', async () => { for (let i = 0; i < 6; i += 2) { wiggle(set[i], 3); await wiggle(set[i + 1], 3); } }],
-      ['그런데 바람이 휙!\n모두 섞이고 뒤집혀 버렸어.', async () => {
+      ['어? 바람이 휘이익!\n앗! 모두 섞이고 뒤집혀 버렸어.', async () => {
         const mixed = [set[2], set[5], set[0], set[3], set[4], set[1]];
         await Promise.all(mixed.map((n, i) => glide(n, spots[i][0], 230 + ((i * 97) % 250), 0.95, 1300, ((i * 7) % 5) * 5 - 10)));
         for (const n of mixed) { n.innerHTML = hidden; await wait(layer, 120); }
@@ -127,7 +127,7 @@ export const stories = {
         for (const [i, n] of items.entries()) { await wait(layer, 760); const x = p.pos.x - 100; if (x > 40) { const q = put(dropped, ART.items[n], x, 540, 0.7); glide(q, x - 20, 584, 0.8, 350, i % 2 ? 20 : -20); } }
         await walk;
       }],
-      ['물건들이 여기저기 숨어 버렸네.\n같이 찾아 주자!', async () => { wiggle(p, 4); await wait(layer, 700); await Promise.all(dropped.childNodes.length ? [...dropped.childNodes].map((n, i) => { glide(n, 120 + ((i * 397) % 880), 230 + ((i * 131) % 260), 0.3, 1100); return fade(n, 1, 0, 1200); }) : []); }],
+      ['어떡해, 물건들이 여기저기 숨어 버렸네.\n같이 찾아 주자!', async () => { wiggle(p, 4); await wait(layer, 700); await Promise.all(dropped.childNodes.length ? [...dropped.childNodes].map((n, i) => { glide(n, 120 + ((i * 397) % 880), 230 + ((i * 131) % 260), 0.3, 1100); return fade(n, 1, 0, 1200); }) : []); }],
     ];
   },
   numbers: (name) => (layer) => {
@@ -177,7 +177,7 @@ export const stories = {
     [505, 627].forEach((x) => put(layer, `<rect x="-52" y="-58" width="104" height="116" rx="28" fill="none" stroke="${look.slot}" stroke-width="5" stroke-dasharray="2 12" stroke-linecap="round"/>`, x, 456, 0.86));
     const a = letterFriend(layer, look.body, 'ㄴ', 505, 456, 0.86), b = letterFriend(layer, look.body, 'ㅂ', 627, 456, 0.86);
     return [
-      ['그림 카드에 살던 첫소리 친구들이\n밖으로 놀러 나가 버렸어.', () => Promise.all([glide(a, 200, 440, 1.1, 1700), glide(b, 940, 440, 1.1, 1700)])],
+      ['그림 카드에 살던 첫소리 친구들이\n어머, 밖으로 놀러 나가 버렸어.', () => Promise.all([glide(a, 200, 440, 1.1, 1700), glide(b, 940, 440, 1.1, 1700)])],
       ['그림 이름을 말해 보고\n첫소리 친구를 데려다주자. 나, 비!', async () => {
         await wait(layer, 1500);
         await glide(a, 505, 456, 0.86, 1000); text(layer, '나', 505, 556, 40);
@@ -204,7 +204,7 @@ export const stories = {
     const ch = mode === 'number' ? '4' : 'ㄷ', sheet = put(layer, strokes[ch].map((d) => line(d, sky.dim, 18, 'opacity=".45"')).join('') + strokes[ch].map((d) => line(d, sky.ink, 13, 'pathLength="100" stroke-dasharray="100 200"')).join(''), 366, 170, 4);
     const inks = [...sheet.childNodes].slice(-strokes[ch].length), show = (p, t) => { p.setAttribute('stroke-dasharray', `${100 * t} 200`); p.setAttribute('opacity', t > 0 ? 1 : 0); };
     return [
-      [mode === 'number' ? '숫자 친구들이 이름표를 써 놨는데\n글씨가 스르르 지워져 버렸어.' : '글자 친구들이 이름표를 써 놨는데\n글씨가 스르르 지워져 버렸어.', async () => { await wait(layer, 1300); await Promise.all(inks.map((p) => fade(p, 1, 0, 1300))); inks.forEach((p) => show(p, 0)); }],
+      [mode === 'number' ? '숫자 친구들이 이름표를 써 놨는데\n어? 글씨가 스르르 지워져 버렸어.' : '글자 친구들이 이름표를 써 놨는데\n어? 글씨가 스르르 지워져 버렸어.', async () => { await wait(layer, 1300); await Promise.all(inks.map((p) => fade(p, 1, 0, 1300))); inks.forEach((p) => show(p, 0)); }],
       ['번호 순서대로 한 획씩\n천천히 따라 쓰면 돼.', async () => { for (const [i, p] of inks.entries()) { await tween(p, 1300, (t) => show(p, t)); await wait(layer, 200 + i); } }],
       ['우리가 다시 예쁘게 써 주자!', null],
     ];

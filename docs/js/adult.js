@@ -66,7 +66,7 @@ function panel() {
     <div class="panel opt" style="left:48px;top:196px;width:508px"><span>이름 부르기</span><input maxlength="10" placeholder="아이 이름" aria-label="아이 이름" autocomplete="off"><button class="switch" role="switch" data-sw="callName" aria-label="이름 부르기"></button></div>
     <div class="panel opt" style="left:572px;top:196px;width:513px"><span>말소리</span><button class="switch" role="switch" data-sw="voice" aria-label="말소리"></button><span>배경음악</span><button class="switch" role="switch" data-sw="music" aria-label="배경음악"></button></div>
     <div class="panel rows">${ROWS.map(([id, label, icon, opts]) => `<div class="row">${icon}<b>${label}</b><div class="seg" role="group" aria-label="${label}">${opts.map(([v, t]) => `<button data-set="${id}" data-v="${v}">${t}</button>`).join('')}</div></div>`).join('')}</div>
-    <p class="note"><span class="off">오프라인 준비를 확인하고 있어요.</span> 이름은 이 기기에만 저장돼요.</p>`);
+    <p class="note"><span class="off">오프라인 준비를 확인하고 있어요.</span> 이름은 이 기기에만 저장돼요. 말소리는 AI로 만든 음성이에요.</p>`);
   const paint = () => {
     box.querySelectorAll('[data-set]').forEach((b) => b.setAttribute('aria-pressed', settings[b.dataset.set] === Number(b.dataset.v)));
     box.querySelectorAll('[data-sw]').forEach((b) => b.setAttribute('aria-checked', settings[b.dataset.sw]));

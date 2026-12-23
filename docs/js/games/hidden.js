@@ -2,6 +2,7 @@
 import { ART } from '../art.js';
 import { put, el, onTap, shuffle, rand, settings, sound, say, line, nextTheme, tween, wiggle, W } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
+import { SAY } from '../lines.js';
 import { stories } from '../stories.js';
 
 export function start(root) {
@@ -46,6 +47,6 @@ export function start(root) {
       if (!layer.isConnected) { clearInterval(timer); return; }
       if (left && Date.now() - last > 45000) { last = Date.now() - 25000; wiggle([...todo.values()][0], 14); }
     }, 1000);
-    if (round === 0) say('아래 그림과 똑같은 것을 찾아보자.');
+    if (round === 0) say(SAY.find);
   }), stories.hidden(first));
 }

@@ -3,6 +3,7 @@
 import { ART } from '../art.js';
 import { put, el, move, wiggle, touchable, onTap, rand, settings, sound, say, nextTheme, tween, glide } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
+import { SAY } from '../lines.js';
 import { stories } from '../stories.js';
 
 const MID = 566.5, HALF = 236; // 가운데 울타리에서 두 꽃밭 한가운데까지
@@ -83,6 +84,6 @@ export function start(root) {
         },
       });
     }
-    if (round === 0) say(free ? '마음대로 꾸며 보자.' : '왼쪽 꽃밭이랑 똑같이 만들어 보자.');
+    if (round === 0) say(free ? SAY.decorate : SAY.plant);
   }), stories.mirror(first, free));
 }
