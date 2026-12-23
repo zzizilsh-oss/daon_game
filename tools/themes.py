@@ -44,8 +44,8 @@ def boulder(f): return p('M-34 22Q-38 -14 -10 -26Q24 -32 34 0Q38 20 28 24H-28Z',
 def igloo(): return p('M-54 26Q-54 -36 0 -36Q54 -36 54 26Z', '#eef3f3') + ln('M-44 -6H44M-52 12H52M-16 -34V-6M16 -34V-6M-32 -6V12M32 -6V12', '#c3d3d9', 3) + p('M-18 26V8Q-18 -10 0 -10Q18 -10 18 8V26Z', '#5b7382')
 def stump(): return p('M-40 26Q-32 0 -36 -20H36Q32 0 40 26Z', '#8a6d53') + el(0, -20, 36, 12, '#c9a97f') + el(0, -20, 20, 6.5, 'none', 'stroke="#a98560" stroke-width="3"') + g(mush(), 40, 8, .7)
 STONES = dict(
-    winter=dict(water={'#8fb0b0': '#7fa3b5', '#d8cfb2': '#f3f6f5', '#b9c3a0': '#dbe4e6', '#a9b691': '#c9d6da', '#8d9d74': '#b3c4c9'}, tiles=[floe(0), floe(1)], link='#dfe9ea', pads=[berg(0), berg(1)], goal=igloo(), hero=g(penguin(), 0, 8, .62), dot='#9dbccb', ghost='#c9dde6', line='#a9bcc4', done='#d9a85c'),
-    autumn=dict(water={'#8fb0b0': '#86a3a0', '#d8cfb2': '#c9b48c', '#b9c3a0': '#cdb98a', '#a9b691': '#bda676', '#8d9d74': '#a58a55'}, tiles=[leafpad(0), leafpad(1)], link='#8a6a4c', pads=[boulder(0), boulder(1)], goal=stump(), hero=g(frog(), 0, 6, .62), dot='#a3bcb8', ghost='#bcd0cb', line='#a58a55', done='#f1e3b8'))
+    winter=dict(water={'#8fb0b0': '#7fa3b5', '#d8cfb2': '#f3f6f5', '#b9c3a0': '#dbe4e6', '#a9b691': '#c9d6da', '#8d9d74': '#b3c4c9'}, tiles=[floe(0), floe(1)], link='#dfe9ea', pads=[berg(0), berg(1)], goal=igloo(), hero=g(penguin(), 0, 8, .62), dot='#9dbccb', ghost='#c9dde6', line='#a9bcc4', done='#d9a85c', mark='#b8643f'),
+    autumn=dict(water={'#8fb0b0': '#86a3a0', '#d8cfb2': '#c9b48c', '#b9c3a0': '#cdb98a', '#a9b691': '#bda676', '#8d9d74': '#a58a55'}, tiles=[leafpad(0), leafpad(1)], link='#8a6a4c', pads=[boulder(0), boulder(1)], goal=stump(), hero=g(frog(), 0, 6, .62), dot='#a3bcb8', ghost='#bcd0cb', line='#a58a55', done='#f1e3b8', mark='#a24b38'))
 
 
 # 거울 놀이: 심거나 놓는 것 다섯 가지

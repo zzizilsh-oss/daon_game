@@ -1,5 +1,5 @@
 // 게임 화면에 공통으로 나오는 것: 해 길, 집 단추, 자물쇠, 라운드 진행
-import { el, put, line, onTap, session, wait, fade, sound } from './core.js';
+import { el, put, line, text, onTap, session, settings, wait, fade, sound, say, hush } from './core.js';
 
 export const app = { go: null, openAdult: null }; // main.js가 채운다
 
@@ -29,8 +29,38 @@ function homeButton(parent, fg = '#5f7a68', bg = '#e4ebe2') {
 export function chrome(parent, opts = {}) {
   sunTrack(parent, opts); homeButton(parent, opts.fg, opts.bg); lockButton(parent, opts.fg, opts.bg);
 }
+/** 시작 이야기를 한 장면씩 들려준다. 오른쪽 아래 단추를 누르면 바로 놀이로 넘어간다. */
+async function tell(root, story) {
+  const layer = el('g', { opacity: 0 }, root);
+  layer.dataset.story = '';
+  const beats = story(layer);
+  sunTrack(layer, { panel: '#e4ebe2' });
+  homeButton(layer); lockButton(layer);
+  put(layer, '<rect x="150" y="622" width="800" height="108" rx="30" fill="#8a7462"/><rect x="150" y="616" width="800" height="108" rx="30" fill="#fbf7ea"/>');
+  const words = el('g', {}, layer);
+  let skipped = false;
+  const skip = new Promise((go) => {
+    const b = put(layer, '<circle r="54" fill="transparent"/><circle cy="5" r="44" fill="#4a6656"/><circle r="44" fill="#5f7f6c"/><path d="M-20 -17L2 0L-20 17ZM4 -17L26 0L4 17Z" fill="#fbf8ee" stroke="#fbf8ee" stroke-width="5" stroke-linejoin="round"/>', 1030, 670);
+    b.dataset.role = 'skip';
+    onTap(b, () => { skipped = true; hush(); sound.soft(); go(); }, () => !skipped);
+  });
+  fade(layer, 0, 1);
+  for (const [str, act] of beats) {
+    const lines = str.split('\n');
+    words.replaceChildren();
+    lines.forEach((s, i) => text(words, s, 550, (lines.length === 1 ? 682 : 662) + i * 40, 31));
+    // 말이 끝나고 움직임도 끝나면 넘어간다. 말소리가 끝났다는 신호를 놓쳐도 멈추지 않는다.
+    const told = say(lines.join(' ')), least = wait(layer, 1000 + str.length * (settings.voice ? 90 : 150));
+    const read = Promise.race([Promise.all([told, least]), wait(layer, 3000 + str.length * 330)]);
+    await Promise.race([Promise.all([read, act?.()]).then(() => wait(layer, 450)), skip]);
+    if (skipped) break;
+  }
+  await fade(layer, 1, 0, 300);
+  layer.remove();
+}
 /** 정해진 판 수만 하고 첫 화면으로 돌아간다. '한 판 더' 권유는 없다. */
-export async function playRounds(root, total, round) {
+export async function playRounds(root, total, round, story) {
+  if (story) await tell(root, story);
   for (let i = 0; i < total; i++) {
     const layer = el('g', { opacity: 0 }, root);
     fade(layer, 0, 1);

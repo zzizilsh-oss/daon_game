@@ -2,6 +2,7 @@
 import { ART } from '../art.js';
 import { put, el, move, glide, wiggle, wait, fade, touchable, shuffle, rand, settings, sound, say, line, text, nextTheme } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
+import { stories } from '../stories.js';
 import { COUNT, sentence } from '../korean.js';
 import { numberTray, countTogether } from '../trays.js';
 
@@ -18,7 +19,7 @@ export function makeSums(cap) {
 }
 
 export function start(root) {
-  const look = ART.learn.numbers.looks[nextTheme('numbers', ART.learn.numbers.looks)];
+  const name = nextTheme('numbers', ART.learn.numbers.looks), look = ART.learn.numbers.looks[name];
   const { friends, colors } = ART.learn.numbers;
   const cap = settings.numbers, sums = makeSums(cap);
   playRounds(root, 4, (layer, round) => new Promise((done) => {
@@ -100,6 +101,5 @@ export function start(root) {
       await wait(layer, 1100);
       done();
     }
-    if (round === 0) say('숫자 친구들을 판에 태워 주자.');
-  }));
+  }), stories.numbers(name));
 }

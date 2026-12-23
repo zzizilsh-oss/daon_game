@@ -34,9 +34,13 @@ def drag(pg, a, b):
     pg.mouse.move(*b, steps=3); pg.mouse.up()
 
 
-def enter(pg, game):
+def enter(pg, game, story=False):
+    """게임을 연다. 시작 이야기는 건너뛰기 단추로 넘긴다."""
     pg.evaluate("g => testing.app.go(g)", game)
-    until(pg, "document.querySelectorAll('#stage > g').length === 1")
+    until(pg, "document.querySelectorAll('#stage > g').length === 1 && Boolean(document.querySelector('[data-role=skip]'))")
+    if story: return
+    tap(pg, 1030, 670)
+    until(pg, "!document.querySelector('[data-story]')")
 
 
 # 가장 위에 있는(지금 하는) 판만 본다

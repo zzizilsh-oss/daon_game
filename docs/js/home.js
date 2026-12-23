@@ -9,7 +9,7 @@ const face = (who, theme = 'forest') => ART.homes[theme].cast[who][0];
 const GAMES = [
   ['friends', '숲속 친구들', () => ART.homes.forest.bg + at(ART.homes.forest.door, 640, 548) + at(face('fox'), 520, 640) + at(face('rabbit'), 770, 640), 430, 390, 430],
   ['stones', '징검다리', () => ART.crossing.pond.bg + [[230, 320], [324, 320], [418, 320], [418, 414]].map(([x, y], i) => at(ART.crossing.pond.tiles[i % 2], x, y)).join('') + at(ART.crossing.pond.pads[1], 324, 420) + at(ART.crossing.pond.hero, 224, 316), 90, 200, 430],
-  ['mirror', '거울 꽃밭', () => ART.mirror.garden.bg + [[350, 330, 0], [460, 330, 4], [674, 330, 4], [784, 330, 0], [350, 460, 2], [460, 460, 1], [674, 460, 1], [784, 460, 2]].map(([x, y, k]) => at(ART.mirror.garden.kinds[k], x, y)).join('') + at(ART.mirror.garden.guide, 566, 330, 1.3), 300, 240, 532],
+  ['mirror', '쌍둥이 꽃밭', () => ART.mirror.garden.bg + '<rect x="553" y="232" width="28" height="362" fill="#8f7663"/>' + [[350, 330, 0], [460, 330, 4], [674, 330, 0], [784, 330, 4], [350, 460, 2], [460, 460, 1], [674, 460, 2], [784, 460, 1]].map(([x, y, k]) => at(ART.mirror.garden.kinds[k], x, y)).join('') + at(ART.mirror.garden.guide, 566, 300, 1.2), 300, 240, 532],
   ['cards', '짝꿍 카드', () => ART.bg.table + [['#f1eadb', 'bear'], ['#6f8f93'], ['#6f8f93'], ['#f1eadb', 'bear']].map(([f, who], i) => at(`<rect x="-90" y="-66" width="180" height="132" rx="18" fill="${f}"/>` + (who ? at(face(who), 0, 52, 0.88) : ART.petals), 400 + (i % 2) * 196, 300 + Math.floor(i / 2) * 148)).join(''), 292, 226, 412],
   ['hidden', '숨은그림', () => ART.hidden.village.bg, 380, 180, 400],
   ['numbers', '숫자 친구', () => ART.learn.numbers.looks.meadow.bg + at(ART.learn.numbers.friends[3], 496, 418, 1.25) + at(ART.learn.numbers.friends[4], 610, 540, 1.25), 370, 316, 400],

@@ -6,17 +6,18 @@ import pytest
 def test_orders_stay_in_range(page, cap):
     rounds = page.evaluate("async cap => { const { makeOrders } = await import('./js/games/market.js'); return Array.from({ length: 1000 }, () => makeOrders(cap)); }", cap)
     for r in rounds:
-        assert len(r) == 3 and len({a + b for a, b in r}) == 3
-        assert all(1 <= a <= 9 and 1 <= b <= 9 and a + b <= cap for a, b in r)
+        assert len(r) == 3 and len({sum(o) for o in r}) == 3
+        assert all(len(o) == {5: 2, 10: 3, 15: 4}[cap] and all(1 <= n <= 5 for n in o) and sum(o) <= cap for o in r)  # 한 물건은 다섯 개까지
     if cap == 15: assert all(sum(r[0]) <= 10 and sum(r[1]) > 10 and sum(r[2]) > 10 for r in rounds)
 
 def test_number_sentence_reads_naturally(page):
     f = "async v => (await import('./js/korean.js')).sentence(...v)"
     assert page.evaluate(f, [4, 3]) == '사 더하기 삼은 칠'
     assert page.evaluate(f, [6, 9]) == '육 더하기 구는 십오'
+    assert page.evaluate(f, [2, 3, 4]) == '이 더하기 삼 더하기 사는 구'
     assert page.evaluate(f, [10, 10]) == '십 더하기 십은 이십'
 
-def basket(page): return ask(page, "return [...L.querySelectorAll('g')].filter(n=>n.pos&&n.pos.k===0.58).length")
+def basket(page): return ask(page, "return [...L.querySelectorAll('g')].filter(n=>n.pos&&n.pos.k===0.54).length")
 
 def test_market_returns_unasked_and_extra_goods(page):
     enter(page, 'market'); ready(page)
@@ -110,3 +111,24 @@ def test_blend_wrong_letter_goes_home(page):
     ch, hx, hy = ask(page, "const w=L.querySelector('[data-word]').dataset.word,c=0xac00,h=[...L.querySelectorAll('[data-hole]')].map(q=>q.dataset.hole),n=[...L.querySelectorAll('[data-letter]')].find(q=>!h.includes(q.dataset.letter));return [n.dataset.letter,n.pos.x,n.pos.y]")
     drag(page, (hx, hy), (x, y)); page.wait_for_timeout(800)
     assert count() == before and ask(page, f"const p=L.querySelector('[data-letter={ch}]').pos;return [p.x,p.y]") == pytest.approx([hx, hy])
+
+@pytest.mark.parametrize('game', list(PLAY))
+def test_every_story_plays_through_by_itself(page, game):
+    fast(page, 12); enter(page, game, story=True)
+    seen, end = set(), time.time() + 25
+    while page.evaluate("Boolean(document.querySelector('[data-story]'))"):
+        assert time.time() < end
+        for t, x, w in page.evaluate("[...document.querySelectorAll('[data-story] text')].filter(t => t.getAttribute('font-size') === '31').map(t => { const b = t.getBBox(); return [t.textContent, b.x, b.width] })"):
+            seen.add(t); assert x >= 160 and x + w <= 940, t  # 글이 상자를 넘지 않는다
+        page.wait_for_timeout(20)
+    assert len(seen) >= 4
+    fast(page, 1); ready(page); assert scene(page) == game
+
+def test_story_can_be_left_for_home(page):
+    enter(page, 'mirror', story=True); page.wait_for_timeout(500); tap(page, 62, 62)
+    until(page, "document.getElementById('stage').dataset.scene === 'home' && document.querySelectorAll('#stage > g').length === 1")
+    page.wait_for_timeout(500); assert scene(page) == 'home'
+
+def test_every_home_shows_who_lives_there(page):
+    enter(page, 'friends'); ready(page)
+    assert ask(page, "return [...L.querySelectorAll('[data-door]')].every(d => d.querySelector('[clip-path] *'))")

@@ -2,6 +2,7 @@
 import { ART } from '../art.js';
 import { put, glide, wiggle, wait, onTap, shuffle, settings, sound, say, line, text, nextTheme } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
+import { stories } from '../stories.js';
 import { initial, BASIC_CONSONANTS } from '../korean.js';
 import { letterFriend, letterTray } from '../trays.js';
 
@@ -20,7 +21,7 @@ export function makeRound(count) {
 }
 
 export function start(root) {
-  const look = ART.learn.letters[nextTheme('sounds', ART.learn.letters)];
+  const name = nextTheme('sounds', ART.learn.letters), look = ART.learn.letters[name];
   playRounds(root, 3, (layer, round) => new Promise((done) => {
     const count = settings.sounds, { words, letters } = makeRound(count);
     put(layer, look.bg);
@@ -61,6 +62,6 @@ export function start(root) {
       if (whole) put(s.card, `<circle r="24" fill="#7f9f7f"/>${line('M-11 0l8 8l15 -17', '#fffaf0', 6)}`, wide / 2 - 28, 146);
       if (last) { await wait(layer, 900); done(); }
     }
-    if (round === 0) say('그림 이름을 말해 보고, 첫소리 친구를 찾아 주자. 그림을 누르면 이름을 들려줄게.');
-  }));
+    if (round === 0) say('그림을 누르면 이름을 들려줄게.');
+  }), stories.sounds(name));
 }

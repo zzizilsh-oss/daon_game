@@ -1,0 +1,188 @@
+// 게임마다 왜 하는지 들려주는 짧은 시작 이야기. 장면을 그리고 [말, 움직임]의 목록을 돌려준다.
+import { ART } from './art.js';
+import { put, el, move, glide, wiggle, wait, fade, tween, shuffle, line, text, everyFrame, W, H } from './core.js';
+import { josa } from './korean.js';
+import { letterFriend } from './trays.js';
+
+/** 천천히 내리는 비나 눈 */
+export function weather(layer, kind, count = 26) {
+  const g = el('g', { 'pointer-events': 'none' }, layer), snow = kind === 'snow';
+  const drops = Array.from({ length: count }, (_, i) => ({
+    n: put(g, snow ? '<circle r="4" fill="#fbfcfa" opacity=".85"/>' : line('M0 0L-4 20', '#e6eef0', 3, 'opacity=".5"')),
+    x: ((i * 0.618) % 1) * W, y: ((i * 0.377) % 1) * H, v: (snow ? 45 : 250) * (0.8 + ((i * 7) % 5) / 10),
+  }));
+  everyFrame(g, (t) => drops.forEach(({ n, x, y, v }, i) => {
+    const down = (y + v * t) % (H + 40);
+    n.setAttribute('transform', `translate(${(x + (snow ? Math.sin(t + i) * 14 : -down / 5) + W) % W} ${down - 30})`);
+  }));
+  return g;
+}
+let doors = 0;
+/** 문 안에 어렴풋이 비치는 친구. peek이면 머리 쪽만 보인다. */
+export function lookInside(door, shadow, peek = false) {
+  const id = `door${++doors}`;
+  const inside = put(door, `<clipPath id="${id}"><path d="M-62 0V-60Q-58 -132 0 -132Q58 -132 62 -60V0Z"/></clipPath><g clip-path="url(#${id})"><g>${shadow}</g></g>`);
+  const shape = inside.lastChild.firstChild, box = shape.getBBox(), fit = Math.min(108 / -box.y, 108 / box.width);
+  move(shape, -(box.x + box.width / 2) * fit, peek ? -box.y * fit * 0.4 : -3, fit);
+  return inside;
+}
+const bob = async (n, times = 2) => { for (let i = 0; i < times; i++) await wiggle(n, 4); };
+
+export const stories = {
+  friends: (name) => (layer) => {
+    const theme = ART.homes[name], snow = name === 'winter';
+    put(layer, theme.bg);
+    const cast = shuffle(Object.keys(theme.cast)).slice(0, 4);
+    const home = put(layer, theme.door, 880, 560, 1.35), inside = lookInside(home, theme.cast[cast[3]][4]);
+    const sign = put(layer, ART.sign, 988, 560, 1.35);
+    put(sign, theme.cast[cast[3]][2], 21, -107, 0.52); put(sign, theme.cast[cast[3]][3], 21, -62, 0.82);
+    const pets = cast.map((who, i) => put(layer, theme.cast[who][0], 150 + i * 150, 570, 1.1));
+    return [
+      [snow ? '친구들이 신나게 놀고 있는데\n갑자기 눈이 펑펑 와!' : '친구들이 신나게 놀고 있는데\n갑자기 비가 와!', async () => { bob(pets[1], 1); await wait(layer, 900); const sky = weather(layer, snow ? 'snow' : 'rain', 34); home.before(sky); fade(sky, 0, 1, 900); await Promise.all(pets.map((p) => bob(p))); }],
+      [`${snow ? '꽁꽁 얼기' : '비에 흠뻑 젖기'} 전에\n저마다 자기 집에 데려다주자!`, () => bob(pets[0], 1)],
+      ['문에 비친 모습이랑 문 옆 그림을 보면\n누구 집인지 알 수 있어.', async () => { await wiggle(sign, 3); await wait(layer, 500); await glide(pets[3], home.pos.x, 556, 1.05, 1500); inside.remove(); pets[3].innerHTML = theme.cast[cast[3]][1]; }],
+    ];
+  },
+  stones: (name) => (layer) => {
+    const theme = ART.crossing[name];
+    const { who, home, tile } = CROSSERS[name];
+    put(layer, theme.bg);
+    const goal = put(layer, theme.goal, 965, 400, 1.7);
+    const hero = put(layer, theme.hero, 165, 410, 1.9);
+    const thought = put(layer, `<circle cx="-54" cy="66" r="8" fill="#fbf7ea"/><circle cx="-36" cy="46" r="12" fill="#fbf7ea"/><ellipse rx="84" ry="54" fill="#fbf7ea"/><g transform="translate(0 10) scale(.95)">${theme.goal}</g>`, 290, 230);
+    thought.setAttribute('opacity', 0);
+    return [
+      [`${josa(who, '이', '가')} 집에 가고 싶은데\n깊은 물이 가로막고 있어.`, async () => { await fade(thought, 0, 1, 700); await bob(hero); }],
+      [`${josa(tile, '을', '를')} 놓아서 ${who}부터\n${home}까지 길을 이어 주자!`, async () => {
+        for (let i = 0; i < 6; i++) { fade(put(layer, theme.tiles[i % 2], 285 + i * 108, 420 + (i % 2) * 14, 1.1), 0, 1, 260); await wait(layer, 330); }
+        layer.append(hero);
+        for (let i = 0; i < 7; i++) await glide(hero, i < 6 ? 285 + i * 108 : 930, 404, 1.5, 260);
+        wiggle(goal, 3);
+      }],
+    ];
+  },
+  mirror: (name, free) => (layer) => {
+    const theme = ART.mirror[name], { guide, thing, verb, gone, place } = GARDENS[name];
+    put(layer, theme.bg);
+    const at = (side, c, r) => [566.5 + side * 236 + (c - 1) * 132, 330 + r * 130]; // 두 꽃밭은 같은 차례로 놓인다
+    const spots = [0, 1, 2].flatMap((c) => [0, 1].map((r) => ({ c, r, kind: (c * 2 + r) % 5 })));
+    put(layer, `<rect x="552.5" y="232" width="28" height="362" fill="${theme.hole}"/>`);
+    const flower = (side, s) => put(layer, theme.kinds[s.kind], ...at(side, s.c, s.r), 1.05);
+    spots.forEach((s) => [-1, 1].forEach((side) => { const [x, y] = at(side, s.c, s.r); el('ellipse', { cx: x, cy: y, rx: 46, ry: 15, fill: theme.hole }, layer); }));
+    const friend = (x, y) => put(layer, theme.guide, x, y, 1.6);
+    if (free) return [[`${josa(guide, '이', '가')} 놀러 올 수 있게\n마음대로 꾸며 보자!`, async () => { const f = friend(200, 260); for (const s of shuffle(spots).slice(0, 5)) { const [x, y] = at(1, s.c, s.r); await glide(f, x, y - 90, 1.6, 500); flower(1, s); } }]];
+    spots.forEach((s) => { s.left = flower(-1, s); s.right = flower(1, s); });
+    const f = friend(566, 190);
+    const show = async (s) => { // 왼쪽과 같은 자리를 이어 보여 준다
+      const [lx, y] = at(-1, s.c, s.r), [rx] = at(1, s.c, s.r);
+      const ring = (x) => `<circle cx="${x}" cy="${y - 20}" r="56" fill="none" stroke="#fbf7ea" stroke-width="6"/>`;
+      const g = put(layer, line(`M${lx} ${y - 84}Q${(lx + rx) / 2} ${y - 170} ${rx} ${y - 84}`, '#fbf7ea', 6, 'stroke-dasharray="1 15"') + ring(lx) + ring(rx));
+      await fade(g, 0, 1, 400);
+      const n = put(layer, theme.kinds[s.kind], lx, y, 1.05);
+      await glide(n, rx, y, 1.05, 1000);
+      await fade(g, 1, 0, 300); g.remove();
+    };
+    return [
+      [`두 꽃밭은 똑 닮은 쌍둥이였어. 그런데\n${gone} 오른쪽 ${josa(thing, '이', '가')} 다 사라졌대!`.replace('꽃밭', place), async () => { bob(f, 1); await wait(layer, 1600); await Promise.all(spots.map(async (s, i) => { await wait(layer, 1 + i * 90); glide(s.right, 1200, s.right.pos.y - 130, 0.9, 1100); await fade(s.right, 1, 0, 1000); s.right.remove(); })); }],
+      [`왼쪽 첫째 자리는 오른쪽도 첫째 자리,\n셋째 자리는 셋째 자리에 ${verb} 돼.`, async () => { await show(spots[0]); await show(spots[4]); }],
+      ['왼쪽을 잘 보고\n다시 똑같은 쌍둥이로 만들어 주자!', async () => { for (const i of [1, 2, 3, 5]) { const s = spots[i]; fade(flower(1, s), 0, 1, 300); await wait(layer, 260); } bob(f, 1); }],
+    ];
+  },
+  cards: (name) => (layer) => {
+    const { faces, style: [back, trim, leaf, disc] } = ART.decks[name];
+    put(layer, ART.bg.table);
+    const box = (fill, inner) => `<rect x="-66" y="-83" width="132" height="172" rx="18" fill="#8a9880"/><rect x="-66" y="-88" width="132" height="172" rx="18" fill="${fill}"/>${inner}`;
+    const front = (i) => box('#f1eadb', `<circle cy="-2" r="56" fill="${disc}"/><g transform="translate(0 -2) scale(.95)">${faces[i]}</g>`), hidden = box(back, `<rect x="-57" y="-79" width="114" height="154" rx="12" fill="none" stroke="${trim}" stroke-width="3"/>${ART.petals.replaceAll('#a9c0c0', leaf)}`);
+    const spots = Array.from({ length: 6 }, (_, i) => [205 + (i % 6) * 144, 290 + (i % 2) * 6]);
+    const set = shuffle(faces.map((_, i) => i)).slice(0, 3).flatMap((k, i) => [0, 1].map((j) => put(layer, front(k), 225 + i * 270 + j * 142, 350)));
+    return [
+      ['사이좋은 짝꿍 그림들이\n나란히 붙어 있었어.', async () => { for (let i = 0; i < 6; i += 2) { wiggle(set[i], 3); await wiggle(set[i + 1], 3); } }],
+      ['그런데 바람이 휙!\n모두 섞이고 뒤집혀 버렸어.', async () => {
+        const mixed = [set[2], set[5], set[0], set[3], set[4], set[1]];
+        await Promise.all(mixed.map((n, i) => glide(n, spots[i][0], 230 + ((i * 97) % 250), 0.95, 1300, ((i * 7) % 5) * 5 - 10)));
+        for (const n of mixed) { n.innerHTML = hidden; await wait(layer, 120); }
+        await Promise.all(mixed.map((n, i) => glide(n, spots[i][0], 350, 1, 700, 0)));
+      }],
+      ['두 장씩 뒤집어서\n짝꿍끼리 다시 만나게 해 주자!', null],
+    ];
+  },
+  hidden: (name) => (layer) => {
+    const [who, art] = CARRIERS[name]();
+    put(layer, ART.hidden[name].bg);
+    const items = shuffle(Object.keys(ART.items).filter((n) => !ART.hidden[name].skip.includes(n))).slice(0, 6);
+    const dropped = el('g', {}, layer);
+    const sack = '<path d="M-40 -58Q-78 -60 -82 -18Q-78 12 -44 8Q-14 6 -20 -26Q-24 -52 -40 -58Z" fill="#c2a274"/><path d="M-48 -60l-10 -14h26l-8 16Z" fill="#a58557"/><circle cx="-68" cy="2" r="9" fill="#6e5a3f"/>';
+    const p = put(layer, sack + art, -90, 560, 1.5);
+    return [
+      [`${josa(who, '이', '가')} 보따리를 메고 가는데\n이런, 보따리에 구멍이 났어!`, async () => {
+        const walk = tween(p, 5200, (t) => { const u = t < 0.5 ? Math.sqrt(t / 2) : 1 - Math.sqrt((1 - t) / 2); move(p, -90 + 1070 * u, 560 - Math.abs(Math.sin(u * 40)) * 9); });
+        for (const [i, n] of items.entries()) { await wait(layer, 760); const x = p.pos.x - 100; if (x > 40) { const q = put(dropped, ART.items[n], x, 540, 0.7); glide(q, x - 20, 584, 0.8, 350, i % 2 ? 20 : -20); } }
+        await walk;
+      }],
+      ['물건들이 여기저기 숨어 버렸네.\n같이 찾아 주자!', async () => { wiggle(p, 4); await wait(layer, 700); await Promise.all(dropped.childNodes.length ? [...dropped.childNodes].map((n, i) => { glide(n, 120 + ((i * 397) % 880), 230 + ((i * 131) % 260), 0.3, 1100); return fade(n, 1, 0, 1200); }) : []); }],
+    ];
+  },
+  numbers: (name) => (layer) => {
+    const { looks, friends } = ART.learn.numbers;
+    put(layer, looks[name].bg);
+    const a = put(layer, friends[3], 260, 520, 1.6), b = put(layer, friends[2], 880, 520, 1.6);
+    return [
+      ['숫자 친구들이 소풍을 가려고 해.\n그런데 혼자 가면 심심하대.', async () => { await bob(a, 1); await bob(b, 1); }],
+      ['둘이 나란히 붙으면\n짠! 새 숫자 친구가 돼.', async () => {
+        await Promise.all([glide(a, 492, 520, 1.6, 1500), glide(b, 676, 520, 1.6, 1500)]);
+        await wait(layer, 400);
+        const c = put(layer, friends[5], 566, 520, 1.6); a.remove(); b.remove(); await bob(c, 1);
+      }],
+      ['친구들을 열 칸 판에 태우고\n모두 몇인지 세어 주자!', null],
+    ];
+  },
+  market: (name, queue) => (layer) => {
+    const shop = ART.learn.shops[name], { goods, crate, basket } = ART.learn;
+    put(layer, shop.bg);
+    shop.goods.forEach((id, i) => { const g = put(layer, '', 446 + (i % 4) * 174, 190 + Math.floor(i / 4) * 152); for (let k = 0; k < 4; k++) put(g, goods[id][2], -48 + k * 32, -20, 0.5); g.insertAdjacentHTML('beforeend', crate); });
+    const guests = queue.map((q, i) => put(layer, q[0], -80 - i * 130, 524, 0.95));
+    const inside = el('g', {}, layer);
+    put(layer, basket, 640, 560);
+    return [
+      ['오늘은 친구들이 다 함께\n잔치를 여는 날이야.', () => Promise.all(guests.map((g, i) => glide(g, 340 - i * 125, 524, 0.95, 2200)))],
+      ['잔치에 쓸 물건을 사러 왔대.\n부탁한 만큼 바구니에 담아 주자!', async () => { for (let i = 0; i < 5; i++) { const id = shop.goods[i % 3], n = put(inside, goods[id][2], 446 + (i % 3) * 174, 170, 0.6); await glide(n, 530 + i * 54, 488, 0.8, 520); } }],
+    ];
+  },
+  blend: (name) => (layer) => {
+    const look = ART.learn.blend[name];
+    put(layer, look.bg);
+    const house = put(layer, `<path d="M-190 -250L0 -350L190 -250Z" fill="${look.roofs[0]}"/><rect x="-168" y="-256" width="336" height="266" rx="18" fill="#f1eadb"/>`, 566, 560);
+    const a = letterFriend(layer, look.consonant, 'ㄴ', 200, 440, 1.15), b = letterFriend(layer, look.vowel, 'ㅏ', 930, 440, 1.15);
+    return [
+      ['글자 친구들은 혼자 있으면\n무슨 말인지 잘 안 들린대.', async () => { await bob(a, 1); await bob(b, 1); }],
+      ['자음 친구와 모음 친구가 한집에 살면\n짠! 글자가 태어나. 나!', async () => {
+        await Promise.all([glide(a, 492, 410, 1.05, 1500), glide(b, 640, 410, 1.05, 1500)]);
+        fade(text(layer, '나', 566, 548, 62), 0, 1, 400); wiggle(house, 1);
+      }],
+      ['그림 이름이 되도록\n친구들을 집에 넣어 주자!', null],
+    ];
+  },
+  sounds: (name) => (layer) => {
+    const look = ART.learn.letters[name];
+    put(layer, look.bg);
+    put(layer, `<rect x="-150" y="126" width="300" height="456" rx="34" fill="${look.edge}"/><rect x="-150" y="118" width="300" height="456" rx="34" fill="#fbf7ea"/><rect x="-126" y="142" width="252" height="232" rx="24" fill="#e6ebe0"/><g transform="translate(0 258) scale(2.1)">${ART.learn.words['나비']}</g>`, 566, 0);
+    [505, 627].forEach((x) => put(layer, `<rect x="-52" y="-58" width="104" height="116" rx="28" fill="none" stroke="${look.slot}" stroke-width="5" stroke-dasharray="2 12" stroke-linecap="round"/>`, x, 456, 0.86));
+    const a = letterFriend(layer, look.body, 'ㄴ', 505, 456, 0.86), b = letterFriend(layer, look.body, 'ㅂ', 627, 456, 0.86);
+    return [
+      ['그림 카드에 살던 첫소리 친구들이\n밖으로 놀러 나가 버렸어.', () => Promise.all([glide(a, 200, 440, 1.1, 1700), glide(b, 940, 440, 1.1, 1700)])],
+      ['그림 이름을 말해 보고\n첫소리 친구를 데려다주자. 나, 비!', async () => {
+        await wait(layer, 1500);
+        await glide(a, 505, 456, 0.86, 1000); text(layer, '나', 505, 556, 40);
+        await glide(b, 627, 456, 0.86, 1000); text(layer, '비', 627, 556, 40);
+      }],
+    ];
+  },
+};
+export const CROSSERS = { pond: { who: '오리', home: '둥지', tile: '돌' }, winter: { who: '펭귄', home: '얼음집', tile: '얼음' }, autumn: { who: '개구리', home: '나무 집', tile: '나뭇잎' } };
+const GARDENS = {
+  garden: { guide: '나비', place: '꽃밭', thing: '꽃', verb: '심으면', gone: '바람이 불어서' }, beach: { guide: '꽃게', place: '모래밭', thing: '조개', verb: '놓으면', gone: '파도가 쳐서' }, veg: { guide: '무당벌레', place: '채소밭', thing: '채소', verb: '심으면', gone: '바람이 불어서' },
+};
+const animal = (home, who) => ART.homes[home].cast[who][0];
+const CARRIERS = {
+  village: () => ['다람쥐', animal('forest', 'squirrel')], winter: () => ['토끼', animal('winter', 'hare')], farm: () => ['강아지', animal('farm', 'dog')], reef: () => ['문어', `<g transform="translate(0 -42) scale(1.1)">${ART.decks.sea.faces[1]}</g>`],
+};

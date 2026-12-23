@@ -2,6 +2,7 @@
 import { ART } from '../art.js';
 import { put, glide, wiggle, wait, onTap, shuffle, settings, sound, say, line, text, nextTheme } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
+import { stories } from '../stories.js';
 import { initial, vowel, isVowel, BASIC_CONSONANTS, BASIC_VOWELS } from '../korean.js';
 import { letterFriend, letterTray } from '../trays.js';
 
@@ -15,7 +16,7 @@ export function makeWord(level) {
 }
 
 export function start(root) {
-  const look = ART.learn.blend[nextTheme('blend', ART.learn.blend)];
+  const name = nextTheme('blend', ART.learn.blend), look = ART.learn.blend[name];
   const bodyOf = (ch) => (isVowel(ch) ? look.vowel : look.consonant);
   playRounds(root, 4, (layer, round) => new Promise((done) => {
     const level = settings.blend, { word, letters } = makeWord(level);
@@ -62,6 +63,6 @@ export function start(root) {
       if (made) text(s.house, s.syllable, s.flat ? 72 : 0, s.flat ? 508 : 574, s.flat ? 92 : 50);
       if (last) { await wait(layer, 1100); done(); }
     }
-    say(round === 0 ? `${word}! 자음 친구와 모음 친구를 한집에 넣어 주자.` : word);
-  }));
+    say(`${word}!`);
+  }), stories.blend(name));
 }

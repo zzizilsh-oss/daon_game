@@ -2,10 +2,12 @@
 import { ART } from '../art.js';
 import { put, el, onTap, shuffle, rand, settings, sound, say, line, nextTheme, tween, wiggle, W } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
+import { stories } from '../stories.js';
 
 export function start(root) {
+  const first = nextTheme('hidden', ART.hidden);
   playRounds(root, 2, (layer, round) => new Promise((done) => {
-    const scene = ART.hidden[nextTheme('hidden', ART.hidden)];
+    const scene = ART.hidden[round ? nextTheme('hidden', ART.hidden) : first];
     const flip = rand(2) === 1; // 같은 장면도 좌우가 바뀌면 새로 살펴보게 된다
     const bg = put(layer, scene.bg);
     if (flip) bg.setAttribute('transform', `translate(${W} 0) scale(-1 1)`);
@@ -26,7 +28,7 @@ export function start(root) {
       const tx = 127 + step * (i + 0.5);
       const icon = put(layer, `<rect x="-40" y="-60" width="80" height="120" fill="transparent"/>` + ART.items[name], tx, 676, Math.min(0.72, step / 92));
       onTap(icon, () => { say(ART.itemNames[name]); wiggle(icon, 5); });
-      const n = put(things, `<g transform="scale(${k})">${ART.items[name]}</g><circle r="32" fill="transparent"/>`, x, y, 1, rot);
+      const n = put(things, `<g transform="scale(${k})"><g opacity=".55">${ART.outlines[name]}</g>${ART.items[name]}</g><circle r="32" fill="transparent"/>`, x, y, 1, rot);
       n.dataset.item = name;
       todo.set(name, n);
       onTap(n, () => {
@@ -45,5 +47,5 @@ export function start(root) {
       if (left && Date.now() - last > 45000) { last = Date.now() - 25000; wiggle([...todo.values()][0], 14); }
     }, 1000);
     if (round === 0) say('아래 그림과 똑같은 것을 찾아보자.');
-  }));
+  }), stories.hidden(first));
 }

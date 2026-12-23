@@ -2,11 +2,13 @@
 import { ART } from '../art.js';
 import { put, el, move, onTap, shuffle, settings, sound, say, nextTheme, tween, wait } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
+import { stories } from '../stories.js';
 
 const LAYOUT = { 12: [4, 3], 16: [4, 4], 20: [5, 4], 24: [6, 4] };
 export function start(root) {
+  const first = nextTheme('cards', ART.decks);
   playRounds(root, 2, (layer, round) => new Promise((done) => {
-    const name = nextTheme('cards', ART.decks);
+    const name = round ? nextTheme('cards', ART.decks) : first;
     const { faces, style: [back, trim, leaf, disc] } = ART.decks[name];
     put(layer, ART.bg.table);
     chrome(layer, { line: '#a99a7c', sun: '#e9c77f', fg: '#6e6350', bg: '#e3d9c3' });
@@ -50,6 +52,5 @@ export function start(root) {
         }
       }, () => !busy && !c.up);
     });
-    if (round === 0) say('똑같은 그림 두 장을 찾아보자.');
-  }));
+  }), stories.cards(first));
 }

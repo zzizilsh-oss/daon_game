@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """그림, 아이콘, 오프라인 목록을 만들어 docs/에 넣는다.  사용법: python3 tools/build.py [--icons]"""
-import hashlib, json, math, pathlib, random, shutil, subprocess, sys, tempfile
+import hashlib, json, math, pathlib, random, re, shutil, subprocess, sys, tempfile
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from parts import *  # noqa: F403 (그림 부품)
 from friends import *  # noqa: F403
@@ -102,7 +102,23 @@ def stars():
     return ''.join(c(random.randint(30, 1100), random.randint(24, 250), random.choice([1.8, 2.4, 3]), '#dfe3da') for _ in range(24)) + p('M250 96A46 46 0 1 0 300 160A38 38 0 1 1 250 96Z', '#e6dcc0')
 
 
+def tones(svg):
+    """문 안에 어렴풋이 비치는 모습: 색은 빼고 밝고 어두움만 남긴다"""
+    def tone(m):
+        r, g_, b = (int(m[0][i:i + 2], 16) for i in (1, 3, 5)); v = (.3 * r + .59 * g_ + .11 * b) / 255
+        return '#' + ''.join(f'{round(a + (z - a) * v):02x}' for a, z in ((0x4a, 0xd8), (0x42, 0xcb), (0x36, 0xac)))
+    return re.sub('#[0-9a-f]{6}', tone, svg)
+
+
+def outline(svg, width=4.5, col='#463f35'):
+    """물건 뒤에 까는 살짝 굵은 테두리"""
+    svg = re.sub(' opacity="[^"]*"', '', svg)
+    svg = re.sub('stroke-width="([0-9.]+)"', lambda m: f'stroke-width="{float(m[1]) + width:g}"', re.sub('(fill|stroke)="#[0-9a-f]{6}"', f'\\1="{col}"', svg))
+    return f'<g stroke="{col}" stroke-width="{width}" stroke-linejoin="round">{svg}</g>'
+
+
 ART = dict(
+    outlines={n: outline(v[1]) for n, v in ITEMS.items()},
     learn=LEARN,
     stars=stars(),
     items={n: v[1] for n, v in ITEMS.items()}, itemNames={n: v[0] for n, v in ITEMS.items()},
@@ -110,10 +126,10 @@ ART = dict(
     bg=dict(table=table(), night=night(), meadow=meadow()),
     # 주제 묶음: 게임마다 이 가운데 하나를 고른다
     homes=dict(
-        forest=dict(bg=forest(), line='#e7e2d0', door=door(), quilt=quilt(), cast={n: [f(0), f(1), LIKES[n](), FEET[n]] for n, f in ANIMALS.items()}),
-        **{t: dict(bg=themes.DOORS[t][0], line=themes.DOORS[t][2], door=recolor(door(), to=themes.DOORS[t][1]), quilt=quilt(), cast={n: [f(0), f(1), like(), mark] for n, (f, like, mark) in cast.items()}) for t, cast in (('farm', themes.FARM), ('winter', themes.WINTER))}),
+        forest=dict(bg=forest(), line='#e7e2d0', door=door(), quilt=quilt(), cast={n: [f(0), f(1), LIKES[n](), FEET[n], tones(f(0))] for n, f in ANIMALS.items()}),
+        **{t: dict(bg=themes.DOORS[t][0], line=themes.DOORS[t][2], door=recolor(door(), to=themes.DOORS[t][1]), quilt=quilt(), cast={n: [f(0), f(1), like(), mark, tones(f(0))] for n, (f, like, mark) in cast.items()}) for t, cast in (('farm', themes.FARM), ('winter', themes.WINTER))}),
     crossing=dict(
-        pond=dict(bg=pond(), tiles=[stone(0), stone(1)], link='#a39d8f', pads=[pad(0), pad(1)], goal=nest(), hero=duck(), dot='#a8c3c1', ghost='#c3d5d0', line='#8d9d74', done='#e6c98c'),
+        pond=dict(bg=pond(), tiles=[stone(0), stone(1)], link='#a39d8f', pads=[pad(0), pad(1)], goal=nest(), hero=duck(), dot='#a8c3c1', ghost='#c3d5d0', line='#8d9d74', done='#e6c98c', mark='#b8643f'),
         **{t: {**{k: v for k, v in d.items() if k != 'water'}, 'bg': recolor(pond(), to=d['water'])} for t, d in themes.STONES.items()}),
     mirror=dict(
         garden=dict(bg=garden(), kinds=[flower(i, 44) for i in range(5)], packets=[seeds(i) for i in range(5)], start=sprout(), hole='#8f7663', guide=butterfly()),

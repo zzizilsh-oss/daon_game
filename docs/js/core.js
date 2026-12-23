@@ -50,6 +50,17 @@ export function tween(n, ms, step) {
     requestAnimationFrame(tick);
   });
 }
+/** 화면에 있는 동안 계속 움직인다. step(지난 초) */
+export function everyFrame(n, step) {
+  let t = 0, last = performance.now();
+  const tick = (now) => {
+    if (!n.isConnected) return;
+    if (!paused) { t += Math.min(now - last, 60) / 1000; step(t); }
+    last = now;
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
 export const wait = (n, ms) => tween(n, ms, () => {});
 /** 한 그림에는 움직임이 하나만 산다. 새 움직임이나 손가락이 닿으면 앞의 움직임은 손을 뗀다. */
 const claim = (n) => { const mine = n.motion = (n.motion ?? 0) + 1; return (step) => (t) => { if (n.motion === mine) step(t); }; };
@@ -171,18 +182,19 @@ export const sound = {
   good: () => { note(392); note(523, 0.14, 0.7); },
   done: () => { note(330, 0, 0.8); note(392, 0.22, 0.8); note(494, 0.44, 1.2); },
 };
+/** 말한다. 말이 끝나면 약속이 풀린다. */
 export function say(str) {
-  if (!settings.voice || !('speechSynthesis' in window)) return;
-  try {
+  if (!settings.voice || !('speechSynthesis' in window)) return Promise.resolve();
+  return new Promise((done) => { try {
     hush();
     const u = new SpeechSynthesisUtterance(str);
     u.lang = 'ko-KR'; u.rate = 0.9;
     const v = speechSynthesis.getVoices().filter((q) => q.lang.replace('_', '-').startsWith('ko'));
     u.voice = v.find((q) => q.localService) ?? v[0] ?? null; // 오프라인에서도 되는 목소리를 먼저 쓴다
     u.onstart = () => duck(true);
-    u.onend = u.onerror = () => duck(false);
+    u.onend = u.onerror = () => { duck(false); done(); };
     speechSynthesis.speak(u);
-  } catch { /* 말소리가 없는 기기 */ }
+  } catch { done(); /* 말소리가 없는 기기 */ } });
 }
 // 말하지 않을 때 cancel을 부르면 사파리가 다음 말을 빠뜨릴 수 있어 확인하고 부른다
 export const hush = () => { try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); } catch { /* 없음 */ } duck(false); };

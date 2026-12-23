@@ -1,32 +1,36 @@
 // 마트 놀이: 손님이 부탁한 만큼 바구니에 담고 모두 몇 개인지 더한다. 돈이나 등급은 없고, 세 손님을 맞으면 문을 닫는다.
 import { ART } from '../art.js';
-import { put, el, move, glide, wiggle, wait, fade, touchable, onTap, shuffle, rand, settings, sound, say, line, text, nextTheme } from '../core.js';
+import { put, el, move, glide, wiggle, wait, fade, touchable, onTap, shuffle, rand, pick, settings, sound, say, line, text, nextTheme } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
+import { stories } from '../stories.js';
 import { COUNT, BEFORE, sentence } from '../korean.js';
 import { numberTray, countTogether } from '../trays.js';
 
-/** 손님 셋의 주문. 답은 서로 다르고 정해 둔 수를 넘지 않는다. 15까지일 때도 첫 손님은 10 이하로 몸을 푼다. */
+/** 손님 셋의 주문. 여러 가지를 조금씩: 한 물건은 다섯 개까지, 모두 더해 정해 둔 수까지. 15까지일 때도 첫 손님은 10 이하로 몸을 푼다. */
 export function makeOrders(cap) {
-  const [low, least] = { 5: [3, 1], 10: [5, 2], 15: [11, 2] }[cap];
+  const [low, kinds] = { 5: [3, 2], 10: [6, 3], 15: [11, 4] }[cap];
   const sums = shuffle(Array.from({ length: cap - low + 1 }, (_, i) => low + i)).slice(0, 3);
   if (cap === 15) sums[0] = 8 + rand(3);
   return sums.map((sum) => {
-    const from = Math.max(least, sum - 9), to = Math.min(9, sum - least);
-    const a = from + rand(to - from + 1);
-    return [a, sum - a];
+    const counts = Array(kinds).fill(1);
+    for (let left = sum - kinds; left > 0; left--) counts[pick(counts.map((n, i) => (n < 5 ? i : -1)).filter((i) => i >= 0))] += 1;
+    return counts;
   });
 }
 
-const COLORS = ['#b3776c', '#5f7f94'], CHALK = ['#efb9ad', '#b5cfdd'];
+const COLORS = ['#b3776c', '#5f7f94', '#8a7a3f', '#84688c'], CHALK = ['#efb9ad', '#b5cfdd', '#e6d79a', '#d6bfdc'];
 const BASKET = { x: 610, y: 566 };
-const spot = (side, i) => ({ x: BASKET.x + (side ? 26 : -166) + (i % 5) * 35, y: 494 - Math.floor(i / 5) * 40 });
+// 물건마다 바구니에 제 자리가 있어 묶음이 눈에 보인다
+const spot = (kinds, side, i) => ({ x: BASKET.x - 172 + (344 / kinds) * (side + 0.5) + ((i % 3) - 1) * 28, y: 494 - Math.floor(i / 3) * 36 });
+/** 말풍선 속 자리: 두 가지면 두 줄, 더 많으면 두 칸씩 */
+const cell = (kinds, i) => (kinds === 2 ? { x: 112, nx: 210, cx: 284, y: 196 + i * 102, k: 0.92, size: 58 }
+  : { x: (kinds === 3 && i === 2 ? 152 : 84 + (i % 2) * 140), y: 196 + Math.floor(i / 2) * 102, k: 0.72, size: 46 });
 
 export function start(root) {
-  const shop = ART.learn.shops[nextTheme('market', ART.learn.shops)];
+  const name = nextTheme('market', ART.learn.shops), shop = ART.learn.shops[name];
   const { goods } = ART.learn;
   const queue = shuffle(Object.values(ART.homes[shop.cast].cast)).slice(0, 3);
   const cap = settings.market, orders = makeOrders(cap);
-  const wants = shuffle(shop.goods);
   playRounds(root, 3, (layer, round) => new Promise((done) => {
     put(layer, shop.bg);
     chrome(layer, { panel: '#e4ebe2', line: '#97b09c', sun: '#d9a85c' });
@@ -35,14 +39,15 @@ export function start(root) {
       return move(n, n.pos.x, 524, Math.min([1.1, 0.92, 0.8][i], 128 / tall));
     }).reverse();
     const customer = visitors.at(-1);
-    const order = orders[round].map((n, i) => ({ id: wants[round * 2 + i], n, got: [] }));
+    const wants = shuffle(shop.goods), kinds = orders[round].length;
+    const order = orders[round].map((n, i) => ({ id: wants[i], n, got: [], ...cell(kinds, i) }));
 
     // 말풍선 주문서
-    const bubble = put(layer, '<path d="M250 344L268 398L296 344Z" fill="#fbf7ea"/><rect x="44" y="140" width="292" height="212" rx="30" fill="#fbf7ea"/>' + line('M76 248H304', '#e6dfca', 3));
+    const bubble = put(layer, '<path d="M250 344L268 398L296 344Z" fill="#fbf7ea"/><rect x="44" y="140" width="292" height="212" rx="30" fill="#fbf7ea"/>' + line(kinds === 2 ? 'M76 248H304' : 'M70 248H310' + (kinds === 4 ? 'M190 164V332' : 'M190 164V234'), '#e6dfca', 3));
     order.forEach((o, i) => {
-      o.row = put(bubble, goods[o.id][2], 112, 196 + i * 102, 0.92);
+      o.row = put(bubble, goods[o.id][2], o.x, o.y, o.k);
       Object.assign(o.row.dataset, { want: o.id, n: o.n });
-      text(bubble, o.n, 210, 214 + i * 102, 58, COLORS[i]);
+      text(bubble, o.n, o.nx ?? o.x + 56, o.y + 17, o.size, COLORS[i]);
     });
     const phrase = order.map((o) => `${goods[o.id][0]} ${BEFORE[o.n]} ${goods[o.id][1]}`).join(', ') + ' 주세요.';
     onTap(bubble, () => say(phrase));
@@ -61,13 +66,13 @@ export function start(root) {
         return;
       }
       o.got.push(item);
-      const count = o.got.length, to = spot(side, count - 1);
+      const count = o.got.length, to = spot(kinds, side, count - 1);
       inside.append(item);
       sound.soft(); say(COUNT[count]);
       const finished = order.every((q) => q.got.length === q.n);
       if (finished) shopping = false;
-      await glide(item, to.x, to.y, 0.58, 260);
-      if (count === o.n) put(bubble, `<circle r="17" fill="#7f9f7f"/>${line('M-8 0l6 6l11 -12', '#fffaf0', 4.5)}`, 284, 196 + side * 102);
+      await glide(item, to.x, to.y, 0.54, 260);
+      if (count === o.n) put(bubble, `<circle r="17" fill="#7f9f7f"/>${line('M-8 0l6 6l11 -12', '#fffaf0', 4.5)}`, o.cx ?? o.x + 88, o.cx ? o.y : o.y - 26, o.cx ? 1 : 0.8);
       if (finished) { await wait(layer, 700); ask(); }
     }
 
@@ -90,18 +95,21 @@ export function start(root) {
 
     // 칠판에서 더하기
     function ask() {
-      const [a, b] = order.map((o) => o.n);
-      const board = put(layer, '<rect x="850" y="430" width="252" height="146" rx="18" fill="#7f6a55"/><rect x="860" y="440" width="232" height="126" rx="12" fill="#4f625b"/>');
-      [[a, 892, CHALK[0]], ['+', 930, '#e8e4d4'], [b, 968, CHALK[1]], ['=', 1006, '#e8e4d4']].forEach(([s, x, f]) => text(board, s, x, 520, 46, f));
-      const blank = put(board, line('M1034 522h42', '#e8e4d4', 5, 'stroke-dasharray="1 10"'));
+      const counts = order.map((o) => o.n), total = counts.reduce((a, b) => a + b);
+      const board = put(layer, '<rect x="830" y="430" width="284" height="146" rx="18" fill="#7f6a55"/><rect x="840" y="440" width="264" height="126" rx="12" fill="#4f625b"/>');
+      const parts = counts.flatMap((n, i) => [...(i ? [['+', '#e8e4d4']] : []), [n, CHALK[i]]]).concat([['=', '#e8e4d4']]);
+      const gap = kinds === 2 ? 42 : kinds === 3 ? 34 : 26, size = [46, 40, 33][kinds - 2], x0 = 972 - (parts.length * gap + 8) / 2;
+      parts.forEach(([s, f], i) => text(board, s, x0 + i * gap, 518, size, f));
+      const answerAt = x0 + parts.length * gap + 10;
+      const blank = put(board, line(`M${answerAt - 16} 522h32`, '#e8e4d4', 5, 'stroke-dasharray="1 10"'));
       fade(board, 0, 1);
       say('모두 몇 개일까?');
       let help = null;
       numberTray(layer, cap, (n) => {
-        if (n !== a + b) { help ??= countTogether(layer, order.flatMap((o) => o.got)); return false; } // 틀리면 바구니를 함께 세어 본다
+        if (n !== total) { help ??= countTogether(layer, order.flatMap((o) => o.got)); return false; } // 틀리면 바구니를 함께 세어 본다
         help?.remove(); blank.remove();
-        text(board, n, 1056, 520, 46, '#f3e3b4');
-        sound.good(); say(`${sentence(a, b)}. 고마워!`);
+        text(board, n, answerAt, 518, size, '#f3e3b4');
+        sound.good(); say(`${sentence(...counts)}. 고마워!`);
         leave();
         return true;
       });
@@ -123,6 +131,6 @@ export function start(root) {
       put(shutter, '<rect x="380" y="206" width="652" height="4" fill="#c4bca5"/>');
       await wait(layer, 900);
     }
-    if (round === 0) say(`어서 오세요! ${phrase}`); else say(phrase);
-  }));
+    say(phrase);
+  }), stories.market(name, queue));
 }

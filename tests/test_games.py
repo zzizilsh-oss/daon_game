@@ -2,7 +2,7 @@
 from play import *
 import pytest
 
-LEVELS = [('friends', 'friends', v) for v in (4, 6, 8)] + [('stones', 'stones', v) for v in (4, 6, 8)] + [('mirror', 'mirror', v) for v in (2, 3)] \
+LEVELS = [('friends', 'friends', v) for v in (4, 6, 8)] + [('stones', 'stones', v) for v in (4, 6, 8)] + [('mirror', 'mirror', v) for v in (2, 3, 4)] \
     + [('cards', 'cards', v) for v in (12, 16, 20, 24)] + [('hidden', 'hidden', v) for v in (8, 12, 16)] \
     + [('market', 'market', v) for v in (5, 10, 15)] + [('sounds', 'sounds', v) for v in (2, 3, 4)] \
     + [('numbers', 'numbers', v) for v in (5, 10, 20)] + [('blend', 'blend', v) for v in (1, 2, 3)]
@@ -79,3 +79,8 @@ def test_interrupted_drag_returns_piece_to_tray(page):
     page.evaluate("async () => (await import('./js/core.js')).dropTouch()"); page.wait_for_timeout(600)
     assert page.evaluate("(() => { const p = document.getElementById('one').pos; return [p.x, p.y] })()") == pytest.approx([x, y])
     page.mouse.up()
+
+def test_twin_garden_copies_without_flipping(page):
+    fast(page); enter(page, 'mirror'); ready(page)
+    spots = ask(page, "return [...L.querySelectorAll('[data-spot]')].map(g=>[g.spot.x-g.spot.twin.x,g.spot.y-g.spot.twin.y,g.spot.want-g.spot.twin.want])")
+    assert len(spots) == 12 and all(s == [472, 0, 0] for s in spots)

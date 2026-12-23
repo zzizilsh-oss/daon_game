@@ -1,7 +1,9 @@
 // 징검다리: 조각을 돌리고 놓아 이쪽 물가에서 저쪽 집까지 길을 잇는다.
 import { ART } from '../art.js';
-import { put, el, move, glide, touchable, shuffle, rand, pick, settings, sound, say, line, nextTheme, tween } from '../core.js';
+import { put, el, move, glide, wiggle, touchable, onTap, everyFrame, shuffle, rand, pick, settings, sound, say, line, nextTheme, tween } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
+import { stories, CROSSERS } from '../stories.js';
+import { josa } from '../korean.js';
 
 export const COLS = 8, ROWS = 5;
 const C = 94, X = (1133 - COLS * C) / 2, Y = 122;
@@ -70,8 +72,9 @@ export function route(filled, start, goal) {
 }
 
 export function start(root) {
+  const first = nextTheme('stones', ART.crossing);
   playRounds(root, 3, (layer, round) => new Promise((done) => {
-    const theme = ART.crossing[nextTheme('stones', ART.crossing)];
+    const name = round ? nextTheme('stones', ART.crossing) : first, theme = ART.crossing[name], { who, home, tile } = CROSSERS[name];
     const puzzle = makePuzzle(settings.stones);
     layer.puzzle = puzzle;
     put(layer, theme.bg);
@@ -86,9 +89,21 @@ export function start(root) {
     el('rect', { x: x0, y: 626, width: trayW, height: 108, rx: 26, fill: '#9d8a6e' }, layer);
     el('rect', { x: x0, y: 618, width: trayW, height: 108, rx: 26, fill: '#c9b797' }, layer);
     const goal = at(...puzzle.goal), begin = at(...puzzle.start);
+    // 출발과 도착을 한눈에: 주인공의 생각 풍선, 깃발, 첫 칸과 끝 칸의 고리
+    const flagY = goal.y < 200 ? goal.y + 118 : goal.y - 24;
+    put(layer, line('M0 0V-62', '#8a7462', 6) + '<path d="M2 -62Q18 -72 32 -62T60 -62V-32Q46 -24 32 -32T2 -32Z" fill="#c96f5f"/>', 1040, flagY).dataset.role = 'flag';
     put(layer, theme.goal, 1062, goal.y);
+    const guide = `${who}부터 깃발이 있는 ${home}까지 ${josa(tile, '을', '를')} 이어 줘.`;
+    const wish = put(layer, `<circle cx="22" cy="${begin.y < 300 ? -44 : 44}" r="7" fill="#fbf7ea"/><ellipse rx="58" ry="37" fill="#fbf7ea"/><g transform="translate(0 6) scale(.62)">${theme.goal}</g>`, 74, begin.y < 300 ? begin.y + 96 : begin.y - 118);
+    onTap(wish, () => { wiggle(wish, 3); say(guide); });
+    for (const [c, mark] of [[begin, '<path d="M-14 -16L6 0L-14 16M4 -16L24 0L4 16"/>'], [goal, '<path d="M-10 22V-20M-10 -20H18L10 -9L18 2H-10"/>']]) {
+      const ring = put(layer, `<circle r="39" fill="#fbf7ea" fill-opacity=".35" stroke="${theme.mark}" stroke-width="6"/><g fill="none" stroke="${theme.mark}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">${mark}</g>`, c.x, c.y);
+      ring.dataset.role = 'end';
+      everyFrame(ring, (t) => move(ring, c.x, c.y, 1 + 0.06 * Math.sin(t * 2.2)));
+    }
     const ghost = el('g', { opacity: 0.55 }, layer), board = el('g', {}, layer), walkers = el('g', { 'pointer-events': 'none' }, layer);
     const crew = [[106, 4, 0.95], [60, 24, 0.6], [30, 38, 0.46]].map(([x, dy, k]) => put(walkers, theme.hero, x, begin.y + dy, k));
+    const steps = el('g', { 'pointer-events': 'none' }, layer);
     let solved = false;
 
     const pieces = puzzle.pieces.map((p, i) => {
@@ -119,7 +134,19 @@ export function start(root) {
     const fits = (q, sx, sy) => { const f = filled(q); return q.p.cells.every(([x, y]) => inside(x + sx, y + sy) && !pads.has(key(x + sx, y + sy)) && !f.has(key(x + sx, y + sy))); };
     const cellOf = (x, y) => [Math.round((x - X - C / 2) / C), Math.round((y - Y - C / 2) / C)];
 
+    /** 출발에서 이어진 곳까지 발자국 점을 찍어 어디까지 왔는지 보여 준다. */
+    function trail() {
+      const f = filled(), seen = new Set(), queue = [puzzle.start];
+      while (queue.length) {
+        const [x, y] = queue.pop();
+        if (seen.has(key(x, y)) || !f.has(key(x, y))) continue;
+        seen.add(key(x, y));
+        DIRS.forEach(([a, b]) => queue.push([x + a, y + b]));
+      }
+      steps.innerHTML = [...seen].map((k) => { const p = at(...k.split(',').map(Number)); return `<ellipse cx="${p.x - 8}" cy="${p.y + 3}" rx="6" ry="9" fill="${theme.mark}"/><ellipse cx="${p.x + 8}" cy="${p.y - 5}" rx="6" ry="9" fill="${theme.mark}"/>`; }).join('');
+    }
     async function check() {
+      trail();
       const way = route(filled(), puzzle.start, puzzle.goal);
       if (!way || solved) return;
       solved = true;
@@ -142,11 +169,11 @@ export function start(root) {
         enabled: () => !solved,
         tap: async () => { // 톡 누르면 돌아간다
           p.cells = spin(p.cells, 1); q.draw(); sound.soft();
-          if (p.spot) { const s = p.spot; p.spot = null; if (fits(q, ...s)) { p.spot = s; check(); } else back(); } else move(n, ...q.rest());
+          if (p.spot) { const s = p.spot; p.spot = null; if (fits(q, ...s)) { p.spot = s; check(); } else { back(); trail(); } } else move(n, ...q.rest());
         },
         start: (pt) => {
           const from = p.spot;
-          p.spot = null; board.append(n); q.area.setAttribute('display', 'none');
+          p.spot = null; trail(); board.append(n); q.area.setAttribute('display', 'none');
           grip = from ? { x: n.pos.x - pt.x, y: n.pos.y - pt.y } : { x: 0, y: -26 };
           sound.soft();
         },
@@ -166,6 +193,6 @@ export function start(root) {
         },
       });
     }
-    if (round === 0) say('돌을 놓아서 집까지 길을 이어 주자. 톡 누르면 돌아가.');
-  }));
+    say(round ? guide : `${guide} 조각을 톡 누르면 돌아가.`);
+  }), stories.stones(first));
 }

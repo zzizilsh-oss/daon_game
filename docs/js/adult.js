@@ -49,7 +49,7 @@ const g = (svg, x, y, k) => `<svg viewBox="-60 -60 120 120"><circle r="58" fill=
 const ROWS = [
   ['friends', '숲속 친구들', g(ART.homes.forest.cast.fox[0], -6, 46, 0.8), [[4, '4마리'], [6, '6마리'], [8, '8마리']]],
   ['stones', '징검다리', g(ART.crossing.pond.hero, -4, 28, 0.95), [[4, '조각 4'], [6, '조각 6'], [8, '조각 8']]],
-  ['mirror', '거울 꽃밭', g(ART.mirror.garden.kinds[0], 0, 42, 1.05), [[0, '자유롭게'], [2, '2줄'], [3, '3줄']]],
+  ['mirror', '쌍둥이 꽃밭', g(ART.mirror.garden.kinds[0], 0, 42, 1.05), [[0, '자유'], [2, '2줄'], [3, '3줄'], [4, '넓게']]],
   ['cards', '짝꿍 카드', g(ART.petals, 0, 0, 1), [[12, '12장'], [16, '16장'], [20, '20장'], [24, '24장']]],
   ['hidden', '숨은그림', g(ART.items.umbrella, 0, 0, 0.9), [[8, '8개'], [12, '12개'], [16, '16개']]],
   ['numbers', '숫자 친구', g(ART.learn.numbers.friends[1], 0, 30, 1.3), [[5, '5까지'], [10, '10까지'], [20, '20까지']]],
