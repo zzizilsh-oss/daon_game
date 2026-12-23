@@ -20,7 +20,7 @@ const GAMES = [
 export function home(root) {
   put(root, ART.bg.meadow);
   const who = calling();
-  text(root, '미니게임천국', 566.5, 128, 40);
+  text(root, '다온게임천국', 566.5, 128, 40);
   text(root, who ? `${who}, 뭐 하고 놀까?` : '오늘은 뭐 하고 놀까?', 566.5, 161, 24, '#5f7a68');
   sunTrack(root);
   lockButton(root);

@@ -28,7 +28,7 @@ export function start(root) {
       const tx = 127 + step * (i + 0.5);
       const icon = put(layer, `<rect x="-40" y="-60" width="80" height="120" fill="transparent"/>` + ART.items[name], tx, 676, Math.min(0.72, step / 92));
       onTap(icon, () => { say(ART.itemNames[name]); wiggle(icon, 5); });
-      const n = put(things, `<g transform="scale(${k})"><g opacity=".25">${ART.outlines[name]}</g>${ART.items[name]}</g><circle r="32" fill="transparent"/>`, x, y, 1, rot);
+      const n = put(things, `<g transform="scale(${k})"><g opacity=".55">${ART.outlines[name]}</g>${ART.items[name]}</g><circle r="32" fill="transparent"/>`, x, y, 1, rot);
       n.dataset.item = name;
       todo.set(name, n);
       onTap(n, () => {
