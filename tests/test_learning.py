@@ -14,7 +14,6 @@ def test_number_sentence_reads_naturally(page):
     f = "async v => (await import('./js/lines.js')).adding(...v).join(' ')"
     assert page.evaluate(f, [4, 3]) == '사 더하기 삼은 칠!'
     assert page.evaluate(f, [6, 9]) == '육 더하기 구는 십오!'
-    assert page.evaluate(f, [2, 3, 4]) == '이 더하기 삼 더하기 사는 구!'
     assert page.evaluate(f, [10, 10]) == '십 더하기 십은 이십!'
 
 def basket(page): return ask(page, "return [...L.querySelectorAll('g')].filter(n=>n.pos&&n.pos.k===0.54).length")
@@ -29,18 +28,18 @@ def test_market_returns_unasked_and_extra_goods(page):
     for _ in range(n + 2): drag(page, crates[name], (610, 540)); page.wait_for_timeout(500)
     assert basket(page) == n and not ask(page, "return Boolean(L.querySelector('[data-num]'))")
 
-def test_market_wrong_sum_counts_together_and_can_be_retried(page):
-    fast(page); enter(page, 'market'); ready(page); mark_done(page)
-    total = ask(page, "return [...L.querySelectorAll('[data-want]')].reduce((a,w)=>a+Number(w.dataset.n),0)")
-    page.evaluate("() => { window.keep = null }")
-    for name, n, x, y in ask(page, "return [...L.querySelectorAll('[data-want]')].map(w=>{const c=L.querySelector(`[data-crate=${w.dataset.want}]`).pos;return [w.dataset.want,Number(w.dataset.n),c.x,c.y]})"):
-        for _ in range(n): drag(page, (x, y), (610, 540)); page.wait_for_timeout(50)
-    until(page, '() => {' + LAYER + "return Boolean(L.querySelector('[data-num]'))}")
-    tap(page, *ask(page, "const p=L.querySelector(`[data-num='1']`).pos;return [p.x,p.y]"))
-    until(page, '() => {' + LAYER + f"return L.querySelectorAll('circle[r=\"15\"][stroke]').length === {total}}}")
-    assert ask(page, "return L.id") == 'done'
-    tap(page, *ask(page, f"const p=L.querySelector(`[data-num='{total}']`).pos;return [p.x,p.y]"))
-    until(page, '() => {' + LAYER + "return L && L.id !== 'done'}")
+def test_market_finishes_without_asking_for_a_sum(page):
+    """마지막 물건을 담으면 바로 고맙다고 한다. 숫자판도 더하기 칠판도 나오지 않는다"""
+    configure(page, market=15); fast(page, 6); enter(page, 'market'); ready(page); mark_done(page)
+    market(page); end = time.time() + 15
+    while ask(page, "return L && L.id === 'done'"):
+        assert time.time() < end
+        assert ask(page, "return ![...L.querySelectorAll('text')].some(t => /[+=]/.test(t.textContent)) && !L.querySelector('[data-num]')")
+        page.wait_for_timeout(15)
+
+def test_only_number_friends_adds(page):
+    r = page.evaluate("""async () => { const out = {}; for (const g of ['friends', 'stones', 'mirror', 'cards', 'hidden', 'numbers', 'market', 'blend', 'sounds', 'trace']) { const s = await (await fetch(`js/games/${g}.js`)).text(); out[g] = /adding|numberTray|makeSums/.test(s); } return out; }""")
+    assert [g for g, v in r.items() if v] == ['numbers']
 
 def test_wrong_letter_goes_home_and_right_letter_stays_available(page):
     enter(page, 'sounds'); ready(page)

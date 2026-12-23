@@ -10,7 +10,7 @@ export const SAY = {
   plant: '왼쪽 꽃밭이랑 똑같이 만들어 보자.', plantTall: '위쪽 꽃밭이랑 똑같이 만들어 보자.', decorate: '마음대로 꾸며 보자.',
   find: '아래 그림과 똑같은 것을 찾아보자.',
   names: '그림을 누르면 이름을 들려줄게.',
-  total: '모두 몇일까?', totalGoods: '모두 몇 개일까?', together: '같이 세어 볼까?',
+  total: '모두 몇일까?', together: '같이 세어 볼까?',
   thanks: '우와, 고마워!', closed: '손님이 모두 돌아갔어. 이제 가게 문을 닫자.',
   draw: '오늘은 무엇을 그려 볼까?', forks: '시작에서 출발해서 모든 길을 한 번씩만 지나가 봐.', stuck: '어? 막다른 길이네. 되돌아가서 다른 길로 가 볼까?',
   sleep: '해가 졌네. 친구들이 이제 자러 갈 시간이야. 우리도 이제 쉬자. 잘 자.',
@@ -18,11 +18,8 @@ export const SAY = {
 const range = (n, f) => Array.from({ length: n }, (_, i) => f(i + 1));
 /** from 다음부터 n개를 센다. */
 export const counting = (n, from = 0) => range(n, (i) => COUNT[from + i]);
-/** 4, 3 → 사 더하기 삼은 칠. 셋 이상을 더할 때는 조각을 이어 읽는다. */
-export const adding = (...ns) => {
-  const words = ns.map(sino), sum = sino(ns.reduce((a, b) => a + b)), last = josa(words.at(-1), '은', '는');
-  return ns.length === 2 ? [`${words[0]} 더하기 ${last} ${sum}!`] : [...words.slice(0, -1).map((w) => `${w} 더하기`), last, `${sum}!`];
-};
+/** 4, 3 → 사 더하기 삼은 칠. */
+export const adding = (a, b) => [`${sino(a)} 더하기 ${josa(sino(b), '은', '는')} ${sino(a + b)}!`];
 export const order = (wants) => wants.map(([id, n], i) => `${ART.learn.goods[id][0]} ${BEFORE[n]} ${ART.learn.goods[id][1]}${i < wants.length - 1 ? ',' : ' 주세요.'}`);
 export const crossing = ({ who, home, tile }) => `${who}부터 깃발이 있는 ${home}까지 ${josa(tile, '을', '를')} 이어 줘.`;
 export const dotsStart = (sky) => `${josa(sky.point, '을', '를')} 일부터 차례대로 이어 줘.`;
@@ -60,7 +57,7 @@ export function everyLine(layer) {
   const clear = [...COUNT.slice(1), ...range(20, sino), ...range(20, dotsMore), ...Object.values(LETTER_NAMES), ...Object.values(ART.itemNames),
     ...Object.values(learn.goods).map((g) => g[0]), ...words, ...words.flatMap((w) => [...w]), ...WAYS,
     ...Object.entries(trace.strokes).flatMap(([ch, s]) => [...s.map((_, i) => stroke(ch, i, s.length)), ...glyphDone(ch)]),
-    ...range(10, (a) => range(10, (b) => adding(a, b))).flat(2), ...range(5, (a) => adding(a, 1, 1).slice(0, 1)).flat(), ...range(5, (a) => adding(1, 1, a)[2]), ...range(20, (n) => `${sino(n)}!`),
+    ...range(10, (a) => range(10, (b) => adding(a, b))).flat(2),
     ...Object.keys(learn.goods).flatMap((id) => range(5, (n) => order([[id, n], [id, n]])).flat())];
   return { story: [...new Set(story)], clear: [...new Set(clear)].filter((s) => !story.includes(s)) };
 }

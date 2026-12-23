@@ -273,7 +273,7 @@ export async function say(...lines) {
     talking = parts.map((buffer, i) => {
       const s = audio.createBufferSource();
       s.buffer = buffer; s.connect(audio.destination); s.start(at);
-      at += buffer.duration + (/(더하기|은|는)$/.test(known[i]) ? 0.03 : 0.2); // 덧셈 조각은 붙여 읽고, 세는 말은 사이를 둔다
+      at += buffer.duration + 0.2; // 세는 말 사이를 둔다
       return s;
     });
     duck(true);

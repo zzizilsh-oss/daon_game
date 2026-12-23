@@ -1,13 +1,12 @@
-// 마트 놀이: 손님이 부탁한 만큼 바구니에 담고 모두 몇 개인지 더한다. 돈이나 등급은 없고, 세 손님을 맞으면 문을 닫는다.
+// 마트 놀이: 손님이 부탁한 물건을 부탁한 수만큼 세어 바구니에 담는다. 합계는 묻지 않는다. 돈이나 등급은 없고, 세 손님을 맞으면 문을 닫는다.
 import { ART } from '../art.js';
-import { put, el, move, glide, wiggle, wait, fade, touchable, onTap, shuffle, rand, pick, settings, sound, say, line, text, nextTheme, seat, settle, either, local } from '../core.js';
+import { put, el, move, glide, wiggle, wait, touchable, onTap, shuffle, rand, pick, settings, sound, say, line, text, nextTheme, seat, settle, either, local } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
-import { SAY, adding, order as request } from '../lines.js';
+import { SAY, order as request } from '../lines.js';
 import { stories } from '../stories.js';
 import { COUNT } from '../korean.js';
-import { numberTray, countTogether } from '../trays.js';
 
-/** 손님 셋의 주문. 여러 가지를 조금씩: 한 물건은 다섯 개까지, 모두 더해 정해 둔 수까지. 15까지일 때도 첫 손님은 10 이하로 몸을 푼다. */
+/** 손님 셋의 주문. 여러 가지를 조금씩: 한 물건은 다섯 개까지, 바구니 전체는 cap개까지. 네 가지일 때도 첫 손님은 10개 이하로 몸을 푼다. */
 export function makeOrders(cap) {
   const [low, kinds] = { 5: [3, 2], 10: [6, 3], 15: [11, 4] }[cap];
   const sums = shuffle(Array.from({ length: cap - low + 1 }, (_, i) => low + i)).slice(0, 3);
@@ -19,7 +18,7 @@ export function makeOrders(cap) {
   });
 }
 
-const COLORS = ['#b3776c', '#5f7f94', '#8a7a3f', '#84688c'], CHALK = ['#efb9ad', '#b5cfdd', '#e6d79a', '#d6bfdc'];
+const COLORS = ['#b3776c', '#5f7f94', '#8a7a3f', '#84688c'];
 // 물건마다 바구니에 제 자리가 있어 묶음이 눈에 보인다 (바구니 가운데가 기준)
 const spot = (kinds, side, i) => ({ x: -172 + (344 / kinds) * (side + 0.5) + ((i % 3) - 1) * 28, y: -72 - Math.floor(i / 3) * 36 });
 /** 말풍선 속 자리: 두 가지면 두 줄, 더 많으면 두 칸씩. x는 그림, nx는 숫자, cx는 다 담았다는 표시 */
@@ -90,7 +89,7 @@ export function start(root) {
       if (finished) shopping = false;
       await glide(item, to.x, to.y, 0.54, 260);
       if (count === o.n) seat(put(bubble, `<circle r="17" fill="#7f9f7f"/>${line('M-8 0l6 6l11 -12', '#fffaf0', 4.5)}`), o.tick);
-      if (finished) { await wait(layer, 700); ask(); }
+      if (finished) { await wait(layer, 700); sound.good(); say(SAY.thanks); leave(); }
     }
 
     shop.goods.forEach((id, i) => {
@@ -111,28 +110,6 @@ export function start(root) {
     });
     front.parentNode.append(front);
 
-    // 칠판에서 더하기
-    function ask() {
-      const counts = order.map((o) => o.n), total = counts.reduce((a, b) => a + b);
-      const board = put(layer, '<rect x="830" y="430" width="284" height="146" rx="18" fill="#7f6a55"/><rect x="840" y="440" width="264" height="126" rx="12" fill="#4f625b"/>');
-      seat(board, (t) => (t ? [-843, -34, 1.25] : [0, 0, 1]));
-      const parts = counts.flatMap((n, i) => [...(i ? [['+', '#e8e4d4']] : []), [n, CHALK[i]]]).concat([['=', '#e8e4d4']]);
-      const gap = kinds === 2 ? 42 : kinds === 3 ? 34 : 26, size = [46, 40, 33][kinds - 2], x0 = 972 - (parts.length * gap + 8) / 2;
-      parts.forEach(([s, f], i) => text(board, s, x0 + i * gap, 518, size, f));
-      const answerAt = x0 + parts.length * gap + 10;
-      const blank = put(board, line(`M${answerAt - 16} 522h32`, '#e8e4d4', 5, 'stroke-dasharray="1 10"'));
-      fade(board, 0, 1);
-      say(SAY.totalGoods);
-      let help = null;
-      numberTray(layer, cap, (n) => {
-        if (n !== total) { help ??= countTogether(layer, order.flatMap((o) => o.got)); return false; } // 틀리면 바구니를 함께 세어 본다
-        help?.remove(); blank.remove();
-        text(board, n, answerAt, 518, size, '#f3e3b4');
-        sound.good(); say(...adding(...counts), SAY.thanks);
-        leave();
-        return true;
-      }, undefined, 946);
-    }
     async function leave() {
       await wiggle(customer, 5);
       await wait(layer, 900);

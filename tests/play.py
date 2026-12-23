@@ -106,7 +106,6 @@ def market(pg):
     x, y = ask(pg, "return at(L.querySelector('[data-role=basket]'))"); basket = (x, y - 26)
     for name, n, x, y in ask(pg, "return [...L.querySelectorAll('[data-want]')].map(w=>{return [w.dataset.want,Number(w.dataset.n),...at(L.querySelector(`[data-crate=${w.dataset.want}]`))]})"):
         for _ in range(n): drag(pg, (x, y), basket); pg.wait_for_timeout(50)
-    answer(pg, ask(pg, "return [...L.querySelectorAll('[data-want]')].reduce((a,w)=>a+Number(w.dataset.n),0)"))
 
 
 def answer(pg, n):
