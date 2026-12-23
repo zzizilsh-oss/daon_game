@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""사파리와 같은 계열의 엔진(WebKitGTK)에서 다섯 게임을 해 본다.
+"""사파리와 같은 계열의 엔진(WebKitGTK)에서 모든 게임을 해 본다.
 준비: apt install webkit2gtk-driver xvfb && pip install selenium / 실행: xvfb-run -a python3 tests/webkit_check.py"""
 import sys, time
 from selenium import webdriver

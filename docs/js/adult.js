@@ -1,6 +1,6 @@
 // 어른 설정: 두 자리 덧셈을 숫자판으로 맞혀야 열린다.
 import { ART } from './art.js';
-import { settings, saveSettings, session, rand, setPaused, dropTouch, hush, setMusic, W, H } from './core.js';
+import { settings, saveSettings, session, rand, setPaused, dropTouch, hush, setMusic, line, W, H } from './core.js';
 import { app } from './ui.js';
 
 const box = document.getElementById('adult');
@@ -56,6 +56,7 @@ const ROWS = [
   ['market', '마트 놀이', g(ART.learn.goods.apple[2], 0, 2, 1), [[5, '5까지'], [10, '10까지'], [15, '15까지']]],
   ['blend', '글자 합치기', g(ART.learn.blend.meadow.vowel + '<text y="44" font-size="72" fill="#f6f8f0" text-anchor="middle">ㅏ</text>', 0, 6, 0.62), [[1, '모음만'], [2, '두 글자'], [3, '세 글자']]],
   ['sounds', '초성 찾기', g(ART.learn.letters.sky.body + '<text y="44" font-size="72" fill="#f6f8f0" text-anchor="middle">ㄱ</text>', 0, 2, 0.66), [[2, '2장'], [3, '3장'], [4, '4장']]],
+  ['trace', '한붓그리기', g(line('M-30 26L-30 -6L0 -34L30 -6L30 26Z', '#c97f5f', 7) + [[-30, 26], [-30, -6], [0, -34], [30, -6], [30, 26]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="8" fill="#fbf7ea" stroke="#8a7462" stroke-width="3"/>`).join(''), 0, 2, 1), [[10, '점 10개'], [20, '점 20개'], [30, '갈림길']]],
 ];
 function panel() {
   let changed = false;

@@ -11,6 +11,7 @@ export const TUNES = {
   blend: { root: 70, bpm: 88, beats: 3, wave: 'sine', strum: [0, 4, 2], chords: '1 3 4 1 2 1 5 1', melody: '1:2 3:1 5:2 3:1 6:1 5:1 4:1 5:3 4:2 2:1 5:2 3:1 2:1 3:1 2:1 1:3' },
   market: { root: 65, bpm: 92, beats: 4, wave: 'triangle', strum: [0, 4, 2, 4], chords: '1 4 1 5 1 4 5 1', melody: '1:1 5:1 3:1 5:1 6:2 5:2 4:1 6:1 5:1 3:1 2:4 3:1 5:1 8:1 5:1 6:2 4:2 3:1 2:1 5:2 1:4' },
   sounds: { root: 67, bpm: 80, beats: 3, wave: 'sine', strum: [0, 2, 4], chords: '1 1 4 5 1 6 5 1', melody: '5:1 6:1 5:1 3:3 4:1 5:1 4:1 2:3 3:1 4:1 5:1 8:2 6:1 5:1 4:1 2:1 1:3' },
+  trace: { root: 63, bpm: 74, beats: 4, wave: 'sine', strum: [0, 4, 2, 4], chords: '1 6 4 5 6 1 5 1', melody: '5:2 3:2 6:1 5:1 3:2 4:2 6:2 5:4 8:2 6:2 5:1 3:1 4:2 2:2 3:2 1:4' },
   sleep: { root: 65, bpm: 58, beats: 3, wave: 'sine', strum: [0, 2, 4], chords: '1 4 1 5 1', melody: '5:2 3:1 6:2 4:1 5:1 3:1 1:1 2:3 1:3' },
 };
 const SCALE = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] };

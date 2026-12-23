@@ -16,6 +16,7 @@ const GAMES = [
   ['market', '마트 놀이', () => ART.learn.shops.grocery.bg + ['apple', 'carrot', 'strawberry', 'milk'].map((n, i) => [-40, 0, 40].map((dx) => at(ART.learn.goods[n][2], 446 + (i % 2) * 174 + dx, 168 + Math.floor(i / 2) * 152, 0.62)).join('') + at(ART.learn.crate, 446 + (i % 2) * 174, 190 + Math.floor(i / 2) * 152)).join('') + at(face('bear'), 440, 522, 0.95) + at(ART.learn.basket, 640, 512, 0.6), 350, 262, 400],
   ['blend', '글자 합치기', () => ART.learn.blend.meadow.bg + `<path d="M402 372L566 288L730 372Z" fill="${ART.learn.blend.meadow.roofs[0]}"/><rect x="420" y="366" width="292" height="222" fill="#f1eadb"/>` + [['consonant', 'ㄴ', 500], ['vowel', 'ㅏ', 632]].map(([b, ch, x]) => at(`${ART.learn.blend.meadow[b]}<text y="44" font-size="72" fill="#f6f8f0" text-anchor="middle">${ch}</text>`, x, 456)).join(''), 376, 272, 380],
   ['sounds', '초성 찾기', () => ART.learn.letters.sky.bg + at(ART.learn.words['나비'], 566, 322, 1.35) + ['ㄴ', 'ㅂ'].map((ch, i) => at(`${ART.learn.letters.sky.body}<text y="44" font-size="72" fill="#f6f8f0" text-anchor="middle">${ch}</text>`, 506 + i * 120, 436)).join(''), 386, 266, 360],
+  ['trace', '한붓그리기', () => { const { bg, ink, dot } = ART.trace.skies.night, { path } = ART.trace.pictures['고래']; return bg + `<polygon points="${path.join(' ')}" fill="none" stroke="${ink}" stroke-width="12" stroke-linejoin="round"/><g color="${ink}">` + Array.from({ length: 12 }, (_, i) => at(dot, path[i * 50], path[i * 50 + 1], 1.7)).join('') + '</g>'; }, 196, 134, 740],
 ];
 export function home(root) {
   put(root, ART.bg.meadow);
@@ -26,7 +27,7 @@ export function home(root) {
   lockButton(root);
   const w = 180, h = 128;
   GAMES.forEach((game, i) => {
-    const top = i < 5, x = (top ? 64.5 : 167.5) + (i - (top ? 0 : 5)) * 206, y = top ? 186 : 410; // 윗줄은 놀이, 아랫줄은 숫자와 한글
+    const top = i < 5, x = 64.5 + (i % 5) * 206, y = top ? 186 : 410; // 윗줄은 놀이, 아랫줄은 숫자와 한글
     const [id, label, art, vx, vy, vw] = game;
     const b = put(root, `<rect x="-8" y="-3" width="${w + 16}" height="${h + 56}" rx="28" fill="#93ab90"/><rect x="-8" y="-8" width="${w + 16}" height="${h + 56}" rx="28" fill="#f1eadb"/>`
       + `<clipPath id="c${i}"><rect width="${w}" height="${h}" rx="20"/></clipPath><g clip-path="url(#c${i})"><svg width="${w}" height="${h}" viewBox="${vx} ${vy} ${vw} ${(vw * h) / w}">${art()}</svg></g>`, x, y);

@@ -34,9 +34,12 @@ def drag(pg, a, b):
     pg.mouse.move(*b, steps=3); pg.mouse.up()
 
 
-def enter(pg, game, story=False):
+def enter(pg, game, story=False, mode='picture'):
     """게임을 연다. 시작 이야기는 건너뛰기 단추로 넘긴다."""
     pg.evaluate("g => testing.app.go(g)", game)
+    if game == 'trace':
+        until(pg, "document.querySelectorAll('#stage > g').length === 1 && Boolean(document.querySelector('[data-mode]'))")
+        tap(pg, 240 + ['picture', 'hangul', 'number'].index(mode) * 326.5, 345)
     until(pg, "document.querySelectorAll('#stage > g').length === 1 && Boolean(document.querySelector('[data-role=skip]'))")
     if story: return
     tap(pg, 1030, 670)
@@ -123,8 +126,37 @@ def blend(pg):
         drag(pg, ask(pg, f"const p=L.querySelector('[data-letter={want}]').pos;return [p.x,p.y]"), (x, y)); pg.wait_for_timeout(60)
 
 
-PLAY = dict(friends=friends, stones=stones, mirror=mirror, cards=cards, hidden=hidden, numbers=numbers, market=market, blend=blend, sounds=sounds)
-ROUNDS = dict(friends=3, stones=3, mirror=3, cards=2, hidden=2, numbers=4, market=3, blend=4, sounds=3)
+def one_line(edges, first):
+    """모든 길을 한 번씩 지나는 차례를 찾는다"""
+    def go(way, left):
+        if not left: return way
+        for e in sorted(left):
+            if way[-1] in e:
+                r = go(way + [e.replace(way[-1], '')], left - {e})
+                if r: return r
+    return go([first], frozenset(edges))
+
+
+def stroke(pg, pts, every=3):
+    """손가락을 떼지 않고 점들을 따라간다"""
+    pg.mouse.move(*pts[0]); pg.mouse.down()
+    for p in pts[1:-1:every] + [pts[-1]]: pg.mouse.move(*p)
+    pg.mouse.up()
+
+
+def trace(pg):
+    puzzle = ask(pg, "return L.puzzle ?? null")
+    if puzzle:
+        P = [(puzzle['points'][v]['x'], puzzle['points'][v]['y']) for v in one_line(puzzle['edges'], puzzle['first'])]
+        way = [P[0]] + [(a[0] + (b[0] - a[0]) * t / 8, a[1] + (b[1] - a[1]) * t / 8) for a, b in zip(P, P[1:]) for t in range(1, 9)]
+        return stroke(pg, way, 1)
+    count = ask(pg, "return L.letter ? L.querySelectorAll('[data-guide]').length : 1")
+    for _ in range(count):
+        stroke(pg, ask(pg, "return L.way().map(p=>[p.x,p.y])")); pg.wait_for_timeout(30)
+
+
+PLAY = dict(friends=friends, stones=stones, mirror=mirror, cards=cards, hidden=hidden, numbers=numbers, market=market, blend=blend, sounds=sounds, trace=trace)
+ROUNDS = dict(friends=3, stones=3, mirror=3, cards=2, hidden=2, numbers=4, market=3, blend=4, sounds=3, trace=3)
 
 
 def solve_quiz(pg):

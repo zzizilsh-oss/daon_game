@@ -185,6 +185,30 @@ export const stories = {
       }],
     ];
   },
+  trace: (name, mode, forked) => (layer) => {
+    const sky = ART.trace.skies[name], { pictures, strokes } = ART.trace;
+    put(layer, sky.bg);
+    if (mode === 'picture') {
+      const { path, at, art } = pictures['고래'], pts = Array.from({ length: path.length / 2 }, (_, i) => [path[i * 2], path[i * 2 + 1]]), n = 12, step = pts.length / n;
+      const pic = put(layer, art, ...at), drawn = put(layer, line('', sky.ink, 10)).firstChild;
+      const nodes = Array.from({ length: n }, (_, i) => { const d = put(layer, sky.dot, ...pts[i * step]); d.style.color = sky.idle; d.setAttribute('opacity', 0); return d; });
+      return [
+        [sky.lost, async () => { await wait(layer, 1400); nodes.forEach((d) => fade(d, 0, 1, 900)); await fade(pic, 1, 0, 1300); }],
+        [forked ? '같은 길을 두 번 지나지 않고\n한 번에 그리면 그림이 돌아온대!' : `${josa(sky.point, '을', '를')} 차례대로 이으면\n그림이 다시 돌아온대!`, async () => {
+          await tween(drawn, 3600, (t) => { const j = Math.max(1, Math.round(t * pts.length)); drawn.setAttribute('d', 'M' + pts.slice(0, j).map((q) => q.join(' ')).join('L') + (t >= 1 ? 'Z' : '')); nodes.forEach((d, i) => { if (i * step <= j) d.style.color = sky.ink; }); });
+          await fade(pic, 0, 1, 700); bob(pic, 1);
+        }],
+        ['손을 떼도 괜찮아.\n멈춘 곳에서 다시 이어 그리면 돼.', null],
+      ];
+    }
+    const ch = mode === 'number' ? '4' : 'ㄷ', sheet = put(layer, strokes[ch].map((d) => line(d, sky.dim, 18, 'opacity=".45"')).join('') + strokes[ch].map((d) => line(d, sky.ink, 13, 'pathLength="100" stroke-dasharray="100 200"')).join(''), 366, 170, 4);
+    const inks = [...sheet.childNodes].slice(-strokes[ch].length), show = (p, t) => { p.setAttribute('stroke-dasharray', `${100 * t} 200`); p.setAttribute('opacity', t > 0 ? 1 : 0); };
+    return [
+      [mode === 'number' ? '숫자 친구들이 이름표를 써 놨는데\n글씨가 스르르 지워져 버렸어.' : '글자 친구들이 이름표를 써 놨는데\n글씨가 스르르 지워져 버렸어.', async () => { await wait(layer, 1300); await Promise.all(inks.map((p) => fade(p, 1, 0, 1300))); inks.forEach((p) => show(p, 0)); }],
+      ['번호 순서대로 한 획씩\n천천히 따라 쓰면 돼.', async () => { for (const [i, p] of inks.entries()) { await tween(p, 1300, (t) => show(p, t)); await wait(layer, 200 + i); } }],
+      ['우리가 다시 예쁘게 써 주자!', null],
+    ];
+  },
 };
 export const CROSSERS = { pond: { who: '오리', home: '둥지', tile: '돌' }, winter: { who: '펭귄', home: '얼음집', tile: '얼음' }, autumn: { who: '개구리', home: '나무 집', tile: '나뭇잎' } };
 const GARDENS = {
