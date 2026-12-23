@@ -5,6 +5,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from parts import *  # noqa: F403 (그림 부품)
 from friends import *  # noqa: F403
 from village import *  # noqa: F403
+from learning import LEARN, butterfly
 import themes
 
 SITE = pathlib.Path(__file__).resolve().parent.parent / 'docs'
@@ -72,11 +73,6 @@ def garden():
     return s + rr(94, 226, 945, 376, 34, '#8f7663') + rr(108, 238, 917, 350, 26, '#a58a74') + rr(230, 622, 674, 112, 26, '#c9b797')
 
 
-def butterfly():
-    wing = p('M0 -4Q10 -40 38 -34Q46 -8 0 4Z', '#d79c86') + p('M0 2Q34 2 28 24Q12 34 0 8Z', '#c5838a') + c(26, -22, 5, '#f0e4cf')
-    return wing + f'<g transform="scale(-1 1)">{wing}</g>' + el(0, 0, 4, 17, '#5d5148') + ln('M-1 -16Q-6 -30 -14 -32M1 -16Q6 -30 14 -32', '#5d5148', 2.6)
-
-
 def table():
     s = rr(0, 0, W, H, 0, '#c5b79c') + ''.join(ln(f'M0 {y}H{W}', '#b9aa8d', 4) for y in (150, 300, 450, 600))
     s += ''.join(ln(f'M{x} {y + 4}V{y + 146}', '#b9aa8d', 4) for x, y in ((210, 0), (760, 0), (420, 150), (980, 150), (150, 300), (700, 300), (520, 450), (1040, 450), (260, 600), (840, 600)))
@@ -107,6 +103,7 @@ def stars():
 
 
 ART = dict(
+    learn=LEARN,
     stars=stars(),
     items={n: v[1] for n, v in ITEMS.items()}, itemNames={n: v[0] for n, v in ITEMS.items()},
     sign=sign(), petals=petals(),

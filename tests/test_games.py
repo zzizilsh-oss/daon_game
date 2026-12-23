@@ -1,9 +1,10 @@
-"""다섯 게임을 모든 난이도에서 처음부터 끝까지 해 본다"""
+"""일곱 게임을 모든 난이도에서 처음부터 끝까지 해 본다"""
 from play import *
 import pytest
 
 LEVELS = [('friends', 'friends', v) for v in (4, 6, 8)] + [('stones', 'stones', v) for v in (4, 6, 8)] + [('mirror', 'mirror', v) for v in (2, 3)] \
-    + [('cards', 'cards', v) for v in (12, 16, 20, 24)] + [('hidden', 'hidden', v) for v in (8, 12, 16)]
+    + [('cards', 'cards', v) for v in (12, 16, 20, 24)] + [('hidden', 'hidden', v) for v in (8, 12, 16)] \
+    + [('market', 'market', v) for v in (5, 10, 15)] + [('sounds', 'sounds', v) for v in (2, 3, 4)]
 
 @pytest.mark.parametrize('game,key,level', LEVELS)
 def test_play_to_the_end(page, game, key, level):

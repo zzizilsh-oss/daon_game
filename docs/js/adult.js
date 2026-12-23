@@ -52,6 +52,8 @@ const ROWS = [
   ['mirror', '거울 꽃밭', g(ART.mirror.garden.kinds[0], 0, 42, 1.05), [[0, '자유롭게'], [2, '2줄'], [3, '3줄']]],
   ['cards', '짝꿍 카드', g(ART.petals, 0, 0, 1), [[12, '12장'], [16, '16장'], [20, '20장'], [24, '24장']]],
   ['hidden', '숨은그림', g(ART.items.umbrella, 0, 0, 0.9), [[8, '8개'], [12, '12개'], [16, '16개']]],
+  ['market', '마트 놀이', g(ART.learn.goods.apple[2], 0, 2, 1), [[5, '5까지 더하기'], [10, '10까지'], [15, '15까지']]],
+  ['sounds', '초성 찾기', g(ART.learn.letters.sky.body + '<text y="44" font-size="72" fill="#f6f8f0" text-anchor="middle">ㄱ</text>', 0, 2, 0.66), [[2, '카드 2장'], [3, '카드 3장'], [4, '4장, 긴 낱말']]],
 ];
 function panel() {
   let changed = false;

@@ -114,7 +114,7 @@ export const dropTouch = () => { if (active) release(true, active.last ?? active
 
 // ---------- 저장 ----------
 const KEY = 'calm-play';
-const DEFAULTS = { friends: 6, stones: 6, mirror: 3, cards: 16, hidden: 12, minutes: 10, voice: true, music: true, callName: true, name: '' };
+const DEFAULTS = { friends: 6, stones: 6, mirror: 3, cards: 16, hidden: 12, market: 10, sounds: 3, minutes: 10, voice: true, music: true, callName: true, name: '' };
 const read = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || '{}') }; } catch { return { ...d }; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 저장이 막혀도 놀이는 계속된다 */ } };
 export const settings = read(KEY, DEFAULTS);

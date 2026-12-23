@@ -20,13 +20,13 @@ html, body {
 #adult h1 { position: absolute; left: 60px; top: 34px; font-size: 38px; font-weight: 400; }
 #adult .close { position: absolute; right: 40px; top: 26px; width: 60px; height: 60px; border-radius: 50%; background: #cdd8ca; font-size: 30px; }
 .panel { position: absolute; background: #f6f3ea; border-radius: 26px; }
-.rows { left: 48px; top: 288px; width: 1037px; padding: 6px 30px; }
-.row { display: flex; align-items: center; height: 76px; gap: 18px; }
+.rows { left: 48px; top: 288px; width: 1037px; padding: 4px 30px; }
+.row { display: flex; align-items: center; height: 56px; gap: 18px; }
 .row + .row { border-top: 2px solid #e2ddcd; }
-.row svg { width: 60px; height: 60px; flex: none; }
-.row b { font-weight: 400; font-size: 28px; flex: 1; }
-.seg { display: flex; width: 640px; padding: 5px; border-radius: 30px; background: #e4e2d4; }
-.seg button { flex: 1; height: 50px; border-radius: 25px; font-size: 24px; color: #55655c; }
+.row svg { width: 48px; height: 48px; flex: none; }
+.row b { font-weight: 400; font-size: 26px; flex: 1; }
+.seg { display: flex; width: 640px; padding: 3px; border-radius: 25px; background: #e4e2d4; }
+.seg button { flex: 1; height: 44px; border-radius: 22px; font-size: 23px; color: #55655c; }
 .seg button[aria-pressed=true] { background: #5f7f6c; color: #fbf8ee; }
 .opt { height: 82px; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 24px; font-size: 25px; }
 .step { display: flex; align-items: center; gap: 12px; }

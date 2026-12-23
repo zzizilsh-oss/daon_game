@@ -71,8 +71,26 @@ def hidden(pg):
     for x, y in ask(pg, "return [...L.querySelectorAll('[data-item]')].map(n=>[n.pos.x,n.pos.y])"): tap(pg, x, y)
 
 
-PLAY = dict(friends=friends, stones=stones, mirror=mirror, cards=cards, hidden=hidden)
-ROUNDS = dict(friends=3, stones=3, mirror=3, cards=2, hidden=2)
+def market(pg):
+    for name, n, x, y in ask(pg, "return [...L.querySelectorAll('[data-want]')].map(w=>{const c=L.querySelector(`[data-crate=${w.dataset.want}]`).pos;return [w.dataset.want,Number(w.dataset.n),c.x,c.y]})"):
+        for _ in range(n): drag(pg, (x, y), (610, 540)); pg.wait_for_timeout(50)
+    until(pg, '() => {' + LAYER + "return Boolean(L.querySelector('[data-num]'))}")
+    tap(pg, *ask(pg, "const n=[...L.querySelectorAll('[data-want]')].reduce((a,w)=>a+Number(w.dataset.n),0);const p=L.querySelector(`[data-num='${n}']`).pos;return [p.x,p.y]"))
+
+
+CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'
+def sounds(pg):
+    for word, x in ask(pg, "return [...L.querySelectorAll('[data-word]')].map(c=>[c.dataset.word,c.pos.x])"):
+        four = ask(pg, "return L.querySelectorAll('[data-word]').length") == 4
+        step = 74 if len(word) == 3 else 100 if four else 122
+        for i, s in enumerate(word):
+            ch = CHO[(ord(s) - 0xac00) // 588]
+            drag(pg, ask(pg, f"const p=L.querySelector('[data-letter={ch}]').pos;return [p.x,p.y]"), (x + (i - (len(word) - 1) / 2) * step, 474))
+            pg.wait_for_timeout(60)
+
+
+PLAY = dict(friends=friends, stones=stones, mirror=mirror, cards=cards, hidden=hidden, market=market, sounds=sounds)
+ROUNDS = dict(friends=3, stones=3, mirror=3, cards=2, hidden=2, market=3, sounds=3)
 
 
 def solve_quiz(pg):

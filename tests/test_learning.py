@@ -1,0 +1,72 @@
+"""마트 놀이와 초성 찾기: 문제의 범위, 틀렸을 때, 낱말과 글자"""
+from play import *
+import pytest
+
+@pytest.mark.parametrize('cap', [5, 10, 15])
+def test_orders_stay_in_range(page, cap):
+    rounds = page.evaluate("async cap => { const { makeOrders } = await import('./js/games/market.js'); return Array.from({ length: 1000 }, () => makeOrders(cap)); }", cap)
+    for r in rounds:
+        assert len(r) == 3 and len({a + b for a, b in r}) == 3
+        assert all(1 <= a <= 9 and 1 <= b <= 9 and a + b <= cap for a, b in r)
+    if cap == 15: assert all(sum(r[0]) <= 10 and sum(r[1]) > 10 and sum(r[2]) > 10 for r in rounds)
+
+def test_number_sentence_reads_naturally(page):
+    f = "async v => (await import('./js/games/market.js')).sentence(...v)"
+    assert page.evaluate(f, [4, 3]) == '사 더하기 삼은 칠'
+    assert page.evaluate(f, [6, 9]) == '육 더하기 구는 십오'
+
+def basket(page): return ask(page, "return [...L.querySelectorAll('g')].filter(n=>n.pos&&n.pos.k===0.58).length")
+
+def test_market_returns_unasked_and_extra_goods(page):
+    enter(page, 'market'); ready(page)
+    want = ask(page, "return [...L.querySelectorAll('[data-want]')].map(w=>[w.dataset.want,Number(w.dataset.n)])")
+    crates = {n: (x, y) for n, x, y in ask(page, "return [...L.querySelectorAll('[data-crate]')].map(c=>[c.dataset.crate,c.pos.x,c.pos.y])")}
+    other = next(n for n in crates if n not in dict(want))
+    drag(page, crates[other], (610, 540)); page.wait_for_timeout(700); assert basket(page) == 0
+    name, n = want[0]
+    for _ in range(n + 2): drag(page, crates[name], (610, 540)); page.wait_for_timeout(500)
+    assert basket(page) == n and not ask(page, "return Boolean(L.querySelector('[data-num]'))")
+
+def test_market_wrong_sum_counts_together_and_can_be_retried(page):
+    fast(page); enter(page, 'market'); ready(page); mark_done(page)
+    total = ask(page, "return [...L.querySelectorAll('[data-want]')].reduce((a,w)=>a+Number(w.dataset.n),0)")
+    page.evaluate("() => { window.keep = null }")
+    for name, n, x, y in ask(page, "return [...L.querySelectorAll('[data-want]')].map(w=>{const c=L.querySelector(`[data-crate=${w.dataset.want}]`).pos;return [w.dataset.want,Number(w.dataset.n),c.x,c.y]})"):
+        for _ in range(n): drag(page, (x, y), (610, 540)); page.wait_for_timeout(50)
+    until(page, '() => {' + LAYER + "return Boolean(L.querySelector('[data-num]'))}")
+    tap(page, *ask(page, "const p=L.querySelector(`[data-num='1']`).pos;return [p.x,p.y]"))
+    until(page, '() => {' + LAYER + f"return L.querySelectorAll('circle[r=\"15\"][stroke]').length === {total}}}")
+    assert ask(page, "return L.id") == 'done'
+    tap(page, *ask(page, f"const p=L.querySelector(`[data-num='{total}']`).pos;return [p.x,p.y]"))
+    until(page, '() => {' + LAYER + "return L && L.id !== 'done'}")
+
+def test_wrong_letter_goes_home_and_right_letter_stays_available(page):
+    enter(page, 'sounds'); ready(page)
+    word, x = ask(page, "const c=L.querySelector('[data-word]');return [c.dataset.word,c.pos.x]")
+    want = CHO[(ord(word[0]) - 0xac00) // 588]
+    letters = {ch: (a, b) for ch, a, b in ask(page, "return [...L.querySelectorAll('[data-letter]')].map(c=>[c.dataset.letter,c.pos.x,c.pos.y])")}
+    wrong = next(c for c in letters if c not in [CHO[(ord(s) - 0xac00) // 588] for s in word])
+    holes = lambda: ask(page, "return L.querySelectorAll('[stroke-dasharray=\"2 12\"]').length")
+    before = holes()
+    for ch, left in ((wrong, before), (want, before - 1)):
+        drag(page, letters[ch], (x - 61, 474)); page.wait_for_timeout(800)
+        assert holes() == left
+        assert ask(page, f"const p=L.querySelector('[data-letter={ch}]').pos;return [p.x,p.y]") == pytest.approx(letters[ch])
+
+@pytest.mark.parametrize('count', [2, 3, 4])
+def test_words_can_always_be_spelled(page, count):
+    rounds = page.evaluate("async n => { const { makeRound } = await import('./js/games/sounds.js'); return Array.from({ length: 300 }, () => makeRound(n)); }", count)
+    for r in rounds:
+        assert len(set(r['words'])) == count and len(set(r['letters'])) == len(r['letters']) <= 12
+        need = {CHO[(ord(s) - 0xac00) // 588] for w in r['words'] for s in w}
+        assert need < set(r['letters']) and not set(r['letters']) & set('ㄲㄸㅃㅆㅉ')
+
+def test_new_letters_and_numbers_are_big_enough(page):
+    configure(page, sounds=4, market=15); enter(page, 'sounds'); ready(page); page.wait_for_timeout(500)
+    for w, h in ask(page, "return [...L.querySelectorAll('[data-letter]')].map(n=>{const r=n.getBoundingClientRect();return [r.width,r.height]})"): assert w >= 44 and h >= 44
+
+def test_every_customer_fits_under_the_bubble(page):
+    for _ in range(9):
+        enter(page, 'market'); ready(page)
+        tops = ask(page, "return [...L.children].filter(n=>n.pos&&n.pos.y===524).map(n=>n.pos.y+n.getBBox().y*n.pos.k)")
+        assert len(tops) == 3 and min(tops) >= 395
