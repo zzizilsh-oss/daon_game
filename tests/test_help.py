@@ -38,11 +38,11 @@ def test_announcement_waits_for_the_story(page):
 
 
 def test_found_things_show_their_names(side):
-    pg = side; configure(pg, hidden=16); enter(pg, 'hidden'); ready(pg); names = pg.evaluate("async () => (await import('./js/art.js')).ART.itemNames"); w, h = pg.viewport_size['width'], pg.viewport_size['height']
-    for item, x, y in ask(pg, "return [...L.querySelectorAll('[data-item]')].map(n=>[n.dataset.item,...at(n)])")[:15]:
-        tap(pg, x, y); pg.wait_for_timeout(40)
-        said, a, b, c, d = ask(pg, f"const g=L.querySelector('[data-name={item}]'),r=g.getBoundingClientRect();return [g.textContent,r.left,r.top,r.right,r.bottom]")
-        assert said == names[item] and a >= 0 and c <= w and b >= 100 and d <= h
+    pg = side; configure(pg, seek=48); enter(pg, 'hidden'); ready(pg); seek_ready(pg); w, h = pg.viewport_size['width'], pg.viewport_size['height']
+    for _ in range(15):
+        label = find(pg, ask(pg, "return L.seek().left")[0]); pg.wait_for_timeout(40)
+        a, b, c, d = ask(pg, f"const r=[...L.querySelectorAll('[data-name={label}]')].at(-1).getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]")
+        assert a >= 0 and c <= w and b >= 60 and d <= h
 
 
 def test_word_pictures_stay_in_their_boxes(side):

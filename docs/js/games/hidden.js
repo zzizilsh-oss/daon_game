@@ -1,78 +1,219 @@
-// 숨은그림: 빽빽한 장면에서 아래 쟁반의 물건을 찾는다.
-import { ART } from '../art.js';
-import { put, el, onTap, shuffle, rand, settings, sound, say, nextTheme, tween, wait, fade, wiggle, seat, either, adapt, text, move, view, W } from '../core.js';
-import { chrome, playRounds } from '../ui.js';
+// 숨은그림: 세밀한 큰 그림을 두 손가락으로 벌려 가며 아래 쟁반의 물건을 찾는다. 판은 tools/dense.py가 만든다.
+import { THINGS, BOARDS } from '../boards.js';
+import { put, el, onTap, rand, settings, sound, say, tween, wait, fade, wiggle, seat, adapt, text, move, view, stage, line, quest } from '../core.js';
+import { app, chrome, playRounds } from '../ui.js';
 import { SAY } from '../lines.js';
 import { stories } from '../stories.js';
 
-// 세로에서는 장면을 가운데서 둘로 나눠 위아래에 놓는다. 물건의 크기는 가로와 같다.
-const tallAt = (x, y) => { const s = x > W / 2 ? 1 : 0; return [87 + x - 563 * s, y - 12 + 508 * s]; };
-/** 단추나 해, 그리고 세로에서 나뉘는 자리와 겹치지 않는 곳인지 */
-export const clear = ([x, y], flip) => { const q = flip ? W - x : x; return y < 600 && y > 128 && Math.abs(x - W / 2) > 34 && !(y < 118 && (q < 124 || q > 1010 || (q > 390 && q < 745))); };
+const W = 2496, H = 1664, SPRITE = 132, EACH = 3; // 큰 그림의 크기, 물건 그림의 긴 쪽(tools/dense.py와 같다), 종류마다 개수
+const CLOSE = 3.2, PAD = 104, TAP = 12, HOLD = 700, REST = 700; // 가장 크게 볼 때의 배율, 위아래로 더 끌 수 있는 여유, 톡으로 보는 거리와 시간, 가만히 있는 손바닥으로 보는 시간
+const HINT = 60000, AGAIN = 40000;
+const room = () => (view.tall ? 921 : 632); // 큰 그림이 보이는 높이
+const between = (v, a, b) => Math.min(Math.max(a, b), Math.max(Math.min(a, b), v));
+const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
+
+/** 물건 하나를 큰 그림에 그린다. 앞 물건에 가려지는 곳은 빼고 그린다. */
+function paint(ctx, art, [, x, y, size, rot, flip, front]) {
+  ctx.save(); ctx.translate(x, y);
+  if (front) {
+    ctx.beginPath(); ctx.rect(-150, -150, 300, 300);
+    for (const p of front) { for (let i = 0; i < p.length; i += 2) ctx[i ? 'lineTo' : 'moveTo'](p[i] / 2, p[i + 1] / 2); ctx.closePath(); }
+    ctx.clip('evenodd');
+  }
+  ctx.rotate((rot * Math.PI) / 180); ctx.scale((flip ? -size : size) / SPRITE, size / SPRITE);
+  ctx.drawImage(art, -art.width / 2, -art.height / 2);
+  ctx.restore();
+}
+function circle(ctx, [, x, y, size]) {
+  for (const [w, c] of [[11, '#54442f'], [6, '#fffaf0']]) { ctx.beginPath(); ctx.arc(x, y, size * 0.55 + 9, 0, 7); ctx.lineWidth = w; ctx.strokeStyle = c; ctx.stroke(); }
+}
 
 export function start(root) {
-  const first = nextTheme('hidden', ART.hidden);
-  playRounds(root, 2, (layer, round) => new Promise((done) => {
-    const scene = ART.hidden[round ? nextTheme('hidden', ART.hidden) : first];
-    const flip = rand(2) === 1; // 같은 장면도 좌우가 바뀌면 새로 살펴보게 된다
-    const art = flip ? `<g transform="translate(${W} 0) scale(-1 1)">${scene.bg}</g>` : scene.bg;
-    const half = (s) => `<clipPath id="half${s}"><rect x="87" y="${108 + s * 508}" width="570" height="496" rx="26"/></clipPath><g clip-path="url(#half${s})"><g transform="translate(${87 - s * 563} ${s * 508 - 12})">${art}</g></g>`;
-    const bg = either(layer, art, '<rect width="744" height="1133" fill="#e4d9c0"/>' + half(0) + half(1));
-    bg.setAttribute('pointer-events', 'none');
-    const names = shuffle(Object.keys(ART.items).filter((n) => !scene.skip.includes(n))).slice(0, settings.hidden);
-    const slots = shuffle(scene.slots.filter((s) => clear(s, flip)));
-    const things = el('g', {}, layer), rings = el('g', { 'pointer-events': 'none' }, layer);
-    chrome(layer, { line: '#97b09c', sun: '#d9a85c', panel: '#e4ebe2', plain: true });
-    const step = 880 / names.length, wide = Math.min(94, step - 7), k0 = Math.min(0.9, wide / 102), pitch = Math.min(210, 1000 / (names.length / 2));
-    const tallTray = (i) => [i % 2 ? 701 : 43, 176 + pitch * Math.floor(i / 2)];
-    either(layer, '<rect x="118" y="632" width="898" height="102" rx="26" fill="#54442f"/><rect x="118" y="624" width="898" height="102" rx="26" fill="#7a6249"/>', '');
-    // 찾을 물건은 밝은 카드에 진한 테두리로 보여 주고, 찾으면 카드째 사라진다
-    const card = (w, h, edge) => `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="16" fill="#fffaf0" stroke="${edge}" stroke-width="3.5"/>`;
-    /** 찾은 물건 위(위쪽 끝에서는 아래)에 이름을 잠시 보여 준다. */
-    const called = async (name, x, y) => {
-      const label = ART.itemNames[name], w = label.length * 30 + 56, g = el('g', {}, rings), low = (t) => (t ? tallAt(x, y) : [x, y])[1] < 220;
-      g.dataset.name = name;
-      put(g, '<path d="M-10 -56L0 -40L10 -56Z" fill="#fbf7ea"/>');
-      const body = put(g, `<rect x="${-w / 2}" y="-24" width="${w}" height="56" rx="24" fill="#8a7462" opacity=".5"/><rect x="${-w / 2}" y="-28" width="${w}" height="56" rx="24" fill="#fbf7ea"/>`);
-      text(body, label, 0, 11, 33);
-      adapt(g, (t) => {
-        const [cx, cy] = t ? tallAt(x, y) : [x, y], edge = w / 2 + 14;
-        g.setAttribute('transform', `translate(${cx} ${cy})`);
-        g.firstChild.setAttribute('transform', low(t) ? 'scale(1 -1)' : 'scale(1)');
-        move(body, Math.max(edge, Math.min(view.W - edge, cx)) - cx, low(t) ? 82 : -82);
-      });
-      await fade(g, 0, 1, 200); await wait(g, 1600); await fade(g, 1, 0, 400);
-      g.remove();
+  const { no, done } = quest.get(BOARDS.length), [name, all] = BOARDS[no], items = all.slice(0, settings.seek);
+  let found = new Set(done.filter((i) => i < items.length));
+  if (found.size === items.length) found = new Set(); // 개수를 줄였더니 이미 다 찾은 판이면 처음부터
+  const again = found.size > 0;
+  const pictures = Promise.all([load(`./scenes/${name}.webp`), ...THINGS.map(([n]) => load(`./things/${n}.webp`))]);
+  pictures.catch(() => {});
+  playRounds(root, 1, (layer) => new Promise((finish) => {
+    // 큰 그림은 무대 뒤의 캔버스에 한 번만 그리고, 옮기고 벌릴 때는 그 판만 움직인다
+    const field = document.createElement('div'), world = document.createElement('div'), canvas = document.createElement('canvas');
+    field.className = 'field'; world.className = 'world'; canvas.width = W; canvas.height = H;
+    world.append(canvas); field.append(world); field.style.opacity = 0; stage.before(field);
+    const at = { x: 0, y: 0, s: 1 }, labels = new Set();
+    const least = () => Math.max(view.W / W, room() / H);
+    const draw = () => {
+      const min = least(), m = stage.getScreenCTM();
+      at.s = between(at.s, min, min * CLOSE);
+      at.x = between(at.x, 0, view.W - W * at.s);
+      at.y = Math.min(PAD, Math.max(room() - H * at.s - PAD, at.y)); // 단추에 가린 곳도 끌어내려 볼 수 있다
+      Object.assign(field.style, { left: `${m.e}px`, top: `${m.f}px`, width: `${view.W * m.a}px`, height: `${room() * m.a}px` });
+      world.style.transform = `translate(${at.x * m.a}px, ${at.y * m.a}px) scale(${at.s * m.a})`;
+      labels.forEach((f) => f());
+      zoom?.show();
     };
-    let left = names.length, last = Date.now();
-    const todo = new Map();
-    names.forEach((name, i) => {
-      const [sx, y, k, rot] = slots[i], x = flip ? W - sx : sx;
-      const tx = 127 + step * (i + 0.5);
-      const icon = seat(el('g', {}, layer), (t) => (t ? tallTray(i) : [tx, 675]));
-      icon.dataset.find = name;
-      either(icon, card(wide, 88, '#54442f') + `<g transform="scale(${k0})">${ART.outlines[name]}${ART.items[name]}</g>`, card(78, 98, '#7a6249') + `<g transform="scale(.7)">${ART.outlines[name]}${ART.items[name]}</g>`);
-      onTap(icon, () => { say(ART.itemNames[name]); wiggle(icon, 5); });
-      const n = put(things, `<g transform="scale(${k})"><g opacity=".55">${ART.outlines[name]}</g>${ART.items[name]}</g><circle r="32" fill="transparent"/>`);
-      seat(n, (t) => [...(t ? tallAt(x, y) : [x, y]), 1, rot]);
-      n.dataset.item = name;
-      todo.set(name, n);
-      onTap(n, () => {
-        todo.delete(name); left--; last = Date.now();
-        sound.good(); say(ART.itemNames[name]); called(name, x, y);
-        const c = el('circle', { r: 0, fill: 'none', stroke: '#fbf4e2', 'stroke-width': 5 }, rings);
-        adapt(c, (t) => { const [cx, cy] = t ? tallAt(x, y) : [x, y]; c.setAttribute('cx', cx); c.setAttribute('cy', cy); });
-        tween(c, 350, (t) => c.setAttribute('r', 30 * t));
-        icon.setAttribute('pointer-events', 'none');
-        fade(icon, 1, 0, 450).then(() => icon.remove());
-        if (!left) done();
-      }, () => todo.has(name));
+    const spot = (it) => [it[1] * at.s + at.x, it[2] * at.s + at.y];
+    /** 큰 그림의 (x, y)를 가운데에 두고 s배로 본다 */
+    const look = (x, y, s) => { at.s = s; at.x = view.W / 2 - x * s; at.y = room() / 2 - y * s; draw(); };
+    const centre = () => [(view.W / 2 - at.x) / at.s, (room() / 2 - at.y) / at.s];
+    let trip = 0;
+    const glideTo = (x, y, s, ms = 600) => {
+      const mine = ++trip, [a, b] = centre(), from = at.s;
+      return tween(layer, ms, (t) => { if (mine === trip) look(a + (x - a) * t, b + (y - b) * t, from * (s / from) ** t); });
+    };
+
+    // 손가락 하나는 옮기기, 둘은 벌리기. 옮기거나 벌린 손은 떼어도 누른 것으로 보지 않는다.
+    const pad = el('rect', { fill: 'transparent' }, layer), touches = new Map();
+    pad.dataset.role = 'field';
+    pad.classList.add('grab');
+    const here = (e) => { const m = stage.getScreenCTM(); return { x: (e.clientX - m.e) / m.a, y: (e.clientY - m.f) / m.d }; };
+    const apart = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    pad.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (e.isPrimary && e.pointerType === 'touch') touches.clear(); // 떼는 신호를 놓친 손가락은 잊는다
+      trip++;
+      try { pad.setPointerCapture(e.pointerId); } catch { /* 이미 뗀 손가락 */ }
+      const p = here(e), now = performance.now(), others = [...touches.values()];
+      const resting = others.every((t) => t.still && now - t.born > REST); // 화면에 올려 둔 손바닥
+      others.forEach((t) => { t.clean = false; });
+      touches.set(e.pointerId, { p, from: p, born: now, still: true, clean: resting });
     });
-    // 오래 못 찾으면 남은 물건 하나가 살짝 흔들린다
+    pad.addEventListener('pointermove', (e) => {
+      const t = touches.get(e.pointerId);
+      if (!t) return;
+      const q = here(e), pair = [...touches.values()].slice(0, 2);
+      if (t.still && apart(q, t.from) < TAP) return; // 살짝 떨린 것은 움직인 것으로 보지 않는다
+      if (t.still) { t.still = false; t.p = q; touches.forEach((o) => { o.clean = false; }); return; }
+      if (touches.size === 1) { at.x += q.x - t.p.x; at.y += q.y - t.p.y; } else if (pair.includes(t)) {
+        const o = pair.find((v) => v !== t).p, a = { x: (t.p.x + o.x) / 2, y: (t.p.y + o.y) / 2 }, b = { x: (q.x + o.x) / 2, y: (q.y + o.y) / 2 };
+        const s = between((at.s * apart(q, o)) / Math.max(apart(t.p, o), 20), least(), least() * CLOSE);
+        at.x = b.x - ((a.x - at.x) * s) / at.s; at.y = b.y - ((a.y - at.y) * s) / at.s; at.s = s;
+      }
+      t.p = q; draw();
+    });
+    const lift = (e, cancelled) => {
+      const t = touches.get(e.pointerId);
+      if (!t) return;
+      touches.delete(e.pointerId);
+      if (t.clean && !cancelled && performance.now() - t.born < HOLD) touch(t.from);
+    };
+    pad.addEventListener('pointerup', (e) => lift(e, false));
+    pad.addEventListener('pointercancel', (e) => lift(e, true));
+
+    // 쟁반: 물건마다 카드 하나와 남은 개수. 세로에서는 두 줄로 놓는다.
+    const kinds = items.length / EACH, cards = new Map();
+    const tray = el('g', {}, layer);
+    adapt(tray, (t) => { tray.innerHTML = `<rect x="-600" y="${room()}" width="2400" height="900" fill="#54442f"/><rect x="-600" y="${room() + 5}" width="2400" height="900" fill="#7a6249"/>`; });
+    const hud = el('g', {}, layer);
+    const place = (i, t) => {
+      const row = t ? Math.ceil(kinds / 2) : kinds, step = Math.min(t ? 102 : 104, (view.W - 16) / row), n = t && i >= row ? kinds - row : row;
+      return { x: view.W / 2 + ((i % row) - (n - 1) / 2) * step, y: t ? 978 + 102 * Math.floor(i / row) : 688, w: Math.min(94, step - 7), h: t ? 94 : 96 };
+    };
+    for (let i = 0; i < kinds; i++) {
+      const kind = items[i * EACH][0], [file, label] = THINGS[kind];
+      const card = seat(el('g', {}, hud), (t) => { const p = place(i, t); return [p.x, p.y]; });
+      const face = el('g', {}, card), badge = put(card, '<circle r="15.5" fill="#54442f"/>'), number = text(badge, '', 0, 7.5, 22, '#fffaf0');
+      adapt(face, (t) => {
+        const { w, h } = place(i, t), a = w - 14, b = h - 24;
+        face.innerHTML = `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="16" fill="#fffaf0" stroke="#54442f" stroke-width="3.5"/><image href="./things/${file}-card.webp" x="${-a / 2}" y="${-h / 2 + 5}" width="${a}" height="${b}"/>`;
+        move(badge, -w / 2 + 14, h / 2 - 13);
+      });
+      card.dataset.find = file;
+      const count = () => items.filter((it, j) => it[0] === kind && !found.has(j)).length;
+      const show = () => { card.dataset.left = number.textContent = count(); };
+      show();
+      if (!count()) { card.remove(); continue; }
+      onTap(card, () => { say(label); wiggle(card, 5); });
+      cards.set(kind, () => { show(); if (!count()) { card.setAttribute('pointer-events', 'none'); fade(card, 1, 0, 450).then(() => card.remove()); } });
+    }
+    chrome(layer, { line: '#97b09c', sun: '#d9a85c', panel: '#fffaf0', bg: '#fffaf0', fg: '#54442f' });
+    // 크게 보기와 한눈에 보기. 손가락을 벌리기 어려울 때도 쓸 수 있다.
+    const zoom = seat(put(layer, '<circle r="42" fill="transparent"/><circle r="31" fill="#fffaf0" stroke="#54442f" stroke-width="3"/><g></g>'), (t) => (t ? [698, 874] : [1087, 585]));
+    zoom.dataset.role = 'zoom';
+    zoom.show = () => {
+      const near = at.s > least() * 1.05;
+      if (zoom.near === near) return;
+      zoom.near = near;
+      zoom.lastChild.innerHTML = near ? line('M-15 -6V-15H-6M6 -15H15V-6M15 6V15H6M-6 15H-15V6', '#54442f', 4) : `<circle cx="-3" cy="-3" r="12" fill="none" stroke="#54442f" stroke-width="4"/>${line('M6 6L15 15M-3 -9V3M-9 -3H3', '#54442f', 4)}`;
+    };
+    onTap(zoom, () => { sound.soft(); const [x, y] = centre(); if (zoom.near) glideTo(W / 2, H / 2, least()); else glideTo(x, y, least() * 2); });
+
+    let ctx = null, last = Date.now();
+    /** 찾은 물건 위에 이름을 잠시 보여 준다. 그림을 옮기면 따라간다. */
+    const called = async (it, label) => {
+      const w = label.length * 30 + 56, g = el('g', { 'pointer-events': 'none' }, layer);
+      g.dataset.name = label;
+      const tail = put(g, '<path d="M-10 -14L0 2L10 -14Z" fill="#fbf7ea"/>'), body = put(g, `<rect x="${-w / 2}" y="-24" width="${w}" height="56" rx="24" fill="#8a7462" opacity=".5"/><rect x="${-w / 2}" y="-28" width="${w}" height="56" rx="24" fill="#fbf7ea"/>`);
+      text(body, label, 0, 11, 33);
+      const follow = () => {
+        const [x, y] = spot(it), r = it[3] * at.s * 0.55 + 10, low = y - r < 170, edge = w / 2 + 14;
+        g.setAttribute('display', y < 0 || y > room() || x < 0 || x > view.W ? 'none' : 'inline');
+        move(g, x, y); tail.setAttribute('transform', low ? `translate(0 ${r}) scale(1 -1)` : `translate(0 ${-r})`);
+        move(body, between(x, edge, view.W - edge) - x, low ? r + 40 : -r - 40);
+      };
+      labels.add(follow); follow();
+      await fade(g, 0, 1, 200); await wait(g, 1600); await fade(g, 1, 0, 400);
+      labels.delete(follow); g.remove();
+    };
+    const touch = (p) => {
+      if (!ctx || p.y > room()) return;
+      const x = (p.x - at.x) / at.s, y = (p.y - at.y) / at.s;
+      let best = -1, near = Infinity;
+      items.forEach((it, i) => { const d = Math.hypot(it[1] - x, it[2] - y); if (!found.has(i) && d < it[3] * 0.55 + 9 / at.s && d < near) { near = d; best = i; } });
+      if (best < 0) return; // 틀려도 아무 일도 일어나지 않는다
+      const it = items[best], label = THINGS[it[0]][1];
+      found.add(best); last = Date.now();
+      quest.keep(no, [...found]);
+      circle(ctx, it); glow?.remove();
+      sound.good(); say(label); called(it, label); cards.get(it[0])();
+      if (found.size === items.length) {
+        quest.keep((no + 1) % BOARDS.length, []);
+        pad.setAttribute('pointer-events', 'none');
+        wait(layer, 900).then(() => glideTo(W / 2, H / 2, least(), 900)).then(finish);
+      }
+    };
+    // 오래 못 찾으면 남은 물건 하나의 둘레가 은은하게 밝아진다. 지금 보고 있는 곳의 물건을 먼저 고른다.
+    let glow = null;
+    const hint = () => {
+      const left = items.filter((_, i) => !found.has(i)), seen = left.filter((it) => { const [x, y] = spot(it); return x > 40 && x < view.W - 40 && y > 110 && y < room() - 40; });
+      const list = seen.length ? seen : left, it = list[rand(list.length)];
+      if (!seen.length) glideTo(it[1], it[2], at.s);
+      glow?.remove(); glow = document.createElement('div'); glow.className = 'glow';
+      Object.assign(glow.style, { left: `${it[1] - 120 + rand(80) - 40}px`, top: `${it[2] - 120 + rand(80) - 40}px` });
+      glow.addEventListener('animationend', (e) => e.target.remove());
+      world.append(glow);
+    };
     const timer = setInterval(() => {
       if (!layer.isConnected) { clearInterval(timer); return; }
-      if (left && Date.now() - last > 45000) { last = Date.now() - 25000; wiggle([...todo.values()][0], 14); }
+      if (document.hidden || !document.getElementById('adult').hidden) { last += 1000; return; }
+      if (ctx && found.size < items.length && !touches.size && Date.now() - last > HINT) { last = Date.now() - HINT + AGAIN; hint(); }
     }, 1000);
-    if (round === 0) say(SAY.find);
-  }), stories.hidden(first));
+
+    // 무대가 사라지면 큰 그림도 치우고, 있는 동안에는 밝기와 창 크기를 맞춘다
+    let size = '';
+    const keep = () => {
+      if (!layer.isConnected) { field.remove(); canvas.width = canvas.height = 0; return; } // 큰 캔버스의 기억 자리를 바로 돌려준다
+      field.style.opacity = ctx ? layer.getAttribute('opacity') ?? 1 : 0;
+      const now = `${innerWidth}x${innerHeight}`;
+      if (now !== size) { size = now; draw(); }
+      requestAnimationFrame(keep);
+    };
+    let eye = [W / 2, H / 2, 1]; // 돌려도 보던 곳을 이어 본다
+    adapt(pad, () => {
+      touches.clear(); trip++;
+      pad.setAttribute('width', view.W); pad.setAttribute('height', room());
+      look(eye[0], eye[1], least() * eye[2]);
+    });
+    labels.add(() => { eye = [...centre(), at.s / least()]; });
+    keep();
+    pictures.then(([scene, ...art]) => {
+      if (!layer.isConnected) return;
+      const c = canvas.getContext('2d');
+      c.drawImage(scene, 0, 0, W, H);
+      items.forEach((it, i) => { paint(c, art[it[0]], it); if (found.has(i)) circle(c, it); });
+      ctx = c; last = Date.now();
+      say(again ? SAY.resume : SAY.find);
+    }, () => { if (layer.isConnected) app.go('home'); }); // 그림을 못 받았으면 첫 화면으로 돌아간다
+    layer.seek = () => ({ no, ready: Boolean(ctx), zoom: at.s / least(), left: items.flatMap((it, i) => (found.has(i) ? [] : [[THINGS[it[0]][0], ...spot(it), THINGS[it[0]][1]]])) }); // 자동 점검용
+  }), again ? null : stories.hidden(name));
 }

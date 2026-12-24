@@ -103,7 +103,27 @@ def cards(pg):
 
 
 def hidden(pg):
-    for x, y in ask(pg, "return [...L.querySelectorAll('[data-item]')].map(at)"): tap(pg, x, y)
+    """남은 물건을 모두 찾는다. 단추에 가렸거나 화면 밖에 있으면 그림을 끌어서 데려온다"""
+    seek_ready(pg)
+    while (left := ask(pg, "return L ? L.seek().left : []")): find(pg, left[0])
+
+
+def seek_ready(pg): until(pg, '() => {' + LAYER + "return Boolean(L?.seek?.().ready)}")
+
+
+def find(pg, item):
+    """물건 하나를 화면 안으로 끌어와 누른다"""
+    w, h = (744, 921) if tall(pg) else (1133, 632); name, x, y, label = item
+    for _ in range(12):
+        nx, ny = min(max(x, 60), w - 100), min(max(y, 130), h - 100)
+        if (nx, ny) == (x, y): break
+        dx, dy = [max(-300, min(300, d)) for d in (nx - x, ny - y)]; a = (w / 2 - dx / 2, h / 2 + 20 - dy / 2)
+        drag(pg, a, (a[0] + dx + (20 if dx > 0 else -20 if dx else 0), a[1] + dy + (20 if dy > 0 else -20 if dy else 0)))
+        now = ask(pg, "return L.seek().left")[0]
+        if abs(now[1] - x) + abs(now[2] - y) < 1: break  # 그림의 끝이라 더 끌리지 않는다
+        x, y = now[1:3]
+    tap(pg, x, y)
+    return label
 
 
 def market(pg):
@@ -180,7 +200,7 @@ def trace(pg):
 
 
 PLAY = dict(friends=friends, maze=maze, mirror=mirror, cards=cards, hidden=hidden, draw=draw, market=market, blend=blend, sounds=sounds, trace=trace)
-ROUNDS = dict(friends=3, maze=3, mirror=3, cards=2, hidden=2, draw=2, market=3, blend=4, sounds=3, trace=3)
+ROUNDS = dict(friends=3, maze=3, mirror=3, cards=2, hidden=1, draw=2, market=3, blend=4, sounds=3, trace=3)
 
 
 def solve_quiz(pg):

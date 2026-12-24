@@ -1,6 +1,7 @@
 // 게임에서 들려주는 말. 음성은 미리 만들어 두므로(tools/voice.py) 말을 바꾸거나 더하면 음성도 다시 만들어야 한다.
 // 함수는 이어서 읽을 말의 목록을 돌려준다. 목록의 한 칸이 음성 하나다.
 import { ART } from './art.js';
+import { SCENES, THINGS } from './boards.js';
 import { COUNT, BEFORE, LETTER_NAMES, josa, sino, isVowel } from './korean.js';
 import { stories, CROSSERS } from './stories.js';
 
@@ -8,7 +9,7 @@ export const SAY = {
   who: '누구 집일까? 살짝 보이는 조각이랑 문 옆 그림을 잘 봐.',
   shine: '반짝이는 쪽으로 가 볼까?',
   plant: '왼쪽 꽃밭이랑 똑같이 만들어 보자.', plantTall: '위쪽 꽃밭이랑 똑같이 만들어 보자.', decorate: '마음대로 꾸며 보자.',
-  find: '아래 그림과 똑같은 것을 찾아보자.',
+  find: '아래 그림과 똑같은 것을 찾아보자.', resume: '아까 찾던 그림이야. 이어서 찾아보자!',
   names: '그림을 누르면 이름을 들려줄게.',
   thanks: '우와, 고마워!', closed: '손님이 모두 돌아갔어. 이제 가게 문을 닫자.',
   draw: '오늘은 무엇을 그려 볼까?', forks: '시작에서 출발해서 모든 길을 한 번씩만 지나가 봐.', stuck: '어? 막다른 길이네. 되돌아가서 다른 길로 가 볼까?',
@@ -47,14 +48,14 @@ export const glyphDone = (ch) => {
 
 /** 음성으로 만들 말 전부. 갈래마다 말투가 다르다: story는 이야기와 반응, clear는 또박또박 읽는 배우는 소리. */
 export function everyLine(layer) {
-  const { learn, trace, draw, homes, mirror, decks, hidden } = ART, told = [];
+  const { learn, trace, draw, homes, mirror, decks } = ART, told = [];
   const tell = (story) => { story(layer).forEach(([str]) => told.push(str.replaceAll('\n', ' '))); layer.replaceChildren(); };
   const each = (o, f) => Object.keys(o).forEach(f);
   each(homes, (n) => tell(stories.friends(n)));
   each(CROSSERS, (n) => tell(stories.maze(n)));
   each(mirror, (n) => { tell(stories.mirror(n, false, false)); tell(stories.mirror(n, false, true)); tell(stories.mirror(n, true)); });
   each(decks, (n) => tell(stories.cards(n)));
-  each(hidden, (n) => tell(stories.hidden(n)));
+  SCENES.forEach((n) => tell(stories.hidden(n)));
   ['free', 'copy', 'paint'].forEach((m) => tell(stories.draw(m)));
   each(learn.shops, (n) => tell(stories.market(n, [])));
   each(learn.blend, (n) => tell(stories.blend(n)));
@@ -64,7 +65,7 @@ export function everyLine(layer) {
   const story = [...told, ...Object.values(SAY), ...Object.values(CROSSERS).flatMap((c) => [mazeStart(c), mazeDone(c)]), ...skies.map(dotsStart),
     ...Object.keys(trace.pictures).flatMap((p) => skies.map((s) => dotsDone(p, s))), ...Object.keys(trace.shapes).map(forksDone),
     ...Object.entries(draw.models).flatMap(([n, m]) => [copyStart(n), copyDone(n, m.place)]), ...Object.keys(draw.scenes).flatMap((n) => [paintStart(n), paintDone(n)])];
-  const clear = [...COUNT.slice(1), ...range(20, sino), ...range(20, dotsMore), ...Object.values(LETTER_NAMES), ...Object.values(ART.itemNames),
+  const clear = [...COUNT.slice(1), ...range(20, sino), ...range(20, dotsMore), ...Object.values(LETTER_NAMES), ...THINGS.map((t) => t[1]),
     ...Object.values(learn.goods).map((g) => g[0]), ...words, ...words.flatMap((w) => [...w]), ...WAYS,
     ...Object.entries(trace.strokes).flatMap(([ch, s]) => [...s.map((_, i) => stroke(ch, i, s.length)), ...glyphDone(ch)]),
     ...TEENS.flatMap((ch) => [...teenStart(ch), ...glyphDone(ch)]), ...draw.crayons.map((q) => q[0]),

@@ -30,13 +30,6 @@ FEET = dict(
     frog=rays([(-15, -8), (0, -13), (15, -8)], 5) + dots([(-15, -8), (0, -13), (15, -8), (0, 8)], 5.5),
     mouse=dots([(-9, -8), (0, -13), (9, -8)], 2.6) + c(0, 0, 4.5, FOOT) + ln('M0 6Q6 12 0 18', FOOT, 3))
 
-ITEMS = {  # 숨은그림: 이름과 그림
-    'fish': ('물고기', fish('#d79c86', '#a86f5c')), 'cup': ('컵', cup('#86a3b3', '#5f7c8c')), 'umbrella': ('우산', umb('#c5838a', '#9a5d65')),
-    'key': ('열쇠', key('#d2aa5c', '#a5803a')), 'mitten': ('장갑', mitten('#8f93b8', '#666a90')), 'spoon': ('숟가락', spoon('#8d9893', '#6f7974')),
-    'book': ('책', book()), 'sock': ('양말', sock()), 'candle': ('촛불', candle()), 'hat': ('모자', hat()), 'carrot': ('당근', carrot()),
-    'bell': ('종', bell()), 'honey': ('꿀단지', honey()), 'star': ('별', star()), 'ball': ('공', ball()), 'clock': ('시계', clock()),
-    'shell': ('조개', shell()), 'pencil': ('연필', pencil()), 'cheese': ('치즈', cheese()), 'crown': ('왕관', crown())}
-
 
 # ---------- 배경 ----------
 def forest():
@@ -126,18 +119,9 @@ def tones(svg):
     return re.sub('#[0-9a-f]{6}', tone, svg)
 
 
-def outline(svg, width=3.2, col='#463f35'):
-    """물건 뒤에 까는 살짝 굵은 테두리"""
-    svg = re.sub(' opacity="[^"]*"', '', svg)
-    svg = re.sub('stroke-width="([0-9.]+)"', lambda m: f'stroke-width="{float(m[1]) + width:g}"', re.sub('(fill|stroke)="#[0-9a-f]{6}"', f'\\1="{col}"', svg))
-    return f'<g stroke="{col}" stroke-width="{width}" stroke-linejoin="round">{svg}</g>'
-
-
 ART = dict(
-    outlines={n: outline(v[1]) for n, v in ITEMS.items()},
     learn=LEARN, trace=traces.trace(), draw=drawing.DRAW,
     stars=stars(),
-    items={n: v[1] for n, v in ITEMS.items()}, itemNames={n: v[0] for n, v in ITEMS.items()},
     sign=sign(), petals=petals(), flag=ln('M0 0V-54', '#8a7462', 6) + p('M2 -54Q18 -64 32 -54T56 -54V-28Q42 -20 30 -28T2 -28Z', '#c96f5f'),
     bg=dict(table=table(), night=night(), meadow=meadow()),
     # 주제 묶음: 게임마다 이 가운데 하나를 고른다
@@ -150,9 +134,7 @@ ART = dict(
     mirror=dict(
         garden=dict(bg=garden(), kinds=[flower(i, 44) for i in range(5)], packets=[seeds(i) for i in range(5)], start=sprout(), hole='#8f7663', guide=butterfly()),
         **{t: {**d, 'packets': [themes.packet(q, a) for q, a in zip(d['colors'], d['kinds'])]} for t, d in themes.MIRROR.items()}),
-    decks={t: dict(faces=f, style=themes.DECK_STYLE[t]) for t, f in themes.DECKS.items()},
-    hidden=dict(village=dict(bg=village(), slots=VILLAGE_SLOTS, skip=[]), winter=dict(bg=winter_village(), slots=VILLAGE_SLOTS, skip=[]),
-                farm=dict(bg=farm(), slots=FARM_SLOTS, skip=['carrot']), reef=dict(bg=reef(), slots=REEF_SLOTS, skip=['fish', 'shell', 'star'])))
+    decks={t: dict(faces=f, style=themes.DECK_STYLE[t]) for t, f in themes.DECKS.items()})
 
 
 for name, ground in dict(garden='#a5bc9f', beach='#e6d8b8', veg='#aebb88').items(): ART['mirror'][name]['soil'], ART['mirror'][name]['tall'] = bed_tall(ART['mirror'][name]['bg'], ground)

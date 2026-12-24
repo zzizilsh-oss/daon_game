@@ -70,13 +70,13 @@ def test_turning_keeps_what_is_done(page):
     turn(page); assert opened() == before
 
     enter(page, 'hidden'); ready(page)
-    spots = ask(page, "return [...L.querySelectorAll('[data-item]')].map(at)")
-    for s in spots[:3]: tap(page, *s)
-    left = lambda: ask(page, "return L.querySelectorAll('[data-find]').length")
-    page.wait_for_timeout(200); n = left(); assert n <= len(spots) - 3  # 찾은 물건은 목록에서 사라진다
-    turn(page); assert left() == n
-    for x, y in ask(page, "return [...L.querySelectorAll('[data-item]')].map(at)")[3:6]: tap(page, x, y)
-    page.wait_for_timeout(200); assert left() == n - 3
+    seek_ready(page); left = lambda: [ask(page, "return L.seek().left.length"), ask(page, "return L.querySelectorAll('[data-find]').length")]
+    assert left() == [36, 12]
+    for _ in range(3): find(page, ask(page, "return L.seek().left")[0])
+    page.wait_for_timeout(300); assert left() == [33, 11]  # 같은 물건 셋을 다 찾으면 목록에서 사라진다
+    turn(page); assert left() == [33, 11]
+    for _ in range(3): find(page, ask(page, "return L.seek().left")[0])
+    page.wait_for_timeout(300); assert left() == [30, 10]
     turn(page)
 
     enter(page, 'mirror'); ready(page)
@@ -129,7 +129,7 @@ def test_bedtime_and_settings_work_after_turning(page):
 def test_turning_in_the_middle_of_animations(page, game):
     """마지막 손길 뒤의 마무리 움직임 중에 여러 번 돌려도 멈추지 않고 다음 판으로 간다"""
     fast(page, 8); enter(page, game)
-    for i in range(2):
+    for i in range(min(2, ROUNDS[game])):
         ready(page); mark_done(page); page.wait_for_timeout(150); PLAY[game](page)
         for _ in range(4): turn(page); page.wait_for_timeout(35)
         until(page, '() => {' + LAYER + "return !L || L.id !== 'done'}")

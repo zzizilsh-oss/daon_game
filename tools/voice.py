@@ -99,6 +99,9 @@ def main():
     kinds = {s: k for k, lines in wanted.items() for s in lines}
     again = {s for s in kinds if any(r == s if a.exact else r in s for r in a.redo)}
     todo = [s for s in kinds if s not in had or s in again]
+    if todo:  # 모델은 한 번만 내려받는다. 여럿이 함께 받으면 서로 부딪힌다
+        from supertonic import TTS
+        TTS(auto_download=True)
     with tempfile.TemporaryDirectory() as folder, cf.ProcessPoolExecutor(os.cpu_count()) as pool:
         for i, (line, mp3) in enumerate(pool.map(make, [(s, kinds[s], a.take, folder) for s in todo], chunksize=4), 1):
             had[line] = mp3

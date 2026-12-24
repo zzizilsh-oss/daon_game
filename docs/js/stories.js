@@ -1,5 +1,6 @@
 // 게임마다 왜 하는지 들려주는 짧은 시작 이야기. 장면을 그리고 [말, 움직임]의 목록을 돌려준다.
 import { ART } from './art.js';
+import { THINGS } from './boards.js';
 import { put, el, move, glide, wiggle, wait, fade, tween, shuffle, pick, line, text, everyFrame, view, W, H } from './core.js';
 import { josa } from './korean.js';
 import { letterFriend } from './trays.js';
@@ -125,19 +126,21 @@ export const stories = {
     ];
   },
   hidden: (name) => (layer) => {
-    const [who, art] = CARRIERS[name]();
-    put(layer, ART.hidden[name].bg);
-    const items = shuffle(Object.keys(ART.items).filter((n) => !ART.hidden[name].skip.includes(n))).slice(0, 6);
-    const dropped = el('g', {}, layer);
-    const sack = '<path d="M-40 -58Q-78 -60 -82 -18Q-78 12 -44 8Q-14 6 -20 -26Q-24 -52 -40 -58Z" fill="#c2a274"/><path d="M-48 -60l-10 -14h26l-8 16Z" fill="#a58557"/><circle cx="-68" cy="2" r="9" fill="#6e5a3f"/>';
-    const p = put(layer, sack + art, -90, 560, 1.5);
+    const scene = put(layer, `<image href="./scenes/${name}-small.webp" width="1133" height="755"/>`);
+    const things = shuffle(THINGS).slice(0, 7).map(([n], i) => put(layer, `<image href="./things/${n}-card.webp" x="-55" y="-55" width="110" height="110"/>`, 170 + i * 132, 330 + (i % 2) * 70, 0));
+    const tips = [-1, 1].map(() => put(layer, '<circle r="34" fill="#fffaf0" stroke="#54442f" stroke-width="5" opacity=".92"/><circle r="15" fill="#d9a85c"/>', 566, 330, 0));
     return [
-      [`${josa(who, '이', '가')} 보따리를 메고 가는데\n이런, 보따리에 구멍이 났어!`, async () => {
-        const walk = tween(p, 5200, (t) => { const u = t < 0.5 ? Math.sqrt(t / 2) : 1 - Math.sqrt((1 - t) / 2); move(p, -90 + 1070 * u, 560 - Math.abs(Math.sin(u * 40)) * 9); });
-        for (const [i, n] of items.entries()) { await wait(layer, 760); const x = p.pos.x - 100; if (x > 40) { const q = put(dropped, ART.items[n], x, 540, 0.7); glide(q, x - 20, 584, 0.8, 350, i % 2 ? 20 : -20); } }
-        await walk;
+      [PLACES[name], async () => {
+        await Promise.all(things.map((n, i) => glide(n, n.pos.x, n.pos.y, 1.15, 500 + i * 90)));
+        await wait(layer, 1500);
+        await Promise.all(things.map((n, i) => { glide(n, 130 + ((i * 397) % 880), 170 + ((i * 131) % 380), 0.25, 1300, i * 70); return fade(n, 1, 0, 1400); }));
       }],
-      ['어떡해, 물건들이 여기저기 숨어 버렸네.\n같이 찾아 주자!', async () => { wiggle(p, 4); await wait(layer, 700); await Promise.all(dropped.childNodes.length ? [...dropped.childNodes].map((n, i) => { glide(n, 120 + ((i * 397) % 880), 230 + ((i * 131) % 260), 0.3, 1100); return fade(n, 1, 0, 1200); }) : []); }],
+      ['두 손가락으로 쭈욱 벌리면 그림이 커져.\n구석구석 살펴보며 같이 찾아 주자!', async () => {
+        await Promise.all(tips.map((n, i) => glide(n, 566 + (i ? 60 : -60), 330 + (i ? -40 : 40), 1, 400)));
+        // 두 손가락 사이를 가운데에 두고 그림이 함께 커진다
+        const spread = (from, to, ms) => tween(scene, ms, (t) => { const k = from + (to - from) * t; move(scene, 566 - 566 * k, 330 - 330 * k, k); tips.forEach((n, i) => move(n, 566 + (i ? 60 : -60) * k * k, 330 + (i ? -40 : 40) * k * k, 1)); });
+        await spread(1, 2.2, 1700); await wait(layer, 900); await spread(2.2, 1, 1300);
+      }],
     ];
   },
   draw: (mode) => (layer) => {
@@ -227,7 +230,7 @@ export const CROSSERS = { pond: { who: '오리', home: '둥지' }, winter: { who
 const GARDENS = {
   garden: { guide: '나비', place: '꽃밭', thing: '꽃', verb: '심으면', gone: '바람이 불어서' }, beach: { guide: '꽃게', place: '모래밭', thing: '조개', verb: '놓으면', gone: '파도가 쳐서' }, veg: { guide: '무당벌레', place: '채소밭', thing: '채소', verb: '심으면', gone: '바람이 불어서' },
 };
-const animal = (home, who) => ART.homes[home].cast[who][0];
-const CARRIERS = {
-  village: () => ['다람쥐', animal('forest', 'squirrel')], winter: () => ['토끼', animal('winter', 'hare')], farm: () => ['강아지', animal('farm', 'dog')], reef: () => ['문어', `<g transform="translate(0 -42) scale(1.1)">${ART.decks.sea.faces[1]}</g>`],
+const PLACES = {
+  shop: '동물 마을 가게에 손님이 북적북적!\n그런데 물건들이 뒤죽박죽 섞여 버렸어.', toys: '장난감 공방은 오늘도 뚝딱뚝딱 바빠.\n그런데 물건들이 여기저기 숨어 버렸어.',
+  green: '꽃향기가 솔솔 나는 온실이야.\n그런데 물건들이 화분 사이로 숨어 버렸어.', harbor: '바닷가 시장에 배가 들어왔어.\n그런데 바람에 물건들이 날아가 버렸어.',
 };

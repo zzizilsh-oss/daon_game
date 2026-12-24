@@ -1,7 +1,8 @@
 // 어른 설정: 두 자리 덧셈을 숫자판으로 맞혀야 열린다.
 import { ART } from './art.js';
-import { settings, saveSettings, session, rand, setPaused, dropTouch, hush, setMusic, line, view } from './core.js';
+import { settings, saveSettings, session, rand, setPaused, dropTouch, hush, setMusic, line, view, quest } from './core.js';
 import { app } from './ui.js';
+import { BOARDS } from './boards.js';
 
 const box = document.getElementById('adult');
 export function fit() {
@@ -52,7 +53,7 @@ const ROWS = [
   ['maze', '미로 빠져나가기', g(ART.crossing.pond.hero, -4, 28, 0.95), [[1, '쉬움'], [2, '보통'], [3, '어려움']]],
   ['mirror', '쌍둥이 꽃밭', g(ART.mirror.garden.kinds[0], 0, 42, 1.05), [[0, '자유'], [2, '2줄'], [3, '3줄'], [4, '넓게']]],
   ['cards', '짝꿍 카드', g(ART.petals, 0, 0, 1), [[12, '12장'], [16, '16장'], [20, '20장'], [24, '24장']]],
-  ['hidden', '숨은그림', g(ART.items.umbrella, 0, 0, 0.9), [[8, '8개'], [12, '12개'], [16, '16개']]],
+  ['seek', '숨은그림', g('<image href="./things/duck-card.webp" x="-42" y="-42" width="84" height="84"/>', 0, 0, 1), [[15, '15개'], [24, '24개'], [36, '36개'], [48, '48개']], () => `${BOARDS.length}판 중 ${quest.get(BOARDS.length).no + 1}판째`],
   ['draw', '그림 그리기', g(ART.draw.crayons.slice(0, 3).map(([, q], i) => `<path d="M-13 30V-14L-5 -34H5L13 -14V30Z" fill="${q}" transform="translate(${(i - 1) * 32} 0)"/>`).join(''), 0, 4, 1), [[2, '밑선 진함'], [1, '흐림'], [0, '없음']]],
   ['market', '마트 놀이', g(ART.learn.goods.apple[2], 0, 2, 1), [[5, '2가지'], [10, '3가지'], [15, '4가지']]],
   ['blend', '글자 합치기', g(ART.learn.blend.meadow.vowel + '<text y="44" font-size="72" fill="#f6f8f0" text-anchor="middle">ㅏ</text>', 0, 6, 0.62), [[1, '모음만'], [2, '두 글자'], [3, '세 글자']]],
@@ -66,8 +67,8 @@ function panel() {
     <div class="panel opt o2"><span class="used"></span><button class="solid again">새로 시작</button></div>
     <div class="panel opt o3"><span>이름 부르기</span><input maxlength="10" placeholder="아이 이름" aria-label="아이 이름" autocomplete="off"><button class="switch" role="switch" data-sw="callName" aria-label="이름 부르기"></button></div>
     <div class="panel opt o4"><span>말소리</span><button class="switch" role="switch" data-sw="voice" aria-label="말소리"></button><span>배경음악</span><button class="switch" role="switch" data-sw="music" aria-label="배경음악"></button></div>
-    <div class="panel rows">${ROWS.map(([id, label, icon, opts]) => `<div class="row">${icon}<b>${label}</b><div class="seg" role="group" aria-label="${label}">${opts.map(([v, t]) => `<button data-set="${id}" data-v="${v}">${t}</button>`).join('')}</div></div>`).join('')}</div>
-    <p class="note"><span class="off">오프라인 준비를 확인하고 있어요.</span> 이름과 그림은 이 기기에만 저장돼요. 말소리는 AI로 만든 음성이에요.</p>`);
+    <div class="panel rows">${ROWS.map(([id, label, icon, opts, more]) => `<div class="row">${icon}<b>${label}${more ? `<small>${more()}</small>` : ''}</b><div class="seg" role="group" aria-label="${label}">${opts.map(([v, t]) => `<button data-set="${id}" data-v="${v}">${t}</button>`).join('')}</div></div>`).join('')}</div>
+    <p class="note"><span class="off">오프라인 준비를 확인하고 있어요.</span> 이름과 그림은 이 기기에만 저장돼요. 말소리와 숨은그림의 그림은 AI로 만들었어요.</p>`);
   const paint = () => {
     box.querySelectorAll('[data-set]').forEach((b) => b.setAttribute('aria-pressed', settings[b.dataset.set] === Number(b.dataset.v)));
     box.querySelectorAll('[data-sw]').forEach((b) => b.setAttribute('aria-checked', settings[b.dataset.sw]));
