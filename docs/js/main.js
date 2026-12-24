@@ -1,10 +1,10 @@
 // 화면 전환과 하루 놀이 시간
-import { stage, el, fade, session, setPaused, setSpeed, dropTouch, hush, settings, setMusic, quiet, turnScreen } from './core.js';
-import { app } from './ui.js';
+import { stage, el, fade, session, setPaused, setSpeed, dropTouch, hush, speaking, settings, setMusic, quiet, turnScreen } from './core.js';
+import { app, lastCall } from './ui.js';
 import * as pages from './home.js';
 import * as adult from './adult.js';
 import * as friends from './games/friends.js';
-import * as stones from './games/stones.js';
+import * as maze from './games/maze.js';
 import * as mirror from './games/mirror.js';
 import * as cards from './games/cards.js';
 import * as hidden from './games/hidden.js';
@@ -14,10 +14,10 @@ import * as blend from './games/blend.js';
 import * as sounds from './games/sounds.js';
 import * as trace from './games/trace.js';
 
-const SCENES = { home: pages.home, sleep: pages.sleep, end: pages.end, friends: friends.start, stones: stones.start, mirror: mirror.start, cards: cards.start, hidden: hidden.start, draw: draw.start, market: market.start, blend: blend.start, sounds: sounds.start, trace: trace.start };
+const SCENES = { home: pages.home, sleep: pages.sleep, end: pages.end, friends: friends.start, maze: maze.start, mirror: mirror.start, cards: cards.start, hidden: hidden.start, draw: draw.start, market: market.start, blend: blend.start, sounds: sounds.start, trace: trace.start };
 const GRACE = 180; // 시간이 다 돼도 하던 판은 이만큼(초) 마저 할 수 있다
 const isGame = (n) => !['home', 'sleep', 'end'].includes(n);
-let now = null, root = null;
+let now = null, root = null, warned = false;
 let stale = false; // 새 버전을 다 받았다. 놀이를 끊지 않고 첫 화면에서만 바꾼다.
 
 app.go = (name) => {
@@ -28,7 +28,7 @@ app.go = (name) => {
   if (name === 'home' && stale) { session.save(); location.reload(); return; }
   const old = root;
   dropTouch(); hush();
-  now = name;
+  now = name; warned = false;
   stage.dataset.scene = name;
   document.documentElement.style.background = document.body.style.background = name === 'end' ? '#41545c' : '#cfdcd6';
   root = el('g', { opacity: 0 }, stage);
@@ -46,6 +46,8 @@ setInterval(() => {
   if (!isGame(now) || !document.getElementById('adult').hidden) return;
   session.used += 1;
   if (session.used % 5 === 0) session.save();
+  // 시간이 다 되면 하던 말이 끝나기를 기다렸다가(길어도 8초) 이번 판이 마지막이라고 알려 준다. 이야기를 듣거나 고르는 중이면 판이 시작된 뒤에 알린다.
+  if (session.over && !warned && !root.querySelector('[data-story],[data-mode]') && (!speaking() || session.used >= settings.minutes * 60 + 8)) { warned = true; lastCall(root); }
   if (session.used >= settings.minutes * 60 + GRACE) app.go('sleep');
 }, 1000);
 document.addEventListener('visibilitychange', () => {

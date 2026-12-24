@@ -47,7 +47,7 @@ def test_market_shows_how_many_with_pictures(page):
                 assert all(a >= edge[0] and b >= edge[1] and c <= edge[2] and d <= edge[3] for a, b, c, d in goods)
 
 def test_nothing_asks_for_addition(page):
-    r = page.evaluate("""async () => { const out = []; for (const g of ['friends', 'stones', 'mirror', 'cards', 'hidden', 'draw', 'market', 'blend', 'sounds', 'trace']) { const s = await (await fetch(`js/games/${g}.js`)).text(); if (/adding|numberTray|makeSums/.test(s)) out.push(g); }
+    r = page.evaluate("""async () => { const out = []; for (const g of ['friends', 'maze', 'mirror', 'cards', 'hidden', 'draw', 'market', 'blend', 'sounds', 'trace', 'train']) { const s = await (await fetch(`js/games/${g}.js`)).text(); if (/adding|numberTray|makeSums/.test(s)) out.push(g); }
       const m = await import('./js/lines.js'), c = await import('./js/core.js'), l = m.everyLine(c.el('g', {}, c.stage)); return [out, [...l.story, ...l.clear].filter((s) => /더하기|모두 몇/.test(s))]; }""")
     assert r == [[], []]
 

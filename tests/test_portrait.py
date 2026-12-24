@@ -58,7 +58,7 @@ def test_turning_between_and_during_rounds(page, game, start):
 
 
 def test_turning_keeps_what_is_done(page):
-    """뒤집은 카드, 찾은 물건, 심은 꽃, 놓은 돌, 그은 선이 돌린 뒤에도 남아 있다"""
+    """뒤집은 카드, 찾은 물건, 심은 꽃, 그은 선이 돌린 뒤에도 남아 있다"""
     fast(page)
     enter(page, 'cards'); ready(page)
     c = ask(page, "return [...L.querySelectorAll('[data-card]')].map(c=>[...at(c),c.dataset.card])")
@@ -95,21 +95,11 @@ def test_turning_keeps_what_is_done(page):
 
 
 def test_turning_while_dragging_puts_the_piece_back(page):
-    enter(page, 'stones'); ready(page)
-    x, y = ask(page, "const n=[...L.querySelectorAll('g')].find(n=>n.piece);n.id='one';return at(n)")
+    enter(page, 'blend'); ready(page)
+    x, y = ask(page, "const n=L.querySelector('[data-letter]');n.id='one';return at(n)")
     page.mouse.move(x, y); page.mouse.down(); page.mouse.move(500, 300, steps=4)
     turn(page); page.wait_for_timeout(700); page.mouse.up()
-    u, v = ask(page, "return at(document.getElementById('one'))"); assert 0 < u < 744 and 936 < v < 1133
-
-
-def test_placed_stones_stay_on_their_cells(page):
-    fast(page); configure(page, stones=6); enter(page, 'stones'); ready(page)
-    q = ask(page, "const n=[...L.querySelectorAll('g')].find(n=>n.piece&&n.piece.answer);n.id='one';return {turn:n.piece.turn,answer:n.piece.answer}")
-    here = lambda: ask(page, "return at(document.getElementById('one'))")
-    for _ in range((4 - q['turn']) % 4): tap(page, *here()); page.wait_for_timeout(30)
-    x, y = stone_at(page, *q['answer']); drag(page, here(), (x, y + 26)); page.wait_for_timeout(200)
-    assert here() == pytest.approx([x, y], abs=1)
-    turn(page); assert here() == pytest.approx(list(stone_at(page, *q['answer'])), abs=1)
+    u, v = ask(page, "return at(document.getElementById('one'))"); assert 0 < u < 744 and 908 < v < 1133
 
 
 def test_story_starts_again_when_garden_turns(page):

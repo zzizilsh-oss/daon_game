@@ -1,5 +1,6 @@
 // 게임 화면에 공통으로 나오는 것: 해 길, 집 단추, 자물쇠, 라운드 진행
 import { ART } from './art.js';
+import { SAY } from './lines.js';
 import { el, put, line, text, onTap, session, settings, wait, fade, sound, say, hush, adapt, seat, either, view, backdrop } from './core.js';
 
 export const app = { go: null, openAdult: null }; // main.js가 채운다
@@ -90,6 +91,25 @@ async function tell(root, story) {
   await fade(layer, 1, 0, 300);
   layer.remove();
 }
+/** 그림이 칸 밖으로 나가면 칸 안에 들어오게 줄이고 가운데로 옮긴다. 돌려준 함수는 (원래 자리 [x, y, 크기], 칸 너비, 칸 높이)로 알맞은 자리를 준다. */
+export function fitted(art) {
+  const b = art.getBBox();
+  return ([x, y, k], w, h) => {
+    const edge = Math.max(-b.x * k - w / 2, (b.x + b.width) * k - w / 2, -b.y * k - h / 2, (b.y + b.height) * k - h / 2);
+    if (edge <= 0) return [x, y, k];
+    const small = Math.min(k, (w - 16) / b.width, (h - 16) / b.height);
+    return [x - (b.x + b.width / 2) * small, y - (b.y + b.height / 2) * small, small];
+  };
+}
+/** 놀이 시간이 다 되면 해가 있던 자리에 '이번 판이 마지막'이라고 잠시 알려 준다. */
+export async function lastCall(root) {
+  const g = seat(put(root, '<rect x="-226" y="-42" width="452" height="80" rx="32" fill="#8a7462" opacity=".55"/><rect x="-226" y="-46" width="452" height="80" rx="32" fill="#fbf7ea"/><path transform="translate(-184 -6)" d="M8 -20A22 22 0 1 0 20 12A18 18 0 0 1 8 -20Z" fill="#dfb878"/>'), (t) => [t ? 372 : 566.5, 60]);
+  g.setAttribute('pointer-events', 'none'); g.dataset.role = 'last';
+  text(g, '이번 판이 마지막이야', 22, 5, 34);
+  say(SAY.last);
+  await fade(g, 0, 1, 500); await wait(g, 9000); await fade(g, 1, 0, 800);
+  g.remove();
+}
 /** 무대 아래쪽 말풍선. 돌려준 함수로 말을 바꾼다. */
 export function caption(layer) {
   const g = put(layer, '');
@@ -103,21 +123,30 @@ export function caption(layer) {
   g.setAttribute('pointer-events', 'none');
   return (str) => { t.textContent = str; fit(view.tall); };
 }
-/** 놀이 방법 고르기. choices는 [이름, 글, 그림], 고른 이름을 돌려준다. */
-export function chooser(root, question, choices, size = 42) {
+/** 놀이 방법 고르기. choices는 [이름, 글, 그림], 고른 이름을 돌려준다. more가 있으면 아래에 그 띠([이름, 큰 글, 작은 글, 그림])도 놓는다. */
+export function chooser(root, question, choices, size = 42, more = null) {
   const layer = el('g', { opacity: 0 }, root);
   backdrop(layer, ART.bg.meadow, { ky: 1.53 }); chrome(layer);
   const title = seat(put(layer, ''), (t) => (t ? [372, 152, 0.95] : [566.5, 166, 1]));
   text(title, question, 0, 0, 40);
   return new Promise((go) => {
     let picked = false;
+    const choose = (b, mode) => onTap(b, async () => { picked = true; sound.soft(); await fade(layer, 1, 0, 300); layer.remove(); go(mode); }, () => !picked);
     choices.forEach(([mode, label, art], i) => {
       const b = put(layer, `<rect x="-150" y="-131" width="300" height="346" rx="40" fill="#93ab90"/><rect x="-150" y="-139" width="300" height="346" rx="40" fill="#f1eadb"/>${art}`);
-      seat(b, (t) => (t ? [372, 306 + i * 290, 0.82] : [240 + i * 326.5, 345, 1]));
+      seat(b, (t) => (more ? (t ? [372, 262 + i * 250, 0.7] : [240 + i * 326.5, 322, 0.94]) : t ? [372, 306 + i * 290, 0.82] : [240 + i * 326.5, 345, 1]));
       text(b, label, 0, 175, size);
       b.dataset.mode = mode;
-      onTap(b, async () => { picked = true; sound.soft(); await fade(layer, 1, 0, 300); layer.remove(); go(mode); }, () => !picked);
+      choose(b, mode);
     });
+    if (more) {
+      const [mode, label, under, art] = more;
+      const b = put(layer, `<rect x="-330" y="-54" width="660" height="116" rx="34" fill="#8a7462"/><rect x="-330" y="-62" width="660" height="116" rx="34" fill="#fbf7ea"/><rect x="-312" y="-50" width="150" height="92" rx="16" fill="#fdfaf1" stroke="#d9ccad" stroke-width="3"/>${art}<circle cx="280" cy="-4" r="34" fill="#5f7f6c"/><path d="M270 -20L296 -4L270 12Z" fill="#fbf8ee" stroke="#fbf8ee" stroke-width="5" stroke-linejoin="round"/>`);
+      seat(b, (t) => (t ? [372, 1032] : [566.5, 654]));
+      text(b, label, 44, -10, 29); text(b, under, 44, 26, 25, '#5f7a68');
+      b.dataset.mode = mode;
+      choose(b, mode);
+    }
     fade(layer, 0, 1); say(question);
   });
 }
@@ -126,6 +155,8 @@ export async function playRounds(root, total, round, story) {
   if (story) await tell(root, story);
   for (let i = 0; i < total; i++) {
     const layer = el('g', { opacity: 0 }, root);
+    const last = root.querySelector(':scope > [data-role=last]');
+    if (last) root.append(last); // 판이 바뀌는 사이에 나온 알림이 새 판에 가려지지 않게 한다
     fade(layer, 0, 1);
     await round(layer, i);
     sound.done();

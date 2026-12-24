@@ -1,7 +1,7 @@
 // 그림 그리기: 마음대로 그리거나, 완성 그림을 보고 그리거나, 배경까지 색칠한다. 다 그리면 그림이 살아 움직인다.
-// 그림은 선(점의 목록)으로만 들고 있고 어디에도 저장하거나 보내지 않는다.
+// 그림은 선(점의 목록)으로만 들고 있고 어디에도 보내지 않는다. 그리던 그림 한 장만 이 기기에 잠깐 두었다가, 다 그리거나 날짜가 바뀌면 지운다.
 import { ART } from '../art.js';
-import { put, el, fade, wiggle, wait, touchable, onTap, everyFrame, settings, session, sound, say, line, text, nextTheme, backdrop, seat, settle, adapt, either, local, view, stage, shuffle } from '../core.js';
+import { put, el, fade, wiggle, wait, touchable, onTap, everyFrame, settings, session, sketch, sound, say, line, text, nextTheme, backdrop, seat, settle, adapt, either, local, view, stage, shuffle } from '../core.js';
 import { chrome, playRounds, caption, chooser } from '../ui.js';
 import { SAY, copyStart, copyDone, paintStart, paintDone } from '../lines.js';
 import { stories, weather } from '../stories.js';
@@ -102,6 +102,9 @@ function dotted(g, k, help) {
     for (const [a, v] of Object.entries({ stroke: help === 2 ? '#8f8674' : '#b9b09d', 'stroke-width': n1((help === 2 ? 5 : 4) / k), 'stroke-dasharray': `.1 ${n1((help === 2 ? 11 : 13) / k)}`, 'stroke-linecap': 'round' })) n.setAttribute(a, v);
   }
 }
+/** 종이 크기. 보고 그릴 때는 보기 그림이 옆에 놓여 조금 작다. */
+const SHEET = (copy, tall) => (copy ? (tall ? [680, 450] : [563, 496]) : tall ? [680, 690] : [897, 496]);
+const unpack = (flat) => Array.from({ length: flat.length / 2 }, (_, i) => [flat[i * 2], flat[i * 2 + 1]]);
 const fitIn = (w, h, [x, y, aw, ah], max = 9) => { const k = Math.min(aw / w, ah / h, max); return [x + (aw - w * k) / 2, y + (ah - h * k) / 2, k]; };
 
 // ---------- 살아 움직이기 ----------
@@ -137,16 +140,20 @@ export async function start(root) {
   const sheet = (inner) => `<rect x="-126" y="-115" width="252" height="230" rx="28" fill="${PAPER}"/>${inner}`;
   const fox = models['여우'].art, faint = fox.replace(/fill="#[0-9a-f]{6}"/g, `fill="${PAPER}" stroke="#a99f8d" stroke-width="2.4" stroke-dasharray=".1 5" stroke-linecap="round"`);
   const beach = (() => { const id = 'mini'; return `<clipPath id="${id}"><rect width="897" height="496" rx="60"/></clipPath><g transform="translate(-112 -62) scale(.25)" clip-path="url(#${id})">${scenes['바다'].map(({ wide: [x, y, k, art] }, i) => `<g transform="translate(${x} ${y}) scale(${k})">${(i < 2 || i === 13 ? art : art.replace(/fill="#(?!33413f)[0-9a-f]{6}"/g, `fill="${PAPER}" stroke="${INKED}" stroke-width="${n1(5 / k)}"`))}</g>`).join('')}</g>`; })();
-  const mode = await chooser(root, SAY.how, [
+  // 그리던 그림: 원래 종이의 선을 그대로 줄여 보여 준다
+  const saved = sketch.get(), known = { free: { '': 1 }, copy: models, paint: scenes }, kept = saved && saved.name in (known[saved.mode] ?? {}) ? saved : null; // 새 버전에서 없어진 그림이면 이어 그리지 않는다
+  const mini = kept && (() => { const [w, h] = SHEET(kept.mode === 'copy', kept.tall), [x, y, k] = fitIn(w, h, [-308, -46, 142, 84]); return `<g transform="translate(${x} ${y}) scale(${k})">${kept.strokes.map((s) => { const [ox, oy, sk] = s.at; return `<g transform="translate(${ox} ${oy}) scale(${sk})">${line(smooth(unpack(s.pts)), s.color, Math.max(s.w, 6 / k / sk))}</g>`; }).join('')}</g>`; })();
+  const chosen = await chooser(root, SAY.how, [
     ['free', '마음대로 그리기', sheet(`<g transform="translate(-112 -72) scale(.252)">${doodle.map(([d, q, w]) => line(d, q, w)).join('')}</g>`)],
     ['copy', '보고 그리기', sheet(`<rect x="-114" y="-62" width="100" height="124" rx="14" fill="#e4ebe2"/><g transform="translate(-68 48) scale(.8)">${fox}</g><g transform="translate(42 56) scale(.95)">${faint}</g>`)],
-    ['paint', '색칠하기', sheet(beach)]], 36);
-  playRounds(root, 2, (layer) => new Promise((finish) => page(layer, mode, finish)), stories.draw(mode));
+    ['paint', '색칠하기', sheet(beach)]], 36, kept && ['again', '아까 그리던 그림', '이어서 그리기', mini]);
+  const again = chosen === 'again' ? kept : null, mode = again ? again.mode : chosen;
+  playRounds(root, 2, (layer, round) => new Promise((finish) => page(layer, mode, finish, round ? null : again)), again ? null : stories.draw(mode));
 
-  function page(layer, mode, finish) {
-    const born = view.tall, copy = mode === 'copy', looks = ART.learn.numbers.looks, look = looks[nextTheme('draw-look', looks)];
+  function page(layer, mode, finish, old) {
+    const born = old ? old.tall : view.tall, copy = mode === 'copy', looks = ART.learn.numbers.looks, look = looks[nextTheme('draw-look', looks)];
     // 종이의 모양은 펼친 때의 방향으로 정하고, 돌리면 종이째 크기를 맞춘다
-    const [w, h] = copy ? (born ? [680, 450] : [563, 496]) : (born ? [680, 690] : [897, 496]);
+    const [w, h] = SHEET(copy, born);
     const area = (t) => (copy ? (t ? [32, 352, 680, 450] : [452, 104, 563, 496]) : (t ? [32, 112, 680, 690] : [118, 104, 897, 496]));
     const ground = backdrop(layer, look.bg, { ky: 1.53 });
     const desk = el('g', {}, layer); // 도구와 보기 그림. 다 그리면 치운다
@@ -160,7 +167,7 @@ export async function start(root) {
     let parts = [], model = null, name = '';
 
     if (copy) {
-      name = nextTheme('draw-model', models); model = { ...models[name] };
+      name = old?.name ?? nextTheme('draw-model', models); model = { ...models[name] };
       either(desk, '<rect x="118" y="112" width="316" height="496" rx="26" fill="#93ab90"/><rect x="118" y="104" width="316" height="496" rx="26" fill="#e4ebe2"/>', '<rect x="32" y="120" width="680" height="222" rx="26" fill="#93ab90"/><rect x="32" y="112" width="680" height="222" rx="26" fill="#e4ebe2"/>');
       const tag = put(desk, '<rect x="-50" y="-24" width="100" height="46" rx="20" fill="#5f7f6c"/>');
       text(tag, '보기', 0, 8, 25, '#fbf8ee'); seat(tag, (t) => (t ? [100, 156] : [186, 148]));
@@ -171,7 +178,7 @@ export async function start(root) {
       model.guide = put(under, model.art, model.x, model.y, model.k);
       if (settings.draw) dotted(model.guide, model.k, settings.draw); else model.guide.replaceChildren();
     } else if (mode === 'paint') {
-      name = nextTheme('draw-scene', scenes);
+      name = old?.name ?? nextTheme('draw-scene', scenes);
       parts = scenery(under, scenes[name], born);
     }
     const cells = parts.flatMap((p) => p.cells);
@@ -186,7 +193,7 @@ export async function start(root) {
     };
     const dots = [7, 13, 21].map((r, i) => round(`size${i}`, `<circle r="${r}"/>`, (t) => (t ? [84 + i * 88, 866] : [60, 190 + i * 96]), () => { size = i; sound.soft(); }));
     const rubber = round('eraser', '<g transform="rotate(-28)"><rect x="-21" y="-12" width="42" height="24" rx="6" fill="#dba0a4"/><rect x="-21" y="-12" width="16" height="24" rx="6" fill="#f7f1e2"/></g>', (t) => (t ? [384, 866] : [1073, 190]), () => { erasing = !erasing; sound.soft(); });
-    const back = round('undo', line('M-8 -16L-19 -5L-8 6M-18 -5H6a10 10 0 0 1 0 20H-7', '#40544c', 5), (t) => (t ? [486, 866] : [1073, 290]), () => { const was = history.pop(); if (was) { strokes = was; lay(); sound.soft(); } });
+    const back = round('undo', line('M-8 -16L-19 -5L-8 6M-18 -5H6a10 10 0 0 1 0 20H-7', '#40544c', 5), (t) => (t ? [486, 866] : [1073, 290]), () => { const was = history.pop(); if (was) { strokes = was; lay(); keep(); sound.soft(); } });
     round('done', `<circle cy="5" r="46" fill="#4a6656"/><circle r="46" fill="#5f7f6c"/>${line('M-20 2L-6 16L21 -14', '#fbf8ee', 9)}`, (t) => (t ? [644, 866] : [1073, 520]), () => {
       if (strokes.length) wake(); else { say(SAY.first); wiggle(pens[color], 8); }
     }, 46);
@@ -241,10 +248,17 @@ export async function start(root) {
       else { now.pts.push(into(p)); redraw(now); if (now.pts.length > 260) pen(p); }
       last = p;
     };
-    const up = () => { if (begun && begun !== strokes) { history.push(begun); if (history.length > 60) history.shift(); } begun = now = null; show(); };
-    touchable(pad, { enabled: () => !over, start: (p, from) => { down(from); }, move: go, end: () => { if (begun) up(); }, tap: (p) => { down(p); up(); } });
+    const up = () => { if (begun && begun !== strokes) { history.push(begun); if (history.length > 60) history.shift(); keep(); } begun = now = null; show(); };
+    /** 집으로 가거나 앱이 닫혀도 이어 그릴 수 있게 그리던 그림을 적어 둔다. */
+    const keep = () => (strokes.length ? sketch.keep({ mode, name, tall: born, strokes: strokes.map(({ pts, color: c, w: sw, space: s }) => ({ pts: pts.flatMap((q) => q.map((v) => Math.round(v * 100) / 100)), color: c, w: sw, cell: cells.indexOf(s), at: [s.ox, s.oy, s.k] })) }) : sketch.clear());
+    if (old) {
+      strokes = old.strokes.map((s) => { const q = { pts: unpack(s.pts), color: s.color, w: s.w, space: cells[s.cell] ?? whole }; q.node = crayon(q); return q; });
+      history.push(...strokes.map((_, i) => strokes.slice(0, i)).slice(-60)); // 이어 그릴 때도 하나씩 되돌릴 수 있다
+      lay();
+    }
+    touchable(pad, { pad: true, enabled: () => !over, start: (p, from) => { down(from); }, move: go, end: () => { if (begun) up(); }, tap: (p) => { down(p); up(); } });
     show(); chrome(layer, { line: look.line, plain: true, panel: '#e4ebe2' });
-    say({ free: SAY.free, copy: copyStart(name), paint: paintStart(name) }[mode]);
+    say(old ? SAY.again : { free: SAY.free, copy: copyStart(name), paint: paintStart(name) }[mode]);
     layer.sheet = () => ({ ...board.pos, w, h, strokes: strokes.length });
     const clock = setInterval(() => {
       if (!layer.isConnected || over) return clearInterval(clock);
@@ -255,7 +269,7 @@ export async function start(root) {
     async function wake() {
       if (over) return;
       if (begun) up();
-      over = true; sound.good();
+      over = true; sketch.clear(); sound.good();
       const world = el('g', { opacity: 0 }, layer);
       const hello = { free: SAY.awake, copy: copyDone(name, model?.place), paint: paintDone(name) }[mode];
       if (mode === 'paint') {

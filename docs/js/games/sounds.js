@@ -1,11 +1,11 @@
 // 초성 찾기: 그림의 이름을 떠올리고 글자마다 첫소리 친구를 넣는다.
 import { ART } from '../art.js';
 import { el, put, wiggle, wait, onTap, shuffle, settings, sound, say, line, text, nextTheme, backdrop, either, seat, settle as slide, local, view } from '../core.js';
-import { chrome, playRounds } from '../ui.js';
+import { chrome, playRounds, fitted } from '../ui.js';
 import { SAY } from '../lines.js';
 import { stories } from '../stories.js';
 import { initial, BASIC_CONSONANTS } from '../korean.js';
-import { letterFriend, letterTray } from '../trays.js';
+import { letterFriend, letterTray, helpAt } from '../trays.js';
 
 /** 카드에 쓸 낱말과 글자 친구. 최근에 나온 낱말은 한 바퀴 돌 때까지 다시 나오지 않는다. */
 export function makeRound(count) {
@@ -36,7 +36,8 @@ export function start(root) {
       const card = seat(el('g', {}, layer), (t) => (t ? [372, 500 + (i - (count - 1) / 2) * pitch] : [x, 0]));
       either(card, `<rect x="${-half}" y="126" width="${wide}" height="456" rx="34" fill="${look.edge}"/><rect x="${-half}" y="118" width="${wide}" height="456" rx="34" fill="#fbf7ea"/><rect x="${24 - half}" y="142" width="${wide - 48}" height="232" rx="24" fill="#e6ebe0"/>`,
         `<rect x="-332" y="${8 - tallH / 2}" width="664" height="${tallH}" rx="34" fill="${look.edge}"/><rect x="-332" y="${-tallH / 2}" width="664" height="${tallH}" rx="34" fill="#fbf7ea"/><rect x="-312" y="${20 - tallH / 2}" width="250" height="${tallH - 40}" rx="24" fill="#e6ebe0"/>`);
-      const art = seat(put(card, ART.learn.words[word] ?? ART.learn.longWords[word]), (t) => (t ? [-187, 0, artK] : [0, 258, count === 4 ? 1.75 : 2.1]));
+      const art = put(card, ART.learn.words[word] ?? ART.learn.longWords[word]), fit = fitted(art);
+      seat(art, (t) => (t ? fit([-187, 0, artK], 250, tallH - 40) : fit([0, 258, count === 4 ? 1.75 : 2.1], wide - 48, 232)));
       card.dataset.word = word;
       onTap(card, () => { wiggle(art, 3); say(word); });
       const step = word.length === 3 ? 74 : count === 4 ? 100 : 122, k = word.length === 3 ? 0.62 : count === 4 ? 0.78 : 0.86;
@@ -53,10 +54,10 @@ export function start(root) {
       slots.push(...mine);
     });
 
-    letterTray(layer, letters, () => look.body, look.tray, (ch, p) => {
+    const friend = letterTray(layer, letters, () => look.body, look.tray, (ch, p) => {
       const t = view.tall, high = t ? Math.min(105, tallH / 2) : 105, off = (q) => { const at = local(q.card, p), [x, y] = q.spot(t); return { x: Math.abs(at.x - x), y: Math.abs(at.y - y) }; };
       const s = slots.filter((q) => !q.full && off(q).x < q.reach(t) && off(q).y < high).sort((a, b) => off(a).x - off(b).x)[0];
-      if (s?.want !== ch) return false;
+      if (s?.want !== ch) { if (s) helpAt(s, friend); return false; }
       s.full = true;
       settle(s, ch, p);
       return true;

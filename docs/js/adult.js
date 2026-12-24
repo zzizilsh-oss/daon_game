@@ -49,7 +49,7 @@ function quiz(misses) {
 const g = (svg, x, y, k) => `<svg viewBox="-60 -60 120 120"><circle r="58" fill="#dfe6d6"/><g transform="translate(${x} ${y}) scale(${k})">${svg}</g></svg>`;
 const ROWS = [
   ['friends', '숲속 친구들', g(ART.homes.forest.cast.fox[0], -6, 46, 0.8), [[4, '4마리'], [6, '6마리'], [8, '8마리']]],
-  ['stones', '징검다리', g(ART.crossing.pond.hero, -4, 28, 0.95), [[4, '조각 4'], [6, '조각 6'], [8, '조각 8']]],
+  ['maze', '미로 빠져나가기', g(ART.crossing.pond.hero, -4, 28, 0.95), [[1, '쉬움'], [2, '보통'], [3, '어려움']]],
   ['mirror', '쌍둥이 꽃밭', g(ART.mirror.garden.kinds[0], 0, 42, 1.05), [[0, '자유'], [2, '2줄'], [3, '3줄'], [4, '넓게']]],
   ['cards', '짝꿍 카드', g(ART.petals, 0, 0, 1), [[12, '12장'], [16, '16장'], [20, '20장'], [24, '24장']]],
   ['hidden', '숨은그림', g(ART.items.umbrella, 0, 0, 0.9), [[8, '8개'], [12, '12개'], [16, '16개']]],
@@ -67,7 +67,7 @@ function panel() {
     <div class="panel opt o3"><span>이름 부르기</span><input maxlength="10" placeholder="아이 이름" aria-label="아이 이름" autocomplete="off"><button class="switch" role="switch" data-sw="callName" aria-label="이름 부르기"></button></div>
     <div class="panel opt o4"><span>말소리</span><button class="switch" role="switch" data-sw="voice" aria-label="말소리"></button><span>배경음악</span><button class="switch" role="switch" data-sw="music" aria-label="배경음악"></button></div>
     <div class="panel rows">${ROWS.map(([id, label, icon, opts]) => `<div class="row">${icon}<b>${label}</b><div class="seg" role="group" aria-label="${label}">${opts.map(([v, t]) => `<button data-set="${id}" data-v="${v}">${t}</button>`).join('')}</div></div>`).join('')}</div>
-    <p class="note"><span class="off">오프라인 준비를 확인하고 있어요.</span> 이름은 이 기기에만 저장돼요. 말소리는 AI로 만든 음성이에요.</p>`);
+    <p class="note"><span class="off">오프라인 준비를 확인하고 있어요.</span> 이름과 그림은 이 기기에만 저장돼요. 말소리는 AI로 만든 음성이에요.</p>`);
   const paint = () => {
     box.querySelectorAll('[data-set]').forEach((b) => b.setAttribute('aria-pressed', settings[b.dataset.set] === Number(b.dataset.v)));
     box.querySelectorAll('[data-sw]').forEach((b) => b.setAttribute('aria-checked', settings[b.dataset.sw]));

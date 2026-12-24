@@ -4,7 +4,7 @@ import { put, glide, wiggle, wait, onTap, shuffle, settings, sound, say, line, t
 import { chrome, playRounds } from '../ui.js';
 import { stories } from '../stories.js';
 import { initial, vowel, isVowel, BASIC_CONSONANTS, BASIC_VOWELS } from '../korean.js';
-import { letterFriend, letterTray } from '../trays.js';
+import { letterFriend, letterTray, helpAt } from '../trays.js';
 
 /** 1은 모음만, 2는 두 글자 낱말, 3은 세 글자 낱말 */
 export function makeWord(level) {
@@ -49,9 +49,10 @@ export function start(root) {
     });
 
     // 집만 맞으면 자음은 자음 자리, 모음은 모음 자리로 알아서 들어간다
-    letterTray(layer, letters, bodyOf, look.tray, (ch, p) => {
-      const s = slots.find((q) => { const at = local(q.house, p); return !q.full && q.want === ch && Math.abs(at.x) < 160 && at.y > 300 && at.y < 610; });
-      if (s) settle(s, ch, p);
+    const friend = letterTray(layer, letters, bodyOf, look.tray, (ch, p) => {
+      const open = slots.filter((q) => { const at = local(q.house, p); return !q.full && Math.abs(at.x) < 160 && at.y > 300 && at.y < 610; });
+      const s = open.find((q) => q.want === ch);
+      if (s) settle(s, ch, p); else if (open.length) helpAt(open.find((q) => isVowel(q.want) === isVowel(ch)) ?? open[0], friend);
       return Boolean(s);
     });
     async function settle(s, ch, p) {

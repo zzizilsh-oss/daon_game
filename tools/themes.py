@@ -35,17 +35,14 @@ def snowhill():
 DOORS = dict(farm=(barnyard(), {'#6f8060': '#8a6a4c', '#73875f': '#b3a274'}, '#8fa085'), winter=(snowhill(), {'#6f8060': '#a9bfca', '#73875f': '#c3d0d5', '#4f4a3f': '#4b5a66'}, '#8298a5'))
 
 
-# 징검다리: 물가 배경은 색만 바꾸고, 발판과 친구는 따로 그린다
-def floe(k): return p(STONE_D[k], '#6d95a8', 'transform="translate(3 6)"') + p(STONE_D[k], '#eef3f3') + p('M-22 8Q0 20 24 6Q18 24 0 24Q-18 22 -22 8Z', '#d3e0e4')
-def leafpad(k): return p(STONE_D[k], '#5f8483', 'transform="translate(3 6)"') + p(STONE_D[k], ('#c08a55', '#b9a052')[k]) + ln('M-26 6Q0 0 27 -8M-8 3l-7 -13M8 0l8 12', ('#a37040', '#9c843c')[k], 3)
-STONE_D = ['M-34 -3Q-32 -29 -3 -31Q32 -32 35 -3Q36 26 3 29Q-32 31 -34 -3Z', 'M-35 2Q-34 -27 0 -30Q34 -29 34 0Q32 29 -2 30Q-34 29 -35 2Z']
-def berg(f): return p('M-34 24L-24 -8L-6 -32L8 -14L20 -22L34 24Z', '#c9dbe2') + p('M-6 -32L8 -14L2 24H-14Z', '#e4eef0') + (g(seal(1), 2, 24, .42) if f else '')
-def boulder(f): return p('M-34 22Q-38 -14 -10 -26Q24 -32 34 0Q38 20 28 24H-28Z', '#8b9088') + p('M-22 -6Q-12 -22 8 -22Q-4 -12 -22 -6Z', '#a5aaa0') + (g(mush(), 12, -18, .5) if f else '')
+# 미로 빠져나가기: 주인공과 집, 미로의 색(ground 둘레, floor 길, wall 벽, light 벽의 밝은 줄, ink 긋는 선)
 def igloo(): return p('M-54 26Q-54 -36 0 -36Q54 -36 54 26Z', '#eef3f3') + ln('M-44 -6H44M-52 12H52M-16 -34V-6M16 -34V-6M-32 -6V12M32 -6V12', '#c3d3d9', 3) + p('M-18 26V8Q-18 -10 0 -10Q18 -10 18 8V26Z', '#5b7382')
 def stump(): return p('M-40 26Q-32 0 -36 -20H36Q32 0 40 26Z', '#8a6d53') + el(0, -20, 36, 12, '#c9a97f') + el(0, -20, 20, 6.5, 'none', 'stroke="#a98560" stroke-width="3"') + g(mush(), 40, 8, .7)
-STONES = dict(
-    winter=dict(water={'#8fb0b0': '#7fa3b5', '#d8cfb2': '#f3f6f5', '#b9c3a0': '#dbe4e6', '#a9b691': '#c9d6da', '#8d9d74': '#b3c4c9'}, tiles=[floe(0), floe(1)], link='#dfe9ea', pads=[berg(0), berg(1)], goal=igloo(), hero=g(penguin(), 0, 8, .62), dot='#9dbccb', ghost='#c9dde6', line='#a9bcc4', done='#d9a85c', mark='#b8643f'),
-    autumn=dict(water={'#8fb0b0': '#86a3a0', '#d8cfb2': '#c9b48c', '#b9c3a0': '#cdb98a', '#a9b691': '#bda676', '#8d9d74': '#a58a55'}, tiles=[leafpad(0), leafpad(1)], link='#8a6a4c', pads=[boulder(0), boulder(1)], goal=stump(), hero=g(frog(), 0, 6, .62), dot='#a3bcb8', ghost='#bcd0cb', line='#a58a55', done='#f1e3b8', mark='#a24b38'))
+MAZE = dict(
+    winter=dict(water={'#8fb0b0': '#7fa3b5', '#d8cfb2': '#f3f6f5', '#b9c3a0': '#dbe4e6', '#a9b691': '#c9d6da', '#8d9d74': '#b3c4c9'}, goal=igloo(), hero=g(penguin(), 0, 8, .62), line='#a9bcc4', done='#d9a85c',
+                maze=dict(ground='#dbe5e8', floor='#eef4f5', wall='#7299b0', light='#a5c3d2', ink='#e08a5a')),
+    autumn=dict(water={'#8fb0b0': '#86a3a0', '#d8cfb2': '#c9b48c', '#b9c3a0': '#cdb98a', '#a9b691': '#bda676', '#8d9d74': '#a58a55'}, goal=stump(), hero=g(frog(), 0, 6, .62), line='#a58a55', done='#f1e3b8',
+                maze=dict(ground='#d6bf8b', floor='#ecdcb6', wall='#a8743f', light='#cf9f5f', ink='#b5524a')))
 
 
 # 거울 놀이: 심거나 놓는 것 다섯 가지
@@ -70,9 +67,9 @@ MIRROR = dict(beach=dict(bg=seashore(), kinds=BEACH, colors=['#dcae9d', '#d08f7e
 # 짝꿍 카드 묶음 12가지씩. 동물(발밑 기준)은 가운데로 맞춘다
 _an = lambda f, k=.74, dy=48: g(f(0), 0, dy, k)
 DECKS = dict(
-    forest=[_an(f) for f in (rabbit, bear, fox, squirrel, owl, hedgehog, frog, mouse)] + [g(duck(), -4, 32, 1.05), acorn(), mush(), g(flower(1, 60), 0, 46, .9)],
+    forest=[_an(rabbit, .7)] + [_an(f) for f in (bear, fox, squirrel, owl, hedgehog, frog, mouse)] + [g(duck(), -4, 32, 1.05), acorn(), mush(), g(flower(1, 60), 0, 46, .9)],
     farm=[_an(f) for f in (cow, pig, sheep, horse, dog, cat, goat, hen)] + [pumpkin(), corn(), strawberry(), apple()],
-    sea=[f() for f in (whale, octopus, crab, turtle, jelly, seahorse, puffer, clown, seastar, conch, boat, lighthouse)],
+    sea=[g(whale(), -9, 8, .92)] + [f() for f in (octopus, crab, turtle, jelly, seahorse, puffer, clown, seastar, conch, boat, lighthouse)],
     winter=[_an(f) for f in (polarbear, arcticfox, snowyowl, penguin, seal, walrus, reindeer)] + [_an(hare, .6, 48), snowflake(), snowman(), scarfhat(), pinetree()],
     things=[umb('#c5838a', '#9a5d65'), key('#d2aa5c', '#a5803a'), cup('#86a3b3', '#5f7c8c'), hat(), bell(), clock(), ball(), book(), candle(), crown(), pencil(), yarn()])
 DECK_STYLE = dict(forest=['#6f8f93', '#8fabad', '#a9c0c0', '#dfe3cf'], farm=['#a97f6c', '#c39c8a', '#e0c6b4', '#ece0c4'], sea=['#5f8494', '#7fa3b1', '#a9cad3', '#d3e3e4'], winter=['#7c8fa6', '#9cadc1', '#cfdae6', '#dbe4ea'], things=['#8a7f9b', '#a79db6', '#cbc3d6', '#e6dfe6'])

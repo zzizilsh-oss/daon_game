@@ -59,10 +59,6 @@ def pond():
     return s + ''.join(tuft(x, y, '#8d9d74', 1.2) for x, y in ((40, 200), (76, 590), (1070, 160), (1092, 600)))
 
 
-STONE = ['M-34 -3Q-32 -29 -3 -31Q32 -32 35 -3Q36 26 3 29Q-32 31 -34 -3Z', 'M-35 2Q-34 -27 0 -30Q34 -29 34 0Q32 29 -2 30Q-34 29 -35 2Z']
-def stone(k): return p(STONE[k], '#789a9b', 'transform="translate(3 6)"') + p(STONE[k], '#b8b2a4') + p('M-23 -9Q-18 -24 4 -23Q16 -22 22 -16Q0 -18 -23 -9Z', '#cbc6b9')
-def pad(flowered): return (p('M0 0L36 -10A38 35 0 1 1 26 -26Z', '#7a9a76') + ln('M0 0L-24 -12M0 0L-26 10M0 0L-4 26M0 0L-5 -26', '#8dab87', 2.3)
-                           + (g(''.join(el(0, -12, 6, 12, '#e6cfcb', f'transform="rotate({a})"') for a in range(0, 360, 60)) + c(0, 0, 5, '#d9b36a'), -5, 2) if flowered else ''))
 def nest(): return (el(0, 8, 54, 22, '#9a7d5d') + el(0, 0, 47, 15, '#6e5843') + ln('M-50 6q24 16 50 16t50 -16', '#b79a75', 4) + el(-14, -3, 11, 14, '#ece4d0') + el(13, -3, 11, 14, '#ece4d0'))
 
 
@@ -83,7 +79,7 @@ def petals(): return ''.join(g(p('M0 0Q-13 -18 0 -38Q13 -18 0 0Z', '#a9c0c0'), 0
 
 
 def pond_tall():
-    """세로 징검다리: 위 물가에서 아래 물가로 건넌다"""
+    """세로 연못"""
     s = rr(0, 0, H, W, 0, '#b9c3a0') + p('M0 120Q200 92 380 110T744 98V0H0Z', '#a9b691') + rr(132, 166, 480, 696, 66, '#d8cfb2') + rr(143, 175, 458, 678, 58, '#8fb0b0')
     return s + ''.join(tuft(x, y, '#8d9d74', 1.2) for x, y in ((60, 260), (90, 620), (686, 330), (664, 760), (50, 840)))
 
@@ -142,15 +138,15 @@ ART = dict(
     learn=LEARN, trace=traces.trace(), draw=drawing.DRAW,
     stars=stars(),
     items={n: v[1] for n, v in ITEMS.items()}, itemNames={n: v[0] for n, v in ITEMS.items()},
-    sign=sign(), petals=petals(),
+    sign=sign(), petals=petals(), flag=ln('M0 0V-54', '#8a7462', 6) + p('M2 -54Q18 -64 32 -54T56 -54V-28Q42 -20 30 -28T2 -28Z', '#c96f5f'),
     bg=dict(table=table(), night=night(), meadow=meadow()),
     # 주제 묶음: 게임마다 이 가운데 하나를 고른다
     homes=dict(
         forest=dict(bg=forest(), line='#e7e2d0', door=door(), quilt=quilt(), cast={n: [f(0), f(1), LIKES[n](), FEET[n], tones(f(0))] for n, f in ANIMALS.items()}),
         **{t: dict(bg=themes.DOORS[t][0], ground={'farm': '#c2b183', 'winter': '#d3dde0'}[t], line=themes.DOORS[t][2], door=recolor(door(), to=themes.DOORS[t][1]), quilt=quilt(), cast={n: [f(0), f(1), like(), mark, tones(f(0))] for n, (f, like, mark) in cast.items()}) for t, cast in (('farm', themes.FARM), ('winter', themes.WINTER))}),
     crossing=dict(
-        pond=dict(bg=pond(), tiles=[stone(0), stone(1)], link='#a39d8f', pads=[pad(0), pad(1)], goal=nest(), hero=duck(), dot='#a8c3c1', ghost='#c3d5d0', line='#8d9d74', done='#e6c98c', mark='#b8643f'),
-        **{t: {**{k: v for k, v in d.items() if k != 'water'}, 'bg': recolor(pond(), to=d['water'])} for t, d in themes.STONES.items()}),
+        pond=dict(bg=pond(), goal=nest(), hero=duck(), line='#8d9d74', done='#e6c98c', maze=dict(ground='#b9c89d', floor='#8db3b6', wall='#74925f', light='#93b07c', ink='#f6e3a6')),
+        **{t: {**{k: v for k, v in d.items() if k != 'water'}, 'bg': recolor(pond(), to=d['water'])} for t, d in themes.MAZE.items()}),
     mirror=dict(
         garden=dict(bg=garden(), kinds=[flower(i, 44) for i in range(5)], packets=[seeds(i) for i in range(5)], start=sprout(), hole='#8f7663', guide=butterfly()),
         **{t: {**d, 'packets': [themes.packet(q, a) for q, a in zip(d['colors'], d['kinds'])]} for t, d in themes.MIRROR.items()}),
@@ -162,7 +158,7 @@ ART = dict(
 for name, ground in dict(garden='#a5bc9f', beach='#e6d8b8', veg='#aebb88').items(): ART['mirror'][name]['soil'], ART['mirror'][name]['tall'] = bed_tall(ART['mirror'][name]['bg'], ground)
 ART['bg']['tableTall'] = table_tall()
 ART['crossing']['pond']['tall'] = pond_tall()
-for name, d in themes.STONES.items(): ART['crossing'][name]['tall'] = recolor(pond_tall(), to=d['water'])
+for name, d in themes.MAZE.items(): ART['crossing'][name]['tall'] = recolor(pond_tall(), to=d['water'])
 
 
 def icon(size, out):

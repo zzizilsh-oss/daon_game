@@ -3,31 +3,6 @@ import re
 from play import *
 import pytest
 
-@pytest.mark.parametrize('count', [4, 6, 8])
-def test_stone_puzzles_are_always_solvable(page, count):
-    bad = page.evaluate("""async (count) => {
-      const { makePuzzle, route, COLS, ROWS } = await import('./js/games/stones.js');
-      const bad = [];
-      for (let i = 0; i < 400; i++) {
-        const z = makePuzzle(count), cells = new Set(), pads = new Set(z.pads.map(String));
-        if (z.pieces.length !== count) bad.push('조각 수');
-        for (const p of z.pieces) {
-          if (!p.answer) continue;
-          let c = p.cells; for (let r = 0; r < (4 - p.turn) % 4; r++) c = c.map(([x, y]) => [-y, x]);
-          for (const [x, y] of c) {
-            const k = `${x + p.answer[0]},${y + p.answer[1]}`;
-            const [a, b] = k.split(',').map(Number);
-            if (cells.has(k) || pads.has(k) || a < 0 || b < 0 || a >= COLS || b >= ROWS) bad.push('겹침 ' + k);
-            cells.add(k);
-          }
-        }
-        if (!route(cells, z.start, z.goal)) bad.push('길 없음');
-        if (z.start[0] !== 0 || z.goal[0] !== COLS - 1) bad.push('끝점');
-      }
-      return bad;
-    }""", count)
-    assert bad == []
-
 def test_quiz_is_two_digit_carrying_addition(page):
     qs = page.evaluate("async () => { const { makeQuiz } = await import('./js/adult.js'); return Array.from({ length: 2000 }, makeQuiz); }")
     for a, b in qs:

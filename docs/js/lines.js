@@ -6,22 +6,28 @@ import { stories, CROSSERS } from './stories.js';
 
 export const SAY = {
   who: '누구 집일까? 살짝 보이는 조각이랑 문 옆 그림을 잘 봐.',
-  turn: '조각을 톡 누르면 돌아가.',
+  shine: '반짝이는 쪽으로 가 볼까?',
   plant: '왼쪽 꽃밭이랑 똑같이 만들어 보자.', plantTall: '위쪽 꽃밭이랑 똑같이 만들어 보자.', decorate: '마음대로 꾸며 보자.',
   find: '아래 그림과 똑같은 것을 찾아보자.',
   names: '그림을 누르면 이름을 들려줄게.',
   thanks: '우와, 고마워!', closed: '손님이 모두 돌아갔어. 이제 가게 문을 닫자.',
   draw: '오늘은 무엇을 그려 볼까?', forks: '시작에서 출발해서 모든 길을 한 번씩만 지나가 봐.', stuck: '어? 막다른 길이네. 되돌아가서 다른 길로 가 볼까?',
-  how: '오늘은 어떻게 그려 볼까?', free: '무엇이든 마음대로 그려 봐.', first: '크레용으로 먼저 그려 볼까?', wake: '이제 그림을 깨워 보자!', awake: '우와! 네가 그린 그림이 모두 살아났어!',
+  how: '오늘은 어떻게 그려 볼까?', free: '무엇이든 마음대로 그려 봐.', first: '크레용으로 먼저 그려 볼까?', wake: '이제 그림을 깨워 보자!', again: '아까 그리던 그림이야. 이어서 그려 보자.', awake: '우와! 네가 그린 그림이 모두 살아났어!',
+  train: '빈칸에는 어떤 숫자가 탈까?', leave: '숫자가 모두 탔어. 기차가 출발한다!',
+  last: '이번 판이 마지막이야.',
   sleep: '해가 졌네. 친구들이 이제 자러 갈 시간이야. 우리도 이제 쉬자. 잘 자.',
 };
 const range = (n, f) => Array.from({ length: n }, (_, i) => f(i + 1));
 /** from 다음부터 n개를 센다. */
 export const counting = (n, from = 0) => range(n, (i) => COUNT[from + i]);
 export const order = (wants) => wants.map(([id, n], i) => `${ART.learn.goods[id][0]} ${BEFORE[n]} ${ART.learn.goods[id][1]}${i < wants.length - 1 ? ',' : ' 주세요.'}`);
-export const crossing = ({ who, home, tile }) => `${who}부터 깃발이 있는 ${home}까지 ${josa(tile, '을', '를')} 이어 줘.`;
+export const mazeStart = ({ who, home }) => `${who}부터 깃발이 있는 ${home}까지 선을 그어 줘.`;
+export const mazeDone = ({ who, home }) => `우와! ${josa(who, '이', '가')} ${home}에 도착했어!`;
 export const dotsStart = (sky) => `${josa(sky.point, '을', '를')} 일부터 차례대로 이어 줘.`;
 export const dotsMore = (n) => `${sino(n)}에서 이어 그려 봐.`;
+/** 두 자리 숫자 쓰기: 십삼은 1부터, 이십은 2부터 */
+export const TEENS = range(10, (i) => String(10 + i));
+export const teenStart = (ch) => [`${josa(sino(Number(ch)), '을', '를')} 써 보자.`, `${sino(Number(ch[0]))}부터 먼저!`];
 export const dotsDone = (name, sky) => `우와! ${josa(name, '이', '가')} ${sky.woke}`;
 export const forksDone = (name) => `우와! ${josa(name, '을', '를')} 한 번에 다 그렸어.`;
 export const copyStart = (name) => `${josa(name, '을', '를')} 잘 보고 똑같이 그려 봐.`;
@@ -33,6 +39,7 @@ export const glyphName = (ch) => LETTER_NAMES[ch] ?? (sino(Number(ch)) || '영')
 export const stroke = (ch, i, all) => (all === 1 ? `${josa(glyphName(ch), '은', '는')} 한 번에 써.` : `${glyphName(ch)}의 ${['첫', '두', '세', '네'][i]} 번째 획이야.`);
 export const glyphDone = (ch) => {
   const name = glyphName(ch), done = `${josa(name, '을', '를')} 다 썼어!`;
+  if (ch.length > 1) return [done, `${josa(COUNT[Number(ch)], '이야', '야')}.`];
   if (/\d/.test(ch)) return [done, ...(Number(ch) ? counting(Number(ch)) : ['영은 아무것도 없다는 뜻이야.'])];
   const [word] = ART.trace.samples[ch];
   return [done, isVowel(ch) ? `${word}의 첫 글자에 ${josa(name, '이', '가')} 있어.` : `${word}의 ${name}이야.`];
@@ -44,7 +51,7 @@ export function everyLine(layer) {
   const tell = (story) => { story(layer).forEach(([str]) => told.push(str.replaceAll('\n', ' '))); layer.replaceChildren(); };
   const each = (o, f) => Object.keys(o).forEach(f);
   each(homes, (n) => tell(stories.friends(n)));
-  each(CROSSERS, (n) => tell(stories.stones(n)));
+  each(CROSSERS, (n) => tell(stories.maze(n)));
   each(mirror, (n) => { tell(stories.mirror(n, false, false)); tell(stories.mirror(n, false, true)); tell(stories.mirror(n, true)); });
   each(decks, (n) => tell(stories.cards(n)));
   each(hidden, (n) => tell(stories.hidden(n)));
@@ -54,13 +61,13 @@ export function everyLine(layer) {
   each(learn.letters, (n) => tell(stories.sounds(n)));
   each(trace.skies, (n) => ['picture', 'hangul', 'number'].forEach((m) => { tell(stories.trace(n, m, false)); tell(stories.trace(n, m, true)); }));
   const skies = Object.values(trace.skies), words = [learn.words, learn.longWords, learn.blendWords, learn.blendLong].flatMap(Object.keys);
-  const story = [...told, ...Object.values(SAY), ...Object.values(CROSSERS).map(crossing), ...skies.map(dotsStart),
+  const story = [...told, ...Object.values(SAY), ...Object.values(CROSSERS).flatMap((c) => [mazeStart(c), mazeDone(c)]), ...skies.map(dotsStart),
     ...Object.keys(trace.pictures).flatMap((p) => skies.map((s) => dotsDone(p, s))), ...Object.keys(trace.shapes).map(forksDone),
     ...Object.entries(draw.models).flatMap(([n, m]) => [copyStart(n), copyDone(n, m.place)]), ...Object.keys(draw.scenes).flatMap((n) => [paintStart(n), paintDone(n)])];
   const clear = [...COUNT.slice(1), ...range(20, sino), ...range(20, dotsMore), ...Object.values(LETTER_NAMES), ...Object.values(ART.itemNames),
     ...Object.values(learn.goods).map((g) => g[0]), ...words, ...words.flatMap((w) => [...w]), ...WAYS,
     ...Object.entries(trace.strokes).flatMap(([ch, s]) => [...s.map((_, i) => stroke(ch, i, s.length)), ...glyphDone(ch)]),
-    ...draw.crayons.map((q) => q[0]),
+    ...TEENS.flatMap((ch) => [...teenStart(ch), ...glyphDone(ch)]), ...draw.crayons.map((q) => q[0]),
     ...Object.keys(learn.goods).flatMap((id) => range(5, (n) => order([[id, n], [id, n]])).flat())];
   return { story: [...new Set(story)], clear: [...new Set(clear)].filter((s) => !story.includes(s)) };
 }

@@ -1,6 +1,6 @@
 // 숨은그림: 빽빽한 장면에서 아래 쟁반의 물건을 찾는다.
 import { ART } from '../art.js';
-import { put, el, onTap, shuffle, rand, settings, sound, say, nextTheme, tween, fade, wiggle, seat, either, adapt, W } from '../core.js';
+import { put, el, onTap, shuffle, rand, settings, sound, say, nextTheme, tween, wait, fade, wiggle, seat, either, adapt, text, move, view, W } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
 import { SAY } from '../lines.js';
 import { stories } from '../stories.js';
@@ -28,6 +28,22 @@ export function start(root) {
     either(layer, '<rect x="118" y="632" width="898" height="102" rx="26" fill="#54442f"/><rect x="118" y="624" width="898" height="102" rx="26" fill="#7a6249"/>', '');
     // 찾을 물건은 밝은 카드에 진한 테두리로 보여 주고, 찾으면 카드째 사라진다
     const card = (w, h, edge) => `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="16" fill="#fffaf0" stroke="${edge}" stroke-width="3.5"/>`;
+    /** 찾은 물건 위(위쪽 끝에서는 아래)에 이름을 잠시 보여 준다. */
+    const called = async (name, x, y) => {
+      const label = ART.itemNames[name], w = label.length * 30 + 56, g = el('g', {}, rings), low = (t) => (t ? tallAt(x, y) : [x, y])[1] < 220;
+      g.dataset.name = name;
+      put(g, '<path d="M-10 -56L0 -40L10 -56Z" fill="#fbf7ea"/>');
+      const body = put(g, `<rect x="${-w / 2}" y="-24" width="${w}" height="56" rx="24" fill="#8a7462" opacity=".5"/><rect x="${-w / 2}" y="-28" width="${w}" height="56" rx="24" fill="#fbf7ea"/>`);
+      text(body, label, 0, 11, 33);
+      adapt(g, (t) => {
+        const [cx, cy] = t ? tallAt(x, y) : [x, y], edge = w / 2 + 14;
+        g.setAttribute('transform', `translate(${cx} ${cy})`);
+        g.firstChild.setAttribute('transform', low(t) ? 'scale(1 -1)' : 'scale(1)');
+        move(body, Math.max(edge, Math.min(view.W - edge, cx)) - cx, low(t) ? 82 : -82);
+      });
+      await fade(g, 0, 1, 200); await wait(g, 1600); await fade(g, 1, 0, 400);
+      g.remove();
+    };
     let left = names.length, last = Date.now();
     const todo = new Map();
     names.forEach((name, i) => {
@@ -43,7 +59,7 @@ export function start(root) {
       todo.set(name, n);
       onTap(n, () => {
         todo.delete(name); left--; last = Date.now();
-        sound.good();
+        sound.good(); say(ART.itemNames[name]); called(name, x, y);
         const c = el('circle', { r: 0, fill: 'none', stroke: '#fbf4e2', 'stroke-width': 5 }, rings);
         adapt(c, (t) => { const [cx, cy] = t ? tallAt(x, y) : [x, y]; c.setAttribute('cx', cx); c.setAttribute('cy', cy); });
         tween(c, 350, (t) => c.setAttribute('r', 30 * t));

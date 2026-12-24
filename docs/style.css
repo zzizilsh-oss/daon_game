@@ -24,7 +24,7 @@ html, body {
 .row { display: flex; align-items: center; height: 77px; gap: 12px; }
 .row:nth-child(n+3) { border-top: 2px solid #e2ddcd; }
 .row svg { width: 48px; height: 48px; flex: none; }
-.row b { font-weight: 400; font-size: 25px; flex: 1; }
+.row b { font-weight: 400; font-size: 25px; flex: 1; word-break: keep-all; }
 .seg { display: flex; width: 286px; padding: 3px; border-radius: 25px; background: #e4e2d4; }
 .seg button { flex: 1; height: 44px; border-radius: 22px; font-size: 21px; color: #55655c; }
 .seg button[aria-pressed=true] { background: #5f7f6c; color: #fbf8ee; }

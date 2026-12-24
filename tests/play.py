@@ -40,6 +40,11 @@ def drag(pg, a, b):
     pg.mouse.move(*b, steps=3); pg.mouse.up()
 
 
+def finger(pg, kind, n, x, y):
+    """여러 손가락을 흉내 낸다. n은 손가락 번호"""
+    pg.evaluate("""([kind, n, x, y]) => (document.elementFromPoint(x, y) ?? document.body).dispatchEvent(new PointerEvent('pointer' + kind, { pointerId: 100 + n, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true }))""", [kind, n, x, y])
+
+
 MODES = dict(trace=['picture', 'hangul', 'number'], draw=['free', 'copy', 'paint'])
 
 
@@ -72,18 +77,14 @@ def friends(pg):
         pg.wait_for_timeout(120)
 
 
-def stone_at(pg, x, y): return (162 + 84 * (y + .5), 178 + 84 * (x + .5)) if tall(pg) else ((1133 - 8 * 94) / 2 + 94 * x + 47, 122 + 94 * y + 47)
 def packet(pg, i): return (112 + i * 130, 1050) if tall(pg) else (322 + i * 122, 690)
 
 
-def stones(pg):
-    todo = ask(pg, """return [...L.querySelectorAll('g')].filter(n=>n.piece&&n.piece.answer).map((n,i)=>{n.id='pc'+i;return {id:n.id,turn:n.piece.turn,answer:n.piece.answer}})""")
-    for q in todo:
-        find = f"return at(document.getElementById('{q['id']}'))"
-        for _ in range((4 - q['turn']) % 4):
-            tap(pg, *ask(pg, find)); pg.wait_for_timeout(30)
-        x, y = stone_at(pg, *q['answer'])
-        drag(pg, ask(pg, find), (x, y + 26)); pg.wait_for_timeout(60)
+def maze(pg):
+    """출구까지 이어진 길을 따라 선을 긋는다. 가운데에서 한 번 손을 뗀다"""
+    way = ask(pg, "return L.maze().way"); half = len(way) // 2
+    fine = lambda pts: [(a[0] + (b[0] - a[0]) * t / 3, a[1] + (b[1] - a[1]) * t / 3) for a, b in zip(pts, pts[1:]) for t in (0, 1, 2)] + [pts[-1]]
+    stroke(pg, fine(way[:half + 1]), 1); stroke(pg, fine(way[half:]), 1)
 
 
 def mirror(pg):
@@ -161,7 +162,13 @@ def stroke(pg, pts, every=3):
     pg.mouse.up()
 
 
+def train(pg):
+    for n in ask(pg, "return L.train()"):
+        drag(pg, ask(pg, f"return at(L.querySelector('[data-number=\"{n}\"]'))"), ask(pg, f"return at(L.querySelector('[data-gap=\"{n}\"]'))")); pg.wait_for_timeout(60)
+
+
 def trace(pg):
+    if ask(pg, "return Boolean(L.train)"): return train(pg)
     puzzle = ask(pg, "return L.puzzle ?? null")
     if puzzle:
         P = [(puzzle['points'][v]['x'], puzzle['points'][v]['y']) for v in one_line(puzzle['edges'], puzzle['first'])]
@@ -172,8 +179,8 @@ def trace(pg):
         stroke(pg, ask(pg, "return L.way().map(p=>[p.x,p.y])")); pg.wait_for_timeout(30)
 
 
-PLAY = dict(friends=friends, stones=stones, mirror=mirror, cards=cards, hidden=hidden, draw=draw, market=market, blend=blend, sounds=sounds, trace=trace)
-ROUNDS = dict(friends=3, stones=3, mirror=3, cards=2, hidden=2, draw=2, market=3, blend=4, sounds=3, trace=3)
+PLAY = dict(friends=friends, maze=maze, mirror=mirror, cards=cards, hidden=hidden, draw=draw, market=market, blend=blend, sounds=sounds, trace=trace)
+ROUNDS = dict(friends=3, maze=3, mirror=3, cards=2, hidden=2, draw=2, market=3, blend=4, sounds=3, trace=3)
 
 
 def solve_quiz(pg):

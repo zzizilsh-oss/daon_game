@@ -2,7 +2,7 @@
 from play import *
 import pytest
 
-LEVELS = [('friends', 'friends', v) for v in (4, 6, 8)] + [('stones', 'stones', v) for v in (4, 6, 8)] + [('mirror', 'mirror', v) for v in (2, 3, 4)] \
+LEVELS = [('friends', 'friends', v) for v in (4, 6, 8)] + [('maze', 'maze', v) for v in (1, 2, 3)] + [('mirror', 'mirror', v) for v in (2, 3, 4)] \
     + [('cards', 'cards', v) for v in (12, 16, 20, 24)] + [('hidden', 'hidden', v) for v in (8, 12, 16)] \
     + [('market', 'market', v) for v in (5, 10, 15)] + [('sounds', 'sounds', v) for v in (2, 3, 4)] \
     + [('draw', 'draw', v) for v in (0, 1, 2)] + [('blend', 'blend', v) for v in (1, 2, 3)] + [('trace', 'trace', v) for v in (10, 20, 30)]
@@ -66,15 +66,9 @@ def test_grabbing_a_wiggling_friend_does_not_snap_back(page):
     page.mouse.up()
     assert (round(pos['x']), round(pos['y']), pos['rot']) == (560, 355, 0)
 
-def test_tray_slots_are_big_enough_for_small_fingers(page):
-    configure(page, stones=8); enter(page, 'stones'); ready(page)
-    page.wait_for_timeout(500)
-    for x, y in ask(page, "return [...L.querySelectorAll('g')].filter(n=>n.piece).map(n=>{const r=n.getBoundingClientRect();return [r.width,r.height]})"):
-        assert x >= 44 and y >= 44
-
 def test_interrupted_drag_returns_piece_to_tray(page):
-    enter(page, 'stones'); ready(page)
-    x, y = ask(page, "const n=[...L.querySelectorAll('g')].find(n=>n.piece);n.id='one';return [n.pos.x,n.pos.y]")
+    enter(page, 'blend'); ready(page)
+    x, y = ask(page, "const n=L.querySelector('[data-letter]');n.id='one';return [n.pos.x,n.pos.y]")
     page.mouse.move(x, y); page.mouse.down(); page.mouse.move(500, 300, steps=4)
     page.evaluate("async () => (await import('./js/core.js')).dropTouch()"); page.wait_for_timeout(600)
     assert page.evaluate("(() => { const p = document.getElementById('one').pos; return [p.x, p.y] })()") == pytest.approx([x, y])

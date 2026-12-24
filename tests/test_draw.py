@@ -106,11 +106,54 @@ def test_unfinished_drawing_wakes_before_bedtime(page):
     fast(page); until(page, "['sleep', 'end'].includes(document.getElementById('stage').dataset.scene)")
 
 
-def test_drawings_are_not_kept_anywhere(page):
-    before = page.evaluate("Object.keys(localStorage).sort()"); begin(page, 'free'); at = paper(page)
-    stroke(page, [at(.3, .3), at(.6, .6)], 1)
-    assert set(page.evaluate("Object.keys(localStorage)")) <= set(before) | {'calm-play', 'calm-play-day', 'calm-play-theme'}
-    tap(page, 62, 62); until(page, "document.getElementById('stage').dataset.scene === 'home'")
+KEPT = "localStorage.getItem('calm-play-sketch')"
+def go_home(page): tap(page, 62, 62); until(page, "document.getElementById('stage').dataset.scene === 'home' && document.querySelectorAll('#stage > g').length === 1")
+def pick_again(page):
+    page.evaluate("testing.app.go('draw')"); until(page, "document.querySelectorAll('#stage > g').length === 1 && Boolean(document.querySelector('[data-mode=again]'))")
+    page.wait_for_timeout(100); tap(page, *((372, 1032) if tall(page) else (566, 654))); until(page, "!document.querySelector('[data-mode]')"); ready(page)
+
+
+@pytest.mark.parametrize('mode', MODES['draw'])
+def test_unfinished_drawing_can_be_continued(page, mode):
+    """집으로 가거나 앱이 다시 열려도 그리던 그림이 남아 있고, 기기를 돌려도 이어 그릴 수 있다"""
+    fast(page); before = set(page.evaluate("Object.keys(localStorage)")); begin(page, mode); at = paper(page)
+    # 저장할 때 소수 둘째 자리에서 반올림하므로 0.2까지는 같은 선으로 본다
+    shape = lambda: ask(page, "return [...L.querySelectorAll('[data-role=sheet] g > path')].filter(p=>/^#/.test(p.getAttribute('stroke'))).flatMap(p=>[Number(p.getAttribute('stroke-width')),...p.getAttribute('d').match(/-?[\\d.]+/g).map(Number)])")
+    stroke(page, [at(.3, .3), at(.5, .4), at(.6, .6)], 1); tap(page, *ask(page, "return at(L.querySelector('[data-crayon=\"7\"]'))")); stroke(page, [at(.2, .7), at(.4, .8)], 1)
+    drawn = lines_drawn(page); was = shape(); assert drawn >= 2
+    assert set(page.evaluate("Object.keys(localStorage)")) <= before | {'calm-play', 'calm-play-day', 'calm-play-theme', 'calm-play-sketch'}
+    go_home(page); page.reload(); until(page, 'Boolean(window.testing)'); fast(page); turn(page)
+    pick_again(page); assert lines_drawn(page) == drawn and shape() == pytest.approx(was, abs=.2)
+    at = paper(page); stroke(page, [at(.7, .2), at(.8, .3)], 1); assert lines_drawn(page) == drawn + 1
+    for _ in range(3): tap(page, *role(page, 'undo'))
+    assert lines_drawn(page) == drawn - 2
+    stroke(page, [at(.7, .2), at(.8, .3)], 1); tap(page, *role(page, 'done')); alive(page); assert page.evaluate(KEPT) is None  # 다 그리면 지운다
+
+
+def test_kept_drawing_is_gone_the_next_day(page):
+    fast(page); begin(page, 'free'); at = paper(page); stroke(page, [at(.3, .3), at(.6, .6)], 1); go_home(page)
+    assert page.evaluate(KEPT)
+    page.evaluate("localStorage.setItem('calm-play-sketch', localStorage.getItem('calm-play-sketch').replace(/\"day\":\"[^\"]+\"/, '\"day\":\"2020-1-1\"'))")
+    page.evaluate("testing.app.go('draw')"); until(page, "Boolean(document.querySelector('[data-mode]'))"); assert not page.evaluate("Boolean(document.querySelector('[data-mode=again]'))")
+    page.evaluate("testing.session.day = '2020-1-1'; testing.app.go('home')"); page.wait_for_timeout(1300); assert page.evaluate(KEPT) is None
+
+
+def test_palm_does_not_stop_the_finger(page):
+    begin(page, 'free'); at = paper(page); down, up = at(.85, .85), at(.2, .2)
+    longest = lambda: ask(page, "return Math.max(0,...[...L.querySelectorAll('[data-role=sheet] g > path')].map(p=>p.getTotalLength()))")
+    # 손바닥이 먼저 닿고 손가락이 나중에 닿는다
+    finger(page, 'down', 1, *down); finger(page, 'move', 1, down[0] + 4, down[1] + 3); finger(page, 'down', 2, *up)
+    for i in range(1, 9): finger(page, 'move', 2, up[0] + i * 30, up[1] + i * 6); finger(page, 'move', 1, down[0] + 4 + i, down[1])
+    finger(page, 'up', 2, up[0] + 240, up[1] + 48); assert lines_drawn(page) == 1 and 200 < longest() < 280
+    # 손바닥을 댄 채 점을 찍고, 한 줄 더 긋는다. 손바닥을 떼어도 점이 생기지 않는다
+    finger(page, 'down', 3, *at(.5, .5)); finger(page, 'up', 3, *at(.5, .5)); assert lines_drawn(page) == 2
+    finger(page, 'down', 4, *at(.4, .6)); finger(page, 'move', 4, *at(.45, .65)); finger(page, 'move', 4, *at(.5, .7)); finger(page, 'up', 4, *at(.5, .7)); assert lines_drawn(page) == 3
+    finger(page, 'up', 1, *down); assert lines_drawn(page) == 3
+    # 그리는 도중에 닿은 손바닥은 선을 끊지 않는다
+    finger(page, 'down', 5, *at(.1, .5)); finger(page, 'move', 5, *at(.2, .5)); finger(page, 'down', 6, *down)
+    finger(page, 'move', 6, down[0] + 30, down[1]); finger(page, 'move', 5, *at(.3, .5)); finger(page, 'up', 5, *at(.3, .5)); assert lines_drawn(page) == 4
+    page.wait_for_timeout(450); finger(page, 'up', 6, down[0] + 30, down[1]); assert lines_drawn(page) == 4
+    stroke(page, [at(.6, .1), at(.7, .2)], 1); assert lines_drawn(page) == 5
 
 
 def test_tools_are_big_enough(page):

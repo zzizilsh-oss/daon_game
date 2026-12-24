@@ -150,41 +150,75 @@ export function point(e) {
   return { x: e.clientX * m.a + m.e, y: e.clientY * m.d + m.f };
 }
 let active = null; // 한 번에 손가락 하나만 받는다. 손바닥이나 다른 손가락은 무시한다.
-/** 끌기와 톡 누르기를 함께 다룬다. h = { start, move, end, tap }. start는 지금 자리와 처음 닿은 자리를 받는다 */
+// 그리는 판(h.pad)에서는 손바닥이 먼저 닿을 수 있다. 나중에 닿은 손가락은 기다리다가, 먼저 닿은 쪽이 가만히 있으면 자리를 넘겨받는다.
+const waiting = new Map();
+const TAP = 12, REST = 300, SWAP = 40, REACT = 400; // 톡으로 보는 거리, 멈춘 것으로 보는 시간, 그리던 자리를 넘겨받는 거리, 톡으로 보는 시간
+const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+/** 끌기와 톡 누르기를 함께 다룬다. h = { start, move, end, tap, pad }. start는 지금 자리와 처음 닿은 자리를 받는다 */
 export function touchable(n, h) {
   n.classList.add(h.move ? 'grab' : 'tap');
   n.addEventListener('pointerdown', (e) => {
-    if (active || paused || h.enabled?.() === false) return;
+    if ((active && !h.pad) || paused || h.enabled?.() === false) return;
     e.preventDefault();
-    active = { id: e.pointerId, n, h, from: point(e), moved: false };
-    n.motion = (n.motion ?? 0) + 1;
+    const from = point(e), touch = { id: e.pointerId, n, h, from, last: from, moved: false, born: performance.now(), stirred: 0 };
     // 끄는 동안 그림의 앞뒤 순서가 바뀌어도 입력이 끊기지 않게 무대가 대신 받는다
     try { stage.setPointerCapture(e.pointerId); } catch { /* 이미 뗀 손가락 */ }
+    if (active) { waiting.set(e.pointerId, touch); return; }
+    active = touch;
+    n.motion = (n.motion ?? 0) + 1;
   });
 }
 export const onTap = (n, tap, enabled) => touchable(n, { tap, enabled });
 function release(cancelled, p) {
   const a = active;
   active = null;
+  // 그리는 동안 함께 닿아 있던 손바닥은 손가락을 떼어도 이어 그리지 않는다
+  if (a?.moved) for (const w of waiting.values()) if (performance.now() - w.born > REACT) w.palm = true;
   if (!a || !a.n.isConnected) return;
   if (a.moved || cancelled) a.h.end?.(p, cancelled);
-  else if (!cancelled && Math.hypot(p.x - a.from.x, p.y - a.from.y) < 60) a.h.tap?.(p);
+  else if (!a.palm && far(p, a.from) < 60) a.h.tap?.(p);
+}
+/** 기다리던 손가락이 움직였다. 먼저 닿은 손이 쉬고 있으면 그 손가락이 그린다. */
+function takeOver(w, p) {
+  w.last = p;
+  if (w.palm || !w.n.isConnected || w.h.enabled?.() === false) return;
+  const resting = !active || !active.moved || (active.n === w.n && performance.now() - active.stirred > REST);
+  if (!resting) { w.from = p; return; }
+  if (far(p, w.from) <= (active?.moved ? SWAP : TAP)) return;
+  const old = active;
+  if (old?.moved) { release(false, old.last); Object.assign(old, { moved: false, from: old.last }); } else if (old) old.palm = true;
+  if (old) waiting.set(old.id, old);
+  waiting.delete(w.id); w.palm = false;
+  active = w;
 }
 window.addEventListener('pointermove', (e) => {
+  const p = point(e), w = waiting.get(e.pointerId);
+  if (w) takeOver(w, p);
   if (!active || e.pointerId !== active.id) return;
   if (!active.n.isConnected) { active = null; return; }
-  const p = point(e);
+  if (far(p, active.last) > 1) active.stirred = performance.now();
   active.last = p;
-  if (!active.moved && active.h.move && Math.hypot(p.x - active.from.x, p.y - active.from.y) > 12) { active.moved = true; active.h.start?.(p, active.from); }
+  if (!active.moved && active.h.move && far(p, active.from) > TAP) { active.moved = true; active.h.start?.(p, active.from); }
   if (active.moved) active.h.move(p);
 });
-window.addEventListener('pointerup', (e) => { unlockSound(); if (active?.id === e.pointerId) release(false, point(e)); });
-window.addEventListener('pointercancel', (e) => { if (active?.id === e.pointerId) release(true, active.last ?? active.from); });
-export const dropTouch = () => { if (active) release(true, active.last ?? active.from); };
+function lift(e, cancelled) {
+  const w = waiting.get(e.pointerId);
+  if (active?.id === e.pointerId) release(cancelled, cancelled ? active.last : point(e));
+  else if (w) {
+    waiting.delete(e.pointerId);
+    // 손바닥을 댄 채 톡 찍은 점. 이때 쉬던 손은 손바닥이다
+    if (cancelled || w.palm || active?.moved || performance.now() - w.born > REACT || !w.n.isConnected || w.h.enabled?.() === false || far(point(e), w.from) > 60) return;
+    if (active) active.palm = true;
+    w.h.tap?.(point(e));
+  }
+}
+window.addEventListener('pointerup', (e) => { unlockSound(); lift(e, false); });
+window.addEventListener('pointercancel', (e) => lift(e, true));
+export const dropTouch = () => { waiting.clear(); if (active) release(true, active.last); };
 
 // ---------- 저장 ----------
 const KEY = 'calm-play';
-const DEFAULTS = { friends: 6, stones: 6, mirror: 3, cards: 16, hidden: 12, draw: 1, market: 10, blend: 2, sounds: 3, trace: 20, minutes: 10, voice: true, music: true, callName: true, name: '' };
+const DEFAULTS = { friends: 6, maze: 2, mirror: 3, cards: 16, hidden: 12, draw: 1, market: 10, blend: 2, sounds: 3, trace: 20, minutes: 10, voice: true, music: true, callName: true, name: '' };
 const read = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || '{}') }; } catch { return { ...d }; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 저장이 막혀도 놀이는 계속된다 */ } };
 export const settings = read(KEY, DEFAULTS);
@@ -210,11 +244,19 @@ export const session = {
   save() { write(`${KEY}-day`, { day: this.day, used: this.used, ended: this.ended }); },
   reset() { this.day = today(); this.used = 0; this.ended = false; this.save(); },
   /** 날짜가 바뀌었으면 새로 시작한다. */
-  roll() { if (this.day !== today()) { this.reset(); return true; } return false; },
+  roll() { if (this.day !== today()) { this.reset(); sketch.clear(); return true; } return false; },
+};
+/** 그리던 그림 한 장. 이 기기에만 잠깐 두었다가 다 그리거나 날짜가 바뀌면 지운다. 어디에도 보내지 않는다. */
+export const sketch = {
+  get() { const s = read(`${KEY}-sketch`, {}); return s.day === today() && Array.isArray(s.strokes) && s.strokes.length ? s : null; },
+  keep(data) { write(`${KEY}-sketch`, { ...data, day: today() }); },
+  clear() { try { localStorage.removeItem(`${KEY}-sketch`); } catch { /* 저장이 막혀 있으면 지울 것도 없다 */ } },
 };
 
 // ---------- 소리 ----------
 let audio, tune = null;
+// 아이패드의 무음 모드에서도 말소리가 나게 한다(iPadOS 17부터). 그러지 않으면 무음일 때 웹 소리가 모두 꺼진다.
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* 지원하지 않는 기기 */ }
 /** 브라우저는 손가락이 닿은 뒤에만 소리를 허락한다. */
 export function unlockSound() {
   try {
@@ -281,6 +323,7 @@ export async function say(...lines) {
     if (mine === turn) { talking = []; duck(false); }
   } catch { /* 소리를 못 풀어도 놀이는 계속된다 */ }
 }
+export const speaking = () => talking.length > 0;
 export function hush() {
   turn += 1;
   talking.forEach((s) => { try { s.stop(); } catch { /* 이미 멈춤 */ } });

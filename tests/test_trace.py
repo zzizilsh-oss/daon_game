@@ -7,10 +7,12 @@ from play import *
 def test_write_letters_to_the_end(page, mode):
     fast(page); enter(page, 'trace', mode=mode); seen = []
     for i in range(4):
-        ready(page); mark_done(page); seen.append(ask(page, 'return L.letter')); trace(page)
+        ready(page); mark_done(page); seen.append(ask(page, 'return L.letter ?? null')); trace(page)
         if i < 3: until(page, '() => {' + LAYER + "return L && L.id !== 'done'}")
     until(page, "document.getElementById('stage').dataset.scene === 'home'")
-    assert len(set(seen)) == 4 and all(c.isdigit() == (mode == 'number') for c in seen)
+    assert len(set(seen)) == 4
+    if mode == 'number': assert 0 <= int(seen[0]) <= 9 and all(11 <= int(c) <= 20 for c in seen[1:3]) and seen[3] is None  # 마지막 판은 숫자 기차
+    else: assert not any(c.isdigit() for c in seen)
 
 
 def test_every_letter_can_be_followed(page):
@@ -56,3 +58,33 @@ def test_dead_end_can_be_undone(page):
     tap(page, *at(to)); assert lit() > 100
     tap(page, 1030, 690); assert lit() == 0
     trace(page); until(page, '() => {' + LAYER + 'return !L.puzzle || L.puzzle.first !== undefined && !L.querySelector("[data-role=undo]")}')
+
+
+@pytest.mark.parametrize('count', [10, 20])
+def test_every_number_sits_nearest_its_own_dot(page, count):
+    r = page.evaluate("""async (count) => { const { layDots } = await import('./js/games/trace.js'), { ART } = await import('./js/art.js'), D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+      return Object.entries(ART.trace.pictures).map(([n, { path }]) => {
+        const pts = Array.from({ length: path.length / 2 }, (_, i) => ({ x: path[i * 2], y: path[i * 2 + 1] })); pts.push(pts[0]);
+        const { stops, marks } = layDots(pts, count), dots = stops.map((j) => pts[j]);
+        let gap = 1e9, margin = 1e9, apart = true;
+        dots.forEach((d, i) => dots.forEach((e, j) => { if (i === j) return; gap = Math.min(gap, D(d, e)); margin = Math.min(margin, D(marks[i], e) - D(marks[i], d)); if (Math.abs(marks[i].x - marks[j].x) < 30 && Math.abs(marks[i].y - marks[j].y) < 24) apart = false; }));
+        return [n, gap, margin, apart, stops[0] === 0 && stops.every((s, i) => !i || s > stops[i - 1])]; }); }""", count)
+    assert len(r) == 23
+    for n, gap, margin, apart, rising in r: assert gap > 38 and margin > 5 and apart and rising, (n, gap, margin, apart)
+
+
+def test_number_train(page):
+    """기차의 숫자는 이어지고, 쟁반에는 답과 헷갈리지 않는 숫자만 있다. 틀린 숫자는 제자리로 돌아간다"""
+    for z in page.evaluate("async () => { const { makeTrain } = await import('./js/games/train.js'); return Array.from({ length: 300 }, makeTrain); }"):
+        n, blanks = z['numbers'], z['blanks']
+        assert n == list(range(n[0], n[0] + 5)) and 11 <= n[0] and n[-1] <= 20 and len(set(blanks)) == 2 and min(blanks) >= 1
+        assert len(set(z['tray'])) == 4 and set(z['tray']) & set(n) == {n[i] for i in blanks}
+    fast(page); enter(page, 'trace', mode='number')
+    for _ in range(3): ready(page); mark_done(page); trace(page); until(page, '() => {' + LAYER + "return L && L.id !== 'done'}")
+    ready(page); fast(page, 4); gaps = ask(page, 'return L.train()')
+    wrong = next(n for n in ask(page, "return [...L.querySelectorAll('[data-number]')].map(n=>Number(n.dataset.number))") if n not in gaps)
+    spot = lambda: ask(page, f"return at(L.querySelector('[data-number=\"{wrong}\"]'))")
+    home = spot()
+    for _ in range(4): drag(page, home, ask(page, f"return at(L.querySelector('[data-gap=\"{gaps[0]}\"]'))")); page.wait_for_timeout(300)
+    assert ask(page, 'return L.train()') == gaps and spot() == pytest.approx(home, abs=1)
+    trace(page); until(page, "document.getElementById('stage').dataset.scene === 'home'")

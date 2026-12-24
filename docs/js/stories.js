@@ -51,22 +51,29 @@ export const stories = {
       ['문틈으로 살짝 보이는 조각이랑\n문 옆 그림을 함께 보면 알 수 있어.', async () => { await wiggle(sign, 3); await wait(layer, 500); await glide(pets[3], home.pos.x, 556, 1.05, 1500); inside.remove(); pets[3].innerHTML = theme.cast[cast[3]][1]; }],
     ];
   },
-  stones: (name) => (layer) => {
-    const theme = ART.crossing[name];
-    const { who, home, tile } = CROSSERS[name];
-    put(layer, theme.bg);
-    const goal = put(layer, theme.goal, 965, 400, 1.7);
-    const hero = put(layer, theme.hero, 165, 410, 1.9);
-    const thought = put(layer, `<circle cx="-54" cy="66" r="8" fill="#fbf7ea"/><circle cx="-36" cy="46" r="12" fill="#fbf7ea"/><ellipse rx="84" ry="54" fill="#fbf7ea"/><g transform="translate(0 10) scale(.95)">${theme.goal}</g>`, 290, 230);
-    thought.setAttribute('opacity', 0);
+  maze: (name) => (layer) => {
+    const theme = ART.crossing[name], { ground, floor, wall, light, ink } = theme.maze, { who, home } = CROSSERS[name];
+    put(layer, theme.bg); put(layer, `<rect y="100" width="1133" height="644" fill="${ground}"/>`);
+    // 가로 다섯 칸, 세로 세 칸의 작은 미로. 이어진 칸을 적고 나머지 사이에는 벽을 세운다
+    const S = 132, L = 236, T = 164, open = ['00-01', '01-02', '01-11', '02-12', '10-11', '10-20', '20-21', '21-22', '22-32', '32-42', '20-30', '30-40', '40-41', '31-41'], walls = [];
+    for (let u = 0; u < 5; u++) for (let v = 0; v < 3; v++) {
+      if (u < 4 && !open.includes(`${u}${v}-${u + 1}${v}`)) walls.push(`M${L + S * (u + 1)} ${T + S * v}v${S}`);
+      if (v < 2 && !open.includes(`${u}${v}-${u}${v + 1}`)) walls.push(`M${L + S * u} ${T + S * (v + 1)}h${S}`);
+    }
+    put(layer, `<rect x="${L - 24}" y="${T - 24}" width="708" height="444" rx="36" fill="${wall}"/><rect x="${L}" y="${T}" width="660" height="396" rx="18" fill="${floor}"/>${line(walls.join(''), wall, 24)}${line(walls.join(''), light, 8, 'transform="translate(0 -2)"')}<rect x="${L - 26}" y="${T + S + 12}" width="28" height="108" fill="${floor}"/><rect x="${L + 658}" y="${T + 2 * S + 12}" width="28" height="108" fill="${floor}"/>`);
+    const road = [[-0.78, 1], [0, 1], [1, 1], [1, 0], [2, 0], [2, 1], [2, 2], [4, 2], [5.05, 2]].map(([u, v]) => [L + S * (u + 0.5), T + S * (v + 0.5)]), end = road.at(-1);
+    const drawn = put(layer, line('', ink, 20)).firstChild, goal = put(layer, theme.goal, ...end, 1.05);
+    put(layer, ART.flag, end[0] - 24, end[1] - 34);
+    const hero = put(layer, theme.hero, ...road[0], 1.25);
+    const track = put(layer, `<path d="M${road.map((q) => q.join(' ')).join('L')}" fill="none"/>`).firstChild, all = track.getTotalLength(), on = (t) => track.getPointAtLength(all * t);
     return [
-      [`${josa(who, '이', '가')} 집에 가고 싶은데\n어떡해, 깊은 물이 가로막고 있어.`, async () => { await fade(thought, 0, 1, 700); await bob(hero); }],
-      [`${josa(tile, '을', '를')} 놓아서 ${who}부터\n${home}까지 길을 이어 주자!`, async () => {
-        for (let i = 0; i < 6; i++) { fade(put(layer, theme.tiles[i % 2], 285 + i * 108, 420 + (i % 2) * 14, 1.1), 0, 1, 260); await wait(layer, 330); }
-        layer.append(hero);
-        for (let i = 0; i < 7; i++) await glide(hero, i < 6 ? 285 + i * 108 : 930, 404, 1.5, 260);
+      [`${josa(who, '이', '가')} 집에 가고 싶은데\n어머! 길이 꼬불꼬불 미로가 됐어.`, async () => { await wait(layer, 700); await bob(hero); }],
+      [`길을 따라 손가락으로 선을 그어서\n깃발이 있는 ${home}까지 데려다주자!`, async () => {
+        await tween(drawn, 3400, (t) => drawn.setAttribute('d', 'M' + Array.from({ length: 1 + Math.ceil(60 * t) }, (_, i) => { const q = on(Math.min(t, i / 60)); return `${q.x.toFixed(1)} ${q.y.toFixed(1)}`; }).join('L')));
+        await tween(hero, 2400, (t) => { const q = on(t); move(hero, q.x, q.y - Math.abs(Math.sin(t * 26)) * 8, 1.15); });
         wiggle(goal, 3);
       }],
+      ['벽이 나오면 되돌아가면 돼.\n손을 떼도 선은 그대로 있어.', null],
     ];
   },
   mirror: (name, free, forced) => Object.assign((layer) => {
@@ -216,7 +223,7 @@ export const stories = {
     ];
   },
 };
-export const CROSSERS = { pond: { who: '오리', home: '둥지', tile: '돌' }, winter: { who: '펭귄', home: '얼음집', tile: '얼음' }, autumn: { who: '개구리', home: '나무 집', tile: '나뭇잎' } };
+export const CROSSERS = { pond: { who: '오리', home: '둥지' }, winter: { who: '펭귄', home: '얼음집' }, autumn: { who: '개구리', home: '나무 집' } };
 const GARDENS = {
   garden: { guide: '나비', place: '꽃밭', thing: '꽃', verb: '심으면', gone: '바람이 불어서' }, beach: { guide: '꽃게', place: '모래밭', thing: '조개', verb: '놓으면', gone: '파도가 쳐서' }, veg: { guide: '무당벌레', place: '채소밭', thing: '채소', verb: '심으면', gone: '바람이 불어서' },
 };
