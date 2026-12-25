@@ -1,5 +1,5 @@
 """하루 놀이 시간, 자러 가기, 어른 설정, 오프라인"""
-import re
+import hashlib, re, shutil
 from play import *
 
 def test_time_up_goes_to_sleep_then_end_and_stays(page):
@@ -79,12 +79,11 @@ def test_more_minutes_after_the_end_continues_today(page):
     assert scene(page) == 'home' and page.evaluate('testing.session.used') == 700
 
 def test_new_version_arrives_without_losing_settings_or_play(context, tmp_path):
-    import shutil
     from conftest import Server, SITE
     site = tmp_path / 'docs'; shutil.copytree(SITE, site); s = Server(site)
     def publish(old, new, version):
-        f = site / 'js/home.js'; f.write_text(f.read_text().replace(old, new))
-        f = site / 'sw.js'; f.write_text(re.sub(r"calm-play-[0-9a-z]+'", f"calm-play-{version}'", f.read_text(), count=1))
+        f = site / 'js/home.js'; f.write_text(f.read_text().replace(old, new)); mark = hashlib.sha256(f.read_bytes()).hexdigest()[:16]
+        f = site / 'sw.js'; f.write_text(re.sub(r'("./js/home.js": ")\w+', rf'\g<1>{mark}', re.sub(r"calm-play-[0-9a-z]+'", f"calm-play-{version}'", f.read_text(), count=1)))
     pg = context.new_page(); pg.goto(s.url); until(pg, 'Boolean(window.testing && navigator.serviceWorker.controller)')
     pg.evaluate("async () => { const { settings, saveSettings } = await import('./js/core.js'); settings.cards = 24; settings.name = '하늘'; saveSettings(); }")
     publish('뭐 하고 놀까?', '무엇을 할까?', 'second')
@@ -95,4 +94,23 @@ def test_new_version_arrives_without_losing_settings_or_play(context, tmp_path):
     until(pg, "caches.keys().then(k => k.join() === 'calm-play-third')"); pg.wait_for_timeout(500)
     assert scene(pg) == 'cards'  # 하던 놀이는 끊지 않는다
     tap(pg, 62, 62); until_reloaded(pg, "document.getElementById('stage').textContent.includes('하늘아, 어서 와!')")
+    s.stop()
+
+def test_a_broken_download_goes_on_from_where_it_stopped(context, tmp_path):
+    """받다가 끊기면 다음에 남은 것만 받고, 새 버전에서는 바뀐 파일만 받는다"""
+    from conftest import Quiet, Server, SITE
+    site = tmp_path / 'docs'; shutil.copytree(SITE, site); s = Server(site); got = []; lost = site / 'scenes/toys.webp'; body = lost.read_bytes(); lost.unlink()
+    s.httpd.RequestHandlerClass = lambda *a: type('H', (Quiet,), {'log_request': lambda self, code=0, size=0: got.append((self.path, int(code), self.headers.get('Sec-Fetch-Dest')))})(*a, directory=str(site))
+    pictures = lambda: [p for p, code, dest in got if code == 200 and p.startswith('/scenes/')]
+    pg = context.new_page(); pg.goto(s.url); until(pg, 'Boolean(window.testing)'); until(pg, "caches.keys().then(async k => k.length === 1 && (await (await caches.open(k[0])).keys()).length > 5)")
+    for _ in range(100):
+        if any(p == '/scenes/toys.webp' for p, *_ in got): break
+        pg.wait_for_timeout(100)
+    pg.wait_for_timeout(1500); first = pictures(); assert first and not pg.evaluate('Boolean(navigator.serviceWorker.controller)')
+    lost.write_bytes(body); got.clear(); pg.evaluate("dispatchEvent(new Event('online'))"); until(pg, 'Boolean(navigator.serviceWorker.controller)', 30)
+    assert '/scenes/toys.webp' in pictures() and not set(first) & set(pictures())  # 먼저 받은 그림은 다시 받지 않는다
+    f = site / 'sw.js'; old = f.read_text(); g = site / 'js/lines.js'; g.write_text(g.read_text() + '// 고침\n')
+    f.write_text(re.sub(r'("./js/lines.js": ")\w+', rf'\g<1>{hashlib.sha256(g.read_bytes()).hexdigest()[:16]}', re.sub(r"calm-play-[0-9a-z]+'", "calm-play-next'", old, count=1)))
+    got.clear(); pg.evaluate("dispatchEvent(new Event('online'))"); until(pg, "caches.keys().then(k => k.join() === 'calm-play-next')", 30)
+    assert {p for p, code, _ in got if code == 200} <= {'/sw.js', '/js/lines.js'}, got
     s.stop()

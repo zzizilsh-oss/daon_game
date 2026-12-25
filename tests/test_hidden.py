@@ -1,8 +1,11 @@
-"""숨은그림: 100판의 배치, 확대와 옮기기, 이어 찾기, 도움"""
+"""숨은그림: 판의 배치, 확대와 옮기기, 이어 찾기, 도움"""
 import collections, math, pytest
 from play import *
 
-BOARDS = "async () => { const { SCENES, THINGS, BOARDS } = await import('./js/boards.js'); return [SCENES, THINGS, BOARDS] }"
+BOARDS = """async () => { const { SCENES, THINGS, ORDER, board } = await import('./js/boards.js'), all = Object.fromEntries(await Promise.all(SCENES.map(async n => [n, await (await fetch(`./boards/${n}.json`)).json()])));
+  return [SCENES, THINGS, ORDER, ORDER.map((_, no) => board(no)), all] }"""
+place = lambda pg, no: pg.evaluate("no => import('./js/boards.js').then(m => m.board(no))", no)
+after = lambda pg, no: pg.evaluate("no => import('./js/boards.js').then(({ ORDER }) => ORDER[(ORDER.indexOf(no) + 1) % ORDER.length])", no)
 state = lambda pg: ask(pg, "const q=L.seek();return [q.no,q.zoom,q.left.length]")
 
 
@@ -15,18 +18,22 @@ def side(page, request):
 def play(pg, **kw): configure(pg, **kw); enter(pg, 'hidden'); ready(pg); seek_ready(pg); pg.wait_for_timeout(450)
 
 
-def test_there_are_a_hundred_different_boards(page):
-    scenes, things, boards = page.evaluate(BOARDS); used = collections.defaultdict(list)
-    assert len(boards) == 100 and all(a[0] != b[0] for a, b in zip(boards, boards[1:]))  # 이어지는 판은 다른 그림이다
-    for no, (scene, items) in enumerate(boards):
-        assert scene in scenes and len(items) == 48
-        kinds = [i[0] for i in items]; assert all(len(set(kinds[k:k + 3])) == 1 for k in range(0, 48, 3)) and len(set(kinds)) == 16
-        for j, (kind, x, y, size, *_) in enumerate(items):
-            assert size / 2 < x < 2496 - size / 2 and size / 2 < y < 1664 - size / 2 and 30 <= size <= 62
-            assert all(math.dist((x, y), q[1:3]) > 90 for q in items[:j]), (no, j)
-            assert all(math.dist((x, y), q) > 60 for q in used[scene, kind]), (no, j)  # 같은 그림에서 같은 물건이 전에 있던 자리에 다시 나오지 않는다
-        for kind, x, y, *_ in items: used[scene, kind].append((x, y))
-        assert sum(len(i) > 6 for i in items) >= 10  # 앞 물건에 일부가 가려진 물건
+def test_there_are_many_different_boards(page):
+    scenes, things, order, places, boards = page.evaluate(BOARDS); n = len(scenes)
+    assert n == 30 and len(order) == n * 25 and sorted(order) == list(range(n * 25)) and order[0] == 0
+    seen = [places[k][0] for k in order]; assert all(len(set((seen + seen)[k:k + n])) == n for k in range(len(seen)))  # 모든 그림이 한 번씩 나온 뒤에 다시 나온다
+    assert places[:100] == [[s, i] for i in range(25) for s in ('shop', 'toys', 'green', 'harbor')]  # 먼저 나간 판의 번호는 진행 기록이라 그대로다
+    assert sorted(map(tuple, places)) == sorted((s, i) for s in scenes for i in range(25))
+    for scene in scenes:
+        used = collections.defaultdict(list); assert len(boards[scene]) == 25
+        for no, items in enumerate(boards[scene]):
+            kinds = [i[0] for i in items]; assert len(items) == 48 and all(len(set(kinds[k:k + 3])) == 1 for k in range(0, 48, 3)) and len(set(kinds)) == 16
+            for j, (kind, x, y, size, *_) in enumerate(items):
+                assert size / 2 < x < 2496 - size / 2 and size / 2 < y < 1664 - size / 2 and 30 <= size <= 62
+                assert all(math.dist((x, y), q[1:3]) > 90 for q in items[:j]), (scene, no, j)
+                assert all(math.dist((x, y), q) > 60 for q in used[kind]), (scene, no, j)  # 같은 그림에서 같은 물건이 전에 있던 자리에 다시 나오지 않는다
+            for kind, x, y, *_ in items: used[kind].append((x, y))
+            assert sum(len(i) > 6 for i in items) >= 10  # 앞 물건에 일부가 가려진 물건
 
 
 def test_every_picture_can_be_loaded(page):
@@ -81,15 +88,22 @@ def test_an_unfinished_board_goes_on_later(page, server):
     page.evaluate("testing.app.go('hidden')"); ready(page); seek_ready(page)  # 이야기 없이 바로 이어진다
     assert not page.evaluate("Boolean(document.querySelector('[data-story]'))") and [q[0] for q in ask(page, "return L.seek().left")] == left
     fast(page); page.wait_for_timeout(300); hidden(page); until(page, "document.getElementById('stage').dataset.scene === 'home'")
-    play(page); assert state(page)[0] == 1  # 다 찾으면 다음 판
+    play(page); assert state(page)[0] == after(page, 0)  # 다 찾으면 다음 판
 
 
 def test_after_the_last_board_comes_the_first(page):
-    page.evaluate("localStorage.setItem('calm-play-quest', JSON.stringify({ no: 99, done: [] }))"); fast(page); play(page, seek=15)
-    assert state(page)[0] == 99; hidden(page); until(page, "document.getElementById('stage').dataset.scene === 'home'"); play(page); assert state(page)[0] == 0
+    last = page.evaluate("import('./js/boards.js').then(m => m.ORDER.at(-1))"); page.evaluate("no => localStorage.setItem('calm-play-quest', JSON.stringify({ no, done: [] }))", last); fast(page); play(page, seek=15)
+    assert state(page)[0] == last; hidden(page); until(page, "document.getElementById('stage').dataset.scene === 'home'"); play(page); assert state(page)[0] == 0
 
 
-@pytest.mark.parametrize('saved', ['{"no":250,"done":"x"}', '{"no":-3}', 'broken', '{"no":2,"done":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,47]}'])
+def test_progress_from_the_first_hundred_goes_on(page):
+    """그림이 넷이던 때에 하던 판을 그대로 이어 하고, 그다음부터 모든 그림이 돌아가며 나온다"""
+    page.evaluate("localStorage.setItem('calm-play-quest', JSON.stringify({ no: 41, done: [0, 5] }))"); page.evaluate("testing.app.go('hidden')"); ready(page); seek_ready(page); assert state(page)[0] == 41 and state(page)[2] == 34
+    fast(page); hidden(page); until(page, "document.getElementById('stage').dataset.scene === 'home'"); play(page)
+    assert place(page, state(page)[0]) == ['undersea', 10] and after(page, 41) == state(page)[0]
+
+
+@pytest.mark.parametrize('saved', ['{"no":900,"done":"x"}', '{"no":-3}', 'broken', '{"no":2,"done":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,47]}'])
 def test_odd_saved_progress_is_harmless(page, saved):
     page.evaluate("s => localStorage.setItem('calm-play-quest', s)", saved); play(page, seek=15); assert state(page)[2] == 15
 
@@ -104,4 +118,4 @@ def test_wrong_taps_do_nothing_and_a_hint_comes_after_a_while(page):
 
 
 def test_settings_show_which_board(page):
-    page.evaluate("localStorage.setItem('calm-play-quest', JSON.stringify({ no: 41, done: [] }))"); tap(page, 1070, 62); solve_quiz(page); assert '100판 중 42판째' in page.inner_text('.rows')
+    page.evaluate("localStorage.setItem('calm-play-quest', JSON.stringify({ no: 41, done: [] }))"); tap(page, 1070, 62); solve_quiz(page); assert '750판 중 309판째' in page.inner_text('.rows')

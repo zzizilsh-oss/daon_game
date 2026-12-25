@@ -2,7 +2,7 @@
 import { ART } from './art.js';
 import { settings, saveSettings, session, rand, setPaused, dropTouch, hush, setMusic, line, view, quest } from './core.js';
 import { app } from './ui.js';
-import { BOARDS } from './boards.js';
+import { ORDER } from './boards.js';
 
 const box = document.getElementById('adult');
 export function fit() {
@@ -53,7 +53,7 @@ const ROWS = [
   ['maze', '미로 빠져나가기', g(ART.crossing.pond.hero, -4, 28, 0.95), [[1, '쉬움'], [2, '보통'], [3, '어려움']]],
   ['mirror', '쌍둥이 꽃밭', g(ART.mirror.garden.kinds[0], 0, 42, 1.05), [[0, '자유'], [2, '2줄'], [3, '3줄'], [4, '넓게']]],
   ['cards', '짝꿍 카드', g(ART.petals, 0, 0, 1), [[12, '12장'], [16, '16장'], [20, '20장'], [24, '24장']]],
-  ['seek', '숨은그림', g('<image href="./things/duck-card.webp" x="-42" y="-42" width="84" height="84"/>', 0, 0, 1), [[15, '15개'], [24, '24개'], [36, '36개'], [48, '48개']], () => `${BOARDS.length}판 중 ${quest.get(BOARDS.length).no + 1}판째`],
+  ['seek', '숨은그림', g('<image href="./things/duck-card.webp" x="-42" y="-42" width="84" height="84"/>', 0, 0, 1), [[15, '15개'], [24, '24개'], [36, '36개'], [48, '48개']], () => `${ORDER.length}판 중 ${ORDER.indexOf(quest.get(ORDER.length).no) + 1}판째`],
   ['draw', '그림 그리기', g(ART.draw.crayons.slice(0, 3).map(([, q], i) => `<path d="M-13 30V-14L-5 -34H5L13 -14V30Z" fill="${q}" transform="translate(${(i - 1) * 32} 0)"/>`).join(''), 0, 4, 1), [[2, '밑선 진함'], [1, '흐림'], [0, '없음']]],
   ['market', '마트 놀이', g(ART.learn.goods.apple[2], 0, 2, 1), [[5, '2가지'], [10, '3가지'], [15, '4가지']]],
   ['blend', '글자 합치기', g(ART.learn.blend.meadow.vowel + '<text y="44" font-size="72" fill="#f6f8f0" text-anchor="middle">ㅏ</text>', 0, 6, 0.62), [[1, '모음만'], [2, '두 글자'], [3, '세 글자']]],

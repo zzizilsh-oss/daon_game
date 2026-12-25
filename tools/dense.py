@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""숨은그림의 100판을 만든다. 장면과 물건 그림은 docs/scenes, docs/things에, 판의 자리는 docs/js/boards.js에 넣는다.
+"""숨은그림의 판을 만든다. 그림은 docs/scenes, docs/things에, 물건 자리는 그림마다 docs/boards에, 목록은 docs/js/boards.js에 넣는다.
 
 준비: pip install opencv-python-headless numpy
-사용법: python3 tools/dense.py 그림폴더 [--sheet 점검그림폴더]
+사용법: python3 tools/dense.py 그림폴더 [--sheet 점검그림폴더] [--redo shop toys ...]
+이미 판이 있는 그림은 건너뛴다. 다시 만들려면 --redo에 이름을 적는다. 이미 나간 판을 바꾸면 하던 판의 물건 자리가 달라지니 조심한다.
 그림폴더에는 장면 원본(shop.png 등), 물건 모음판(things1.png, things2.png: 흰 바탕 4x3칸), 장면마다 앞 물건의 윤곽(shop.pkl: tools/dense_masks.py가 만듦)이 있어야 한다.
-원본은 커서 저장소에 넣지 않았다. 장면을 더할 때는 SCENES에 한 칸을 더하고 판 수(PER)를 정하면 된다."""
+원본은 커서 저장소에 넣지 않았다. 그림을 더할 때는 tools/scenes.py에 한 줄을 더하고 docs/js/stories.js의 PLACES에 이야기를 적는다."""
 import argparse, json, pathlib, pickle, random
 import cv2
 import numpy as np
+from scenes import SCENES, ROUND
 
 SITE = pathlib.Path(__file__).resolve().parent.parent / 'docs'
 W, H, PER, KINDS, EACH = 2496, 1664, 25, 16, 3  # 장면 크기, 장면마다 판 수, 한 판의 물건 종류, 종류마다 개수
@@ -23,14 +25,6 @@ SIZES = {'ladybird': (32, 38), 'acorn': (36, 44), 'key': (54, 62)}  # 나머지�
 WHOLE = {'key'}  # 가늘어서 일부를 가리면 알아볼 수 없는 물건
 CLEAR = 4.5  # 보이는 정도의 아래 끝: 둘레와의 빛깔 차이를 보이는 넓이만큼 더해 크기로 나눈 값
 UPRIGHT = {'bird', 'candle', 'duck', 'can', 'mushroom'}  # 거꾸로 두면 어색한 물건
-# skip: 장면에 이미 비슷한 것이 그려져 있어 아이가 헷갈릴 물건. faces: 가리면 안 되는 얼굴 [왼쪽, 위, 오른쪽, 아래] (너비 2000 기준)
-SCENES = dict(
-    shop=dict(skip=['glasses', 'spoon', 'scroll'], faces=[(305, 345, 400, 480), (1175, 165, 1260, 230), (715, 400, 780, 460), (1600, 395, 1705, 505), (1800, 440, 1880, 545), (1450, 555, 1545, 640), (660, 665, 750, 790), (815, 655, 905, 765), (575, 960, 660, 1045), (662, 960, 745, 1045), (1300, 845, 1385, 965)]),
-    toys=dict(skip=['top', 'boat', 'candle', 'yarn', 'scroll', 'glasses'], faces=[(180, 590, 285, 710), (375, 355, 480, 460), (455, 255, 720, 315), (725, 665, 835, 765), (855, 685, 965, 775), (980, 645, 1075, 745), (1190, 655, 1315, 765), (1360, 645, 1465, 775), (1600, 295, 1705, 400), (1565, 900, 1665, 990), (1775, 915, 1870, 1005), (1675, 1075, 1775, 1165), (270, 260, 440, 315), (455, 65, 545, 170), (0, 220, 245, 275), (1280, 260, 1415, 320)]),
-    green=dict(skip=['can', 'glasses', 'snail', 'yarn', 'mitten'], faces=[(180, 150, 295, 260), (485, 485, 595, 595), (995, 475, 1100, 595), (1510, 200, 1590, 280), (1675, 635, 1775, 715), (1650, 795, 1765, 905), (655, 950, 750, 1025), (940, 1020, 1035, 1090), (1900, 1260, 1970, 1333)]),
-    harbor=dict(skip=['bell', 'shell', 'boat', 'spoon', 'scroll'], faces=[(180, 315, 280, 410), (460, 330, 605, 465), (830, 405, 920, 505), (1030, 425, 1125, 515), (1720, 270, 1895, 360), (225, 665, 365, 865), (795, 760, 875, 840), (935, 750, 1030, 840), (1055, 850, 1120, 915), (1112, 905, 1175, 970), (1560, 610, 1660, 715)]))
-
-
 def cut(sheet, names):
     """흰 바탕 모음판에서 물건을 하나씩 투명하게 오려 낸다"""
     out, h, w = {}, sheet.shape[0] // 3, sheet.shape[1] // 4
@@ -187,6 +181,9 @@ class Scene:
         return img.clip(0, 255).astype(np.uint8)
 
 
+def dump(v): return json.dumps(v, ensure_ascii=False, separators=(',', ':'))
+
+
 def build(job):
     name, art, sheet, sprites = job
     s = Scene(name, art, sprites); boards = [s.board(i) for i in range(PER)]
@@ -195,32 +192,40 @@ def build(job):
             img = s.paint(boards[i]); cv2.imwrite(str(sheet / f'{name}{i}.png'), img)
             t = [cv2.resize(cv2.copyMakeBorder(img, 80, 80, 80, 80, cv2.BORDER_CONSTANT)[y:y + 160, x:x + 160], (240, 240), interpolation=cv2.INTER_CUBIC) for _, x, y, *_ in boards[i]['items']]
             cv2.imwrite(str(sheet / f'{name}{i}_spots.jpg'), np.vstack([np.hstack(t[r:r + 8]) for r in range(0, 48, 8)]))
-    return boards
+    (SITE / f'boards/{name}.json').write_text('[\n' + ',\n'.join(dump(b['items']) for b in boards) + '\n]\n')
+    cv2.imwrite(str(SITE / f'scenes/{name}.webp'), s.img, [cv2.IMWRITE_WEBP_QUALITY, 78])
+    cv2.imwrite(str(SITE / f'scenes/{name}-small.webp'), cv2.resize(s.img, (1133, 755), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, 70])
+    return name, sum(len(i) > 6 for b in boards for i in b['items'])
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0]); ap.add_argument('art', type=pathlib.Path); ap.add_argument('--sheet', type=pathlib.Path)
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0]); ap.add_argument('art', type=pathlib.Path); ap.add_argument('--sheet', type=pathlib.Path); ap.add_argument('--redo', nargs='*', default=[])
     o = ap.parse_args()
     if o.sheet: o.sheet.mkdir(parents=True, exist_ok=True)
+    for d in ('boards', 'scenes', 'things'): (SITE / d).mkdir(exist_ok=True)
     arts = {}
     for i, names in enumerate(SHEETS): arts.update(cut(cv2.imread(str(o.art / f'things{i + 1}.png')), names))
     arts['key'] = brass(arts['key'])
     sprites = {n: sprite(arts[n]) for n in NAMES}
+    todo = [n for n in SCENES if n in o.redo or not (SITE / f'boards/{n}.json').exists() or not (SITE / f'scenes/{n}.webp').exists()]
     from concurrent.futures import ProcessPoolExecutor
-    with ProcessPoolExecutor(4) as ex: sets = list(ex.map(build, [(n, o.art, o.sheet, sprites) for n in SCENES]))
-    boards = [s[i] for i in range(PER) for s in sets]  # 장면이 번갈아 나온다
-    (SITE / 'scenes').mkdir(exist_ok=True); (SITE / 'things').mkdir(exist_ok=True)
-    for n in SCENES:
-        img = cv2.imread(str(o.art / f'{n}.png')); cv2.imwrite(str(SITE / f'scenes/{n}.webp'), img, [cv2.IMWRITE_WEBP_QUALITY, 88])
-        cv2.imwrite(str(SITE / f'scenes/{n}-small.webp'), cv2.resize(img, (1133, 755), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, 82])
+    with ProcessPoolExecutor(4) as ex:
+        for name, tucked in ex.map(build, [(n, o.art, o.sheet, sprites) for n in todo]): print(name, '| 가려진 물건', tucked, '/', PER * KINDS * EACH, flush=True)
     for n in NAMES:
         cv2.imwrite(str(SITE / f'things/{n}.webp'), sprites[n], [cv2.IMWRITE_WEBP_QUALITY, 92])
         a = arts[n]; k = 190 / max(a.shape[:2]); cv2.imwrite(str(SITE / f'things/{n}-card.webp'), cv2.resize(a, None, fx=k, fy=k, interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, 90])
-    dump = lambda v: json.dumps(v, ensure_ascii=False, separators=(',', ':'))
-    (SITE / 'js/boards.js').write_text('// tools/dense.py가 만든 파일입니다. 직접 고치지 마세요.\n'
-        '// THINGS: [파일 이름, 부르는 이름]. BOARDS: 물건은 [번호, x, y, 크기, 기울기, 뒤집기, 앞 물건에 가려지는 곳(가운데에서 잰 반 칸 단위의 다각형들)]\n'
-        f'export const SCENES = {dump(list(SCENES))};\nexport const THINGS = {dump([[n, NAMES[n]] for n in NAMES])};\nexport const BOARDS = [\n' + ',\n'.join(dump([b['scene'], b['items']]) for b in boards) + '\n];\n')
-    print('판', len(boards), '| 가려진 물건', sum(len(i) > 6 for b in boards for i in b['items']), '/', sum(len(b['items']) for b in boards))
+    (SITE / 'js/boards.js').write_text(f'''// tools/dense.py가 만든 파일입니다. 직접 고치지 마세요.
+// 물건 자리는 그림마다 boards/이름.json에 {PER}판씩 있다: [번호, x, y, 크기, 기울기, 뒤집기, 앞 물건에 가려지는 곳(가운데에서 잰 반 칸 단위의 다각형들)]
+export const SCENES = {dump(list(SCENES))};
+export const THINGS = {dump([[n, NAMES[n]] for n in NAMES])}; // [파일 이름, 부르는 이름]
+const ROUND = {dump(ROUND)}, PER = {PER}, FIRST = 4; // 나오는 차례, 그림마다 판 수, 판 번호를 번갈아 매긴 처음 그림의 수
+const number = (s, i) => (s < FIRST ? i * FIRST + s : s * PER + i);
+/** 판 번호(진행 기록)가 어느 그림의 몇째 판인지. 그림이 늘어도 먼저 나간 번호는 바뀌지 않는다. */
+export const board = (no) => (no < FIRST * PER ? [SCENES[no % FIRST], Math.floor(no / FIRST)] : [SCENES[Math.floor(no / PER)], no % PER]);
+/** 나오는 차례대로 늘어놓은 판 번호. 모든 그림이 한 번씩 나온 뒤에 다시 나온다. */
+export const ORDER = Array.from({{ length: PER }}, (_, i) => ROUND.map((n) => number(SCENES.indexOf(n), i))).flat();
+''')
+    print('그림', len(SCENES), '| 판', len(SCENES) * PER)
 
 
 if __name__ == '__main__': main()

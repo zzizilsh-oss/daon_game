@@ -162,8 +162,9 @@ def main():
         for n in (180, 192, 512): icon(n, SITE / f'icons/icon-{n}.png')
     files = sorted(x for x in SITE.rglob('*') if x.is_file() and x.name not in ('sw.js', '.nojekyll'))
     digest = hashlib.sha256(b''.join(x.read_bytes() for x in files) + (SITE.parent / 'tools/sw.template.js').read_bytes()).hexdigest()[:12]
-    urls = ['./'] + ['./' + x.relative_to(SITE).as_posix() for x in files]
-    (SITE / 'sw.js').write_text((SITE.parent / 'tools/sw.template.js').read_text().replace('__VERSION__', digest).replace('__FILES__', json.dumps(urls)))
+    prints = {'./' + x.relative_to(SITE).as_posix(): hashlib.sha256(x.read_bytes()).hexdigest()[:16] for x in files}
+    prints = {'./': prints['./index.html'], **prints}
+    (SITE / 'sw.js').write_text((SITE.parent / 'tools/sw.template.js').read_text().replace('__VERSION__', digest).replace('__FILES__', json.dumps(prints)))
     (SITE / '.nojekyll').touch()
     print('버전', digest, '| 파일', len(files), '| 크기', sum(x.stat().st_size for x in files) // 1024, 'KB')
 

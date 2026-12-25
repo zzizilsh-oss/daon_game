@@ -71,8 +71,11 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     stale = true;
     if (now === 'home' && document.getElementById('adult').hidden) app.go('home');
   });
-  const ready = navigator.serviceWorker.register('./sw.js').catch(() => null);
-  document.addEventListener('visibilitychange', async () => { if (!document.hidden) (await ready)?.update().catch(() => {}); });
+  // 받다가 끊겼으면 화면으로 돌아올 때나 인터넷이 다시 될 때 남은 것을 이어서 받는다
+  const fetchNew = () => navigator.serviceWorker.register('./sw.js').then((r) => r.update()).catch(() => {});
+  fetchNew();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchNew(); });
+  addEventListener('online', fetchNew);
   navigator.storage?.persist?.().catch(() => {});
 }
 if (['localhost', '127.0.0.1'].includes(location.hostname)) window.testing = { app, session, settings, setSpeed }; // 자동 점검용

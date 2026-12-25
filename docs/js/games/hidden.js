@@ -1,5 +1,5 @@
 // 숨은그림: 세밀한 큰 그림을 두 손가락으로 벌려 가며 아래 쟁반의 물건을 찾는다. 판은 tools/dense.py가 만든다.
-import { THINGS, BOARDS } from '../boards.js';
+import { THINGS, ORDER, board } from '../boards.js';
 import { put, el, onTap, rand, settings, sound, say, tween, wait, fade, wiggle, seat, adapt, text, move, view, stage, line, quest } from '../core.js';
 import { app, chrome, playRounds } from '../ui.js';
 import { SAY } from '../lines.js';
@@ -28,13 +28,17 @@ function circle(ctx, [, x, y, size]) {
   for (const [w, c] of [[11, '#54442f'], [6, '#fffaf0']]) { ctx.beginPath(); ctx.arc(x, y, size * 0.55 + 9, 0, 7); ctx.lineWidth = w; ctx.strokeStyle = c; ctx.stroke(); }
 }
 
-export function start(root) {
-  const { no, done } = quest.get(BOARDS.length), [name, all] = BOARDS[no], items = all.slice(0, settings.seek);
+export async function start(root) {
+  const { no, done } = quest.get(ORDER.length), [name, nth] = board(no);
+  const pictures = Promise.all([load(`./scenes/${name}.webp`), ...THINGS.map(([n]) => load(`./things/${n}.webp`))]);
+  pictures.catch(() => {});
+  const all = await fetch(`./boards/${name}.json`).then((r) => r.json()).then((list) => list[nth], () => null);
+  if (!root.isConnected) return;
+  if (!all) { app.go('home'); return; } // 판을 못 받았으면 첫 화면으로 돌아간다
+  const items = all.slice(0, settings.seek);
   let found = new Set(done.filter((i) => i < items.length));
   if (found.size === items.length) found = new Set(); // 개수를 줄였더니 이미 다 찾은 판이면 처음부터
   const again = found.size > 0;
-  const pictures = Promise.all([load(`./scenes/${name}.webp`), ...THINGS.map(([n]) => load(`./things/${n}.webp`))]);
-  pictures.catch(() => {});
   playRounds(root, 1, (layer) => new Promise((finish) => {
     // 큰 그림은 무대 뒤의 캔버스에 한 번만 그리고, 옮기고 벌릴 때는 그 판만 움직인다
     const field = document.createElement('div'), world = document.createElement('div'), canvas = document.createElement('canvas');
@@ -167,7 +171,7 @@ export function start(root) {
       circle(ctx, it); glow?.remove();
       sound.good(); say(label); called(it, label); cards.get(it[0])();
       if (found.size === items.length) {
-        quest.keep((no + 1) % BOARDS.length, []);
+        quest.keep(ORDER[(ORDER.indexOf(no) + 1) % ORDER.length], []);
         pad.setAttribute('pointer-events', 'none');
         wait(layer, 900).then(() => glideTo(W / 2, H / 2, least(), 900)).then(finish);
       }
