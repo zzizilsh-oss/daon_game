@@ -225,7 +225,39 @@ export const stories = {
       ['우리가 다시 예쁘게 써 주자!', null],
     ];
   },
+  fishing: (name) => (layer) => {
+    const { seas, cast, hook, tub } = ART.fishing, sea = seas[name];
+    put(layer, sea.wide);
+    [[90, 0], [1040, 1], [300, 2]].forEach(([x, i]) => put(layer, sea.reef[i], x, 622, 1.2));
+    const [first, ...rest] = shuffle(sea.cast.filter((n) => cast[n].move !== 'floor')).slice(0, 4), look = (n, x, y, k = 1.15) => put(layer, cast[n].art + cast[n].glow, x, y, k);
+    const others = rest.map((n, i) => look(n, [190, 470, 1000][i], [440, 520, 400][i])), pal = look(first, 720, 440, 1.3), [mx, my] = cast[first].mouth;
+    put(layer, tub[0], 866, 182); const bath = el('g', {}, layer); put(layer, tub[1], 866, 182);
+    const boat = put(layer, `<g transform="translate(-6 -30) scale(.86)">${sea.captain}</g>${sea.boat}`, 258, 170);
+    put(layer, line('M278 108Q390 86 436 122', '#7a5f49', 7));
+    const string = put(layer, line('', '#f6f3e8', 3)).firstChild, lure = put(layer, hook, 460, 260, 1.4), tip = put(layer, '<circle r="34" fill="#fffaf0" stroke="#54442f" stroke-width="5" opacity=".92"/><circle r="15" fill="#d9a85c"/>', 474, 390, 0);
+    everyFrame(string, () => string.setAttribute('d', `M436 122Q${(436 + lure.pos.x) / 2} ${(122 + lure.pos.y) / 2 + 20} ${lure.pos.x - 8} ${lure.pos.y - 6}`));
+    everyFrame(boat, (t) => others.forEach((n, i) => n.setAttribute('transform', `translate(${n.pos.x + Math.sin(t * 0.6 + i * 2) * 40} ${n.pos.y + Math.sin(t * 1.1 + i) * 12}) scale(${n.pos.k})`)));
+    return [
+      [SAILORS[name], async () => { await wait(layer, 500); await bob(boat, 1); await bob(pal, 1); }],
+      ['손가락으로 바늘을 움직여서\n친구한테 살며시 대 봐. 그러면 꼭 매달려!', async () => {
+        await glide(tip, 474, 390, 1, 400);
+        const x = pal.pos.x + mx * 1.3 - 12, y = pal.pos.y + my * 1.3 - 62;
+        await Promise.all([glide(lure, x, y, 1.4, 1700), glide(tip, x + 14, y + 130, 1, 1700)]);
+        await wiggle(pal, 5);
+        const turn = mx ? 90 : 0, a = [lure.pos.x + 12 - (mx ? 0 : mx) * 1.3, y + 62 + (mx ? -mx : -my) * 1.3];
+        await glide(pal, ...a, 1.3, 250, turn);
+        fade(tip, 1, 0, 500);
+        await Promise.all([glide(lure, 700, 190, 1.4, 1300), glide(pal, 700 + a[0] - x, 190 + a[1] - y, 1.3, 1300, turn)]);
+      }],
+      ['튜브에 모두 모이면\n신나게 놀고 바다로 보내 주자!', async () => {
+        const from = { ...pal.pos };
+        await tween(pal, 800, (t) => move(pal, from.x + (866 - from.x) * t, from.y + (160 - from.y) * t - Math.sin(Math.PI * t) * 110, from.k + (0.7 - from.k) * t, from.rot * (1 - t)));
+        bath.append(pal); await bob(pal, 2);
+      }],
+    ];
+  },
 };
+export const SAILORS = { coral: '고양이가 배를 타고 바다에 나왔어.\n바다 친구들이랑 같이 놀고 싶대!', ice: '펭귄이 배를 타고 얼음 바다에 나왔어.\n바다 친구들이랑 같이 놀고 싶대!', deep: '곰이 배를 타고 깊은 바다에 나왔어.\n어머, 캄캄해! 바늘에 달린 등불로 비춰 보자.' };
 export const CROSSERS = { pond: { who: '오리', home: '둥지' }, winter: { who: '펭귄', home: '얼음집' }, autumn: { who: '개구리', home: '나무 집' } };
 const GARDENS = {
   garden: { guide: '나비', place: '꽃밭', thing: '꽃', verb: '심으면', gone: '바람이 불어서' }, beach: { guide: '꽃게', place: '모래밭', thing: '조개', verb: '놓으면', gone: '파도가 쳐서' }, veg: { guide: '무당벌레', place: '채소밭', thing: '채소', verb: '심으면', gone: '바람이 불어서' },

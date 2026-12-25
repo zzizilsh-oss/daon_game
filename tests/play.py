@@ -199,8 +199,21 @@ def trace(pg):
         stroke(pg, ask(pg, "return L.way().map(p=>[p.x,p.y])")); pg.wait_for_timeout(30)
 
 
-PLAY = dict(friends=friends, maze=maze, mirror=mirror, cards=cards, hidden=hidden, draw=draw, market=market, blend=blend, sounds=sounds, trace=trace)
-ROUNDS = dict(friends=3, maze=3, mirror=3, cards=2, hidden=1, draw=2, market=3, blend=4, sounds=3, trace=3)
+def fishing(pg):
+    """바늘을 가장 가까운 친구에게 끌고 간다. 매달려 올라오는 동안은 기다린다"""
+    look = """const h=at(L.querySelector('[data-role=hook]'));const left=L.querySelectorAll('[data-wish]:not([data-met])').length;
+      const any=testing.settings.fishing===1;
+      return {left, busy:Boolean(L.querySelector(':scope > [data-fish]:not([data-home])')), fish:[...L.querySelectorAll('[data-swim] > [data-fish]')].filter(n=>any||'asked' in n.dataset).map(n=>at(n)).sort((a,b)=>Math.hypot(a[0]-h[0],a[1]-h[1])-Math.hypot(b[0]-h[0],b[1]-h[1]))}"""
+    pg.mouse.move(*((372, 600) if tall(pg) else (566, 400))); pg.mouse.down(); end = time.time() + 60
+    while (s := ask(pg, look))['left']:
+        assert time.time() < end, f'낚시가 끝나지 않음: {s}'
+        if s['fish'] and not s['busy']: pg.mouse.move(s['fish'][0][0], s['fish'][0][1] + 8)
+        pg.wait_for_timeout(40)
+    pg.mouse.up()
+
+
+PLAY = dict(friends=friends, maze=maze, mirror=mirror, cards=cards, hidden=hidden, draw=draw, market=market, blend=blend, sounds=sounds, trace=trace, fishing=fishing)
+ROUNDS = dict(friends=3, maze=3, mirror=3, cards=2, hidden=1, draw=2, market=3, blend=4, sounds=3, trace=3, fishing=3)
 
 
 def solve_quiz(pg):

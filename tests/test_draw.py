@@ -1,5 +1,8 @@
-"""그림 그리기: 세 가지 그리기, 지우개와 되돌리기, 칸 밖으로 안 나가기, 돌리기, 살아 움직이기"""
+"""그림 그리기: 세 가지 그리기, 지우개와 되돌리기, 선을 벗어나 칠하기, 돌리기, 살아 움직이기"""
+import io
+
 import pytest
+from PIL import Image
 from play import *
 
 
@@ -57,16 +60,35 @@ def test_line_stops_at_the_edge_of_the_paper(page):
     begin(page, 'free'); at = paper(page)
     stroke(page, [at(.8, .5), at(.97, .5), at(1.03, .5), at(1.03, .6), at(.97, .6), at(.8, .6)], 1)
     assert lines_drawn(page) == 2
+    ends = ask(page, "const w = L.sheet().w; return [...L.querySelectorAll('[data-role=sheet] g > path')].filter(p => /^#(?!fff$)/.test(p.getAttribute('stroke'))).map(p => { const n = p.getTotalLength(), a = p.getPointAtLength(0).x, b = p.getPointAtLength(n).x; return w - Math.max(a, b) })")
+    assert len(ends) == 2 and max(ends) < 1  # 종이 끝까지 빈틈없이 닿는다
 
 
-def test_paint_stays_in_the_cell_that_was_touched(page):
-    """하늘에서 시작한 선은 끝까지 그어도 하늘 칸에만 남는다"""
-    begin(page, 'paint'); at = paper(page)
+@pytest.mark.parametrize('side', ['wide', 'tall'])
+def test_paint_goes_wherever_the_finger_goes(page, side):
+    """선 하나를 위에서 아래까지 그으면 칸의 경계를 넘어 모두 칠해지고, 살아나도 그대로다"""
+    if side == 'tall': turn(page)
+    pixel = lambda pg, x, y: Image.open(io.BytesIO(pg.screenshot(clip=dict(x=x, y=y, width=1, height=1)))).convert('RGB').getpixel((0, 0))
+    red = lambda q: q[0] - q[2] > 50
+    begin(page, 'paint'); at = paper(page); crayon(page, 0); fast(page, 1)
+    line = [at(.5, v / 20) for v in range(1, 20)]
     stroke(page, [at(.5, .02), at(.5, .5), at(.5, .98)], 1)
-    cells = "return [...L.querySelectorAll('[data-role=sheet] g[clip-path*=cell]')].map(g => g.childNodes.length)"
-    first = ask(page, cells); assert sum(first) == 1 and first[0] == 1
-    stroke(page, [at(.03, .97), at(.4, .97)], 1)
-    second = ask(page, cells); assert sum(second) == 2 and second[0] == 1
+    assert lines_drawn(page) == 1
+    assert sum(red(pixel(page, *p)) for p in line) >= 16  # 밑그림의 선이나 처음부터 칠해 둔 것이 지나는 자리는 뺀다
+    tap(page, *role(page, 'done')); alive(page)
+    painted = ask(page, "return [...L.querySelectorAll('[data-role=sheet] g[clip-path*=cell]')].filter(g => g.querySelector('path')).length")
+    assert painted >= 2
+    page.wait_for_timeout(100); at = paper(page)
+    assert sum(red(pixel(page, *at(.5, v / 20))) for v in range(1, 20)) >= 14
+
+
+def test_drawing_kept_by_the_last_version_opens(page):
+    """칸마다 자리를 따로 적던 전 버전의 그림도 이어 그린다"""
+    fast(page); begin(page, 'paint'); at = paper(page); stroke(page, [at(.3, .3), at(.6, .6)], 1); go_home(page)
+    page.evaluate("""() => { const k = 'calm-play-sketch', s = JSON.parse(localStorage.getItem(k)); s.strokes = s.strokes.map(q => ({ ...q, pts: q.pts.map((v, i) => (v - (i % 2 ? 50 : 100)) / 2), w: q.w / 2, cell: 1, at: [100, 50, 2] })); localStorage.setItem(k, JSON.stringify(s)) }""")
+    pick_again(page); assert lines_drawn(page) == 1
+    x, y, sw = ask(page, "const p = [...L.querySelectorAll('[data-role=sheet] g > path')].find(p => p.nextSibling?.getAttribute('stroke') === '#fff'), a = p.getPointAtLength(0), s = L.sheet(); return [a.x / s.w, a.y / s.h, Number(p.getAttribute('stroke-width'))]")
+    assert (x, y, sw) == pytest.approx((.3, .3, 64), abs=.02)
 
 
 def test_drawing_survives_turning(page):

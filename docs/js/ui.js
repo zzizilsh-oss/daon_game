@@ -1,7 +1,7 @@
 // 게임 화면에 공통으로 나오는 것: 해 길, 집 단추, 자물쇠, 라운드 진행
 import { ART } from './art.js';
 import { SAY } from './lines.js';
-import { el, put, line, text, onTap, session, settings, wait, fade, sound, say, hush, adapt, seat, either, view, backdrop } from './core.js';
+import { el, put, line, text, onTap, touchable, session, settings, wait, fade, sound, say, hush, adapt, seat, either, view, backdrop } from './core.js';
 
 export const app = { go: null, openAdult: null }; // main.js가 채운다
 
@@ -37,7 +37,7 @@ export function chrome(parent, opts = {}) {
 /** 글을 max 글자 안쪽으로 나눈다. 줄 수는 늘리지 않으면서 길이를 고르게 해 한 낱말만 남는 줄이 없게 한다. */
 const split = (str, max) => str.split(' ').reduce((rows, w) => { if ((rows.at(-1) + ' ' + w).length <= max) rows[rows.length - 1] += ' ' + w; else rows.push(w); return rows; }, ['']).map((q) => q.trim()).filter(Boolean);
 const wrap = (str, max) => { const rows = split(str, max).length; let n = max; while (n > 6 && split(str, n - 1).length === rows && split(str, n - 1).every((s) => s.length < n)) n -= 1; return split(str, n); };
-/** 시작 이야기를 한 장면씩 들려준다. 초록 단추를 누르면 바로 놀이로 넘어간다. 세로 화면에서는 그림책처럼 위에 그림, 아래에 글이 온다. */
+/** 시작 이야기를 한 장면씩 들려준다. 화면 아무 데나 누르면 바로 놀이로 넘어간다. 세로 화면에서는 그림책처럼 위에 그림, 아래에 글이 온다. */
 async function tell(root, story) {
   const layer = el('g', { opacity: 0 }, root);
   layer.dataset.story = '';
@@ -52,8 +52,6 @@ async function tell(root, story) {
     adapt(scene, (t) => scene.setAttribute('transform', t ? 'translate(-1.9 79) scale(.66)' : 'scale(1)'));
     return scene;
   };
-  sunTrack(layer, { panel: '#e4ebe2', plain: true });
-  homeButton(layer); lockButton(layer);
   either(layer, '<rect x="150" y="622" width="800" height="108" rx="30" fill="#8a7462"/><rect x="150" y="616" width="800" height="108" rx="30" fill="#fbf7ea"/>', '');
   const words = el('g', {}, layer);
   let skipped = false, str = '';
@@ -65,10 +63,19 @@ async function tell(root, story) {
   };
   adapt(words, write);
   const skip = new Promise((go) => {
+    const leave = () => { skipped = true; hush(); sound.soft(); go(); };
+    // 그림과 글 위를 덮는 판. 집 단추와 자물쇠, 초록 단추는 이 위에 있어 제 할 일을 한다. 사라질 때까지 남아 있어 누른 손이 놀이의 물건에 닿지 않는다.
+    // 놀이를 고르며 거듭 누른 손에 이야기가 바로 넘어가지 않게 잠깐 기다렸다가 받는다.
+    const cover = el('rect', { x: -900, y: -900, width: 3000, height: 3000, fill: 'transparent' }, layer);
+    let ready = false; wait(layer, 600).then(() => { ready = true; });
+    touchable(cover, { tap: leave, move: () => {}, end: (p, cancelled) => { if (!cancelled && !skipped) leave(); }, enabled: () => ready && !skipped });
+    cover.dataset.role = 'anywhere';
+    sunTrack(layer, { panel: '#e4ebe2', plain: true });
+    homeButton(layer); lockButton(layer);
     const b = put(layer, '<circle r="54" fill="transparent"/><circle cy="5" r="44" fill="#4a6656"/><circle r="44" fill="#5f7f6c"/><path d="M-20 -17L2 0L-20 17ZM4 -17L26 0L4 17Z" fill="#fbf8ee" stroke="#fbf8ee" stroke-width="5" stroke-linejoin="round"/>');
     seat(b, (t) => (t ? [372, 1030, 1.2] : [1030, 670]));
     b.dataset.role = 'skip';
-    onTap(b, () => { skipped = true; hush(); sound.soft(); go(); }, () => !skipped);
+    onTap(b, leave, () => !skipped);
   });
   fade(layer, 0, 1);
   // 방향에 따라 내용이 다른 이야기(쌍둥이 꽃밭)는 도중에 돌리면 처음부터 다시 들려준다

@@ -5,7 +5,7 @@ import pytest
 LEVELS = [('friends', 'friends', v) for v in (4, 6, 8)] + [('maze', 'maze', v) for v in (1, 2, 3)] + [('mirror', 'mirror', v) for v in (2, 3, 4)] \
     + [('cards', 'cards', v) for v in (12, 16, 20, 24)] + [('hidden', 'seek', v) for v in (15, 24, 36, 48)] \
     + [('market', 'market', v) for v in (5, 10, 15)] + [('sounds', 'sounds', v) for v in (2, 3, 4)] \
-    + [('draw', 'draw', v) for v in (0, 1, 2)] + [('blend', 'blend', v) for v in (1, 2, 3)] + [('trace', 'trace', v) for v in (10, 20, 30)]
+    + [('draw', 'draw', v) for v in (0, 1, 2)] + [('blend', 'blend', v) for v in (1, 2, 3)] + [('trace', 'trace', v) for v in (10, 20, 30)] + [('fishing', 'fishing', v) for v in (1, 2, 3)]
 
 @pytest.mark.parametrize('game,key,level', LEVELS)
 def test_play_to_the_end(page, game, key, level):

@@ -3,7 +3,7 @@
 import { ART } from './art.js';
 import { SCENES, THINGS } from './boards.js';
 import { COUNT, BEFORE, LETTER_NAMES, josa, sino, isVowel } from './korean.js';
-import { stories, CROSSERS } from './stories.js';
+import { stories, CROSSERS, SAILORS } from './stories.js';
 
 export const SAY = {
   who: '누구 집일까? 살짝 보이는 조각이랑 문 옆 그림을 잘 봐.',
@@ -15,6 +15,7 @@ export const SAY = {
   draw: '오늘은 무엇을 그려 볼까?', forks: '시작에서 출발해서 모든 길을 한 번씩만 지나가 봐.', stuck: '어? 막다른 길이네. 되돌아가서 다른 길로 가 볼까?',
   how: '오늘은 어떻게 그려 볼까?', free: '무엇이든 마음대로 그려 봐.', first: '크레용으로 먼저 그려 볼까?', wake: '이제 그림을 깨워 보자!', again: '아까 그리던 그림이야. 이어서 그려 보자.', awake: '우와! 네가 그린 그림이 모두 살아났어!',
   train: '빈칸에는 어떤 숫자가 탈까?', leave: '숫자가 모두 탔어. 기차가 출발한다!',
+  fish: '그림에 있는 친구들을 찾아서 데려오자.', fishAny: '바다 친구들을 데려오자. 누구든지 좋아!', fishBack: '이 친구는 바다로 돌아가고 싶대.', fishDone: '우와, 다 모였다! 신나게 놀았으니까 이제 바다로 돌아가자. 안녕!',
   last: '이번 판이 마지막이야.',
   sleep: '해가 졌네. 친구들이 이제 자러 갈 시간이야. 우리도 이제 쉬자. 잘 자.',
 };
@@ -61,6 +62,7 @@ export function everyLine(layer) {
   each(learn.blend, (n) => tell(stories.blend(n)));
   each(learn.letters, (n) => tell(stories.sounds(n)));
   each(trace.skies, (n) => ['picture', 'hangul', 'number'].forEach((m) => { tell(stories.trace(n, m, false)); tell(stories.trace(n, m, true)); }));
+  each(SAILORS, (n) => tell(stories.fishing(n)));
   const skies = Object.values(trace.skies), words = [learn.words, learn.longWords, learn.blendWords, learn.blendLong].flatMap(Object.keys);
   const story = [...told, ...Object.values(SAY), ...Object.values(CROSSERS).flatMap((c) => [mazeStart(c), mazeDone(c)]), ...skies.map(dotsStart),
     ...Object.keys(trace.pictures).flatMap((p) => skies.map((s) => dotsDone(p, s))), ...Object.keys(trace.shapes).map(forksDone),
@@ -68,7 +70,7 @@ export function everyLine(layer) {
   const clear = [...COUNT.slice(1), ...range(20, sino), ...range(20, dotsMore), ...Object.values(LETTER_NAMES), ...THINGS.map((t) => t[1]),
     ...Object.values(learn.goods).map((g) => g[0]), ...words, ...words.flatMap((w) => [...w]), ...WAYS,
     ...Object.entries(trace.strokes).flatMap(([ch, s]) => [...s.map((_, i) => stroke(ch, i, s.length)), ...glyphDone(ch)]),
-    ...TEENS.flatMap((ch) => [...teenStart(ch), ...glyphDone(ch)]), ...draw.crayons.map((q) => q[0]),
+    ...TEENS.flatMap((ch) => [...teenStart(ch), ...glyphDone(ch)]), ...draw.crayons.map((q) => q[0]), ...Object.values(ART.fishing.cast).map((f) => f.name),
     ...Object.keys(learn.goods).flatMap((id) => range(5, (n) => order([[id, n], [id, n]])).flat())];
   return { story: [...new Set(story)], clear: [...new Set(clear)].filter((s) => !story.includes(s)) };
 }

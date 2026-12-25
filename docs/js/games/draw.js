@@ -68,8 +68,8 @@ export function gather(strokes, gap = 30) {
 // ---------- 밑그림 ----------
 const leaves = (g) => [...g.querySelectorAll('path,rect,ellipse,circle')];
 const alone = (n) => { const q = n.cloneNode(); for (const a of ['stroke-dasharray', 'opacity']) q.removeAttribute(a); return q; };
-/** 그림 하나를 색칠할 칸으로 바꾼다. 칸마다 칠한 선이 그 칸 밖으로 나가지 않게 가둔다. */
-function lineArt(g, k, spot) {
+/** 그림 하나를 색칠할 칸으로 바꾼다. 칸은 칠할 때 가두려는 것이 아니라, 다 칠한 뒤 부분마다 제 칠을 가지고 움직이게 하려는 것이다. */
+function lineArt(g, k) {
   const cells = [];
   for (const n of leaves(g)) {
     const fill = n.getAttribute('fill');
@@ -83,7 +83,7 @@ function lineArt(g, k, spot) {
     const paint = el('g', { 'clip-path': `url(#${id})` }), edge = alone(n);
     for (const [a, v] of Object.entries({ fill: 'none', stroke: INKED, 'stroke-width': n1(3.4 / k), 'stroke-linejoin': 'round' })) edge.setAttribute(a, v);
     n.after(paint, edge);
-    cells.push({ g: paint, shape: n, ...spot });
+    cells.push({ g: paint, shape: n });
   }
   return cells;
 }
@@ -91,8 +91,51 @@ function lineArt(g, k, spot) {
 export function scenery(g, parts, tall) {
   return parts.map(({ move: how, ...at }, i) => {
     const [x, y, k, art] = at[tall ? 'tall' : 'wide'], inner = put(put(g, '', x, y, k), art);
-    return { inner, how, k, i, cells: lineArt(inner, k, { ox: x, oy: y, k }) };
+    return { inner, how, k, i, cells: lineArt(inner, k) };
   });
+}
+/** a 안의 자리를 b 안의 자리로 옮기는 셈 */
+const across = (a, b) => b.getScreenCTM().inverse().multiply(a.getScreenCTM());
+const matrix = (m) => `matrix(${[m.a, m.b, m.c, m.d, m.e, m.f].map((v) => Math.round(v * 1e4) / 1e4).join(' ')})`;
+/** 눈이나 작은 꽃처럼 처음부터 칠해 둔 것을 칠 위에 한 번 더 얹는다. 앞의 그림에 가려진 부분은 도려낸다. */
+function onTop(g, board, parts) {
+  const cells = parts.flatMap((p) => p.cells), later = Node.DOCUMENT_POSITION_FOLLOWING;
+  for (const n of parts.flatMap((p) => leaves(p.inner))) {
+    if (n.closest('clipPath') || n.getAttribute('stroke') === INKED || cells.some((c) => c.shape === n)) continue;
+    const all = n.getTotalLength(), over = cells.filter((c) => n.compareDocumentPosition(c.shape) & later).map((c) => [c.shape, across(n, c.shape), 0]);
+    let seen = 0;
+    for (let i = 0; i < 24; i++) { const q = n.getPointAtLength((all * i) / 24); let hit = 0; for (const o of over) if (o[0].isPointInFill(q.matrixTransform(o[1]))) hit = o[2] = 1; if (!hit) seen += 1; }
+    if (!seen) continue;
+    const q = n.cloneNode(), front = over.filter((o) => o[2]).map((o) => o[0]), piece = el('g', {}, g);
+    q.setAttribute('transform', matrix(across(n, board))); piece.append(q);
+    if (!front.length) continue;
+    const b = piece.getBBox(), m = 16, spot = { x: b.x - m, y: b.y - m, width: b.width + 2 * m, height: b.height + 2 * m }, id = `front${++clips}`;
+    const mask = el('mask', { id, maskUnits: 'userSpaceOnUse', ...spot }, g); el('rect', { ...spot, fill: '#fff' }, mask);
+    for (const s of front) { const c = alone(s), to = across(s, board); for (const [a, v] of Object.entries({ transform: matrix(to), fill: '#000', stroke: '#000', 'stroke-width': n1(3.4 / to.a) })) c.setAttribute(a, v); mask.append(c); }
+    piece.setAttribute('mask', `url(#${id})`);
+  }
+}
+/** 다 칠한 선을 칸마다 나눠 준다. 선을 벗어난 칠은 벗어난 자리의 칸이 가져가므로, 움직여도 칠한 모습 그대로다. */
+function deal(strokes, cells, board) {
+  const STEP = 8, seen = new Map(), into = cells.map((c) => across(board, c.shape)), q = stage.createSVGPoint();
+  const top = (x, y) => { // 그 자리에서 가장 위에 보이는 칸
+    const i = Math.round(x / STEP), j = Math.round(y / STEP), key = i * 1000 + j;
+    if (!seen.has(key)) { q.x = i * STEP; q.y = j * STEP; seen.set(key, cells.findLastIndex((c, n) => c.shape.isPointInFill(q.matrixTransform(into[n])))); }
+    return seen.get(key);
+  };
+  const mine = cells.map(() => []), ring = Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)]);
+  for (const s of strokes) {
+    const pts = dense(s, Math.max(4, s.w / 6)), far = s.w / 2 + 4;
+    const touched = pts.map(([x, y]) => new Set([top(x, y), ...ring.flatMap(([a, b]) => [top(x + a * far, y + b * far), top(x + a * far * 0.5, y + b * far * 0.5)])]));
+    for (const c of new Set(touched.flatMap((t) => [...t]))) {
+      if (c < 0) continue;
+      let from = -1;
+      for (let i = 0; i <= pts.length; i++) {
+        if (i < pts.length && touched[i].has(c)) { if (from < 0) from = i; } else if (from >= 0) { mine[c].push({ ...s, pts: pts.slice(Math.max(0, from - 1), i + 1) }); from = -1; }
+      }
+    }
+  }
+  cells.forEach((c, i) => { c.g.innerHTML = `<g transform="${matrix(across(board, c.g))}">${bake(mine[i])}</g>`; });
 }
 /** 보고 그릴 친구의 흐린 밑선. help는 2 진하게, 1 흐리게 */
 function dotted(g, k, help) {
@@ -142,7 +185,8 @@ export async function start(root) {
   const beach = (() => { const id = 'mini'; return `<clipPath id="${id}"><rect width="897" height="496" rx="60"/></clipPath><g transform="translate(-112 -62) scale(.25)" clip-path="url(#${id})">${scenes['바다'].map(({ wide: [x, y, k, art] }, i) => `<g transform="translate(${x} ${y}) scale(${k})">${(i < 2 || i === 13 ? art : art.replace(/fill="#(?!33413f)[0-9a-f]{6}"/g, `fill="${PAPER}" stroke="${INKED}" stroke-width="${n1(5 / k)}"`))}</g>`).join('')}</g>`; })();
   // 그리던 그림: 원래 종이의 선을 그대로 줄여 보여 준다
   const saved = sketch.get(), known = { free: { '': 1 }, copy: models, paint: scenes }, kept = saved && saved.name in (known[saved.mode] ?? {}) ? saved : null; // 새 버전에서 없어진 그림이면 이어 그리지 않는다
-  const mini = kept && (() => { const [w, h] = SHEET(kept.mode === 'copy', kept.tall), [x, y, k] = fitIn(w, h, [-308, -46, 142, 84]); return `<g transform="translate(${x} ${y}) scale(${k})">${kept.strokes.map((s) => { const [ox, oy, sk] = s.at; return `<g transform="translate(${ox} ${oy}) scale(${sk})">${line(smooth(unpack(s.pts)), s.color, Math.max(s.w, 6 / k / sk))}</g>`; }).join('')}</g>`; })();
+  if (kept) kept.strokes = kept.strokes.map(({ pts, color, w, at: [x, y, k] = [0, 0, 1] }) => ({ pts: unpack(pts).map(([a, b]) => [x + a * k, y + b * k]), color, w: w * k })); // 전 버전은 칸마다 자리를 따로 적었다
+  const mini = kept && (() => { const [w, h] = SHEET(kept.mode === 'copy', kept.tall), [x, y, k] = fitIn(w, h, [-308, -46, 142, 84]); return `<g transform="translate(${x} ${y}) scale(${k})">${kept.strokes.map((s) => line(smooth(s.pts), s.color, Math.max(s.w, 6 / k))).join('')}</g>`; })();
   const chosen = await chooser(root, SAY.how, [
     ['free', '마음대로 그리기', sheet(`<g transform="translate(-112 -72) scale(.252)">${doodle.map(([d, q, w]) => line(d, q, w)).join('')}</g>`)],
     ['copy', '보고 그리기', sheet(`<rect x="-114" y="-62" width="100" height="124" rx="14" fill="#e4ebe2"/><g transform="translate(-68 48) scale(.8)">${fox}</g><g transform="translate(42 56) scale(.95)">${faint}</g>`)],
@@ -162,8 +206,8 @@ export async function start(root) {
     const cut = `sheet${++clips}`;
     board.innerHTML = `<clipPath id="${cut}"><rect width="${w}" height="${h}" rx="26"/></clipPath><rect y="8" width="${w}" height="${h}" rx="26" fill="#93ab90"/><rect width="${w}" height="${h}" rx="26" fill="${PAPER}"/>`;
     const under = el('g', { 'clip-path': `url(#${cut})` }, board), ink = el('g', { 'clip-path': `url(#${cut})` }, board);
+    const above = el('g', { 'clip-path': `url(#${cut})` }, board);
     const pad = el('rect', { width: w, height: h, rx: 26, fill: 'transparent' }, board);
-    const whole = { g: ink, ox: 0, oy: 0, k: 1 };
     let parts = [], model = null, name = '';
 
     if (copy) {
@@ -180,6 +224,8 @@ export async function start(root) {
     } else if (mode === 'paint') {
       name = old?.name ?? nextTheme('draw-scene', scenes);
       parts = scenery(under, scenes[name], born);
+      ink.style.mixBlendMode = 'darken'; // 칠은 어디로든 가고, 밑그림의 선은 칠보다 어두워 늘 위로 보인다
+      onTop(above, board, parts);
     }
     const cells = parts.flatMap((p) => p.cells);
 
@@ -212,23 +258,22 @@ export async function start(root) {
     }
 
     // ---------- 그리기 ----------
-    let strokes = [], now = null, space = whole, last = null, begun = null;
+    let strokes = [], now = null, last = null, begun = null;
     const history = [];
-    const lay = () => { for (const s of [whole, ...cells]) { const mine = strokes.filter((q) => q.space === s).map((q) => q.node); if (mine.length || s.g.childNodes.length) s.g.replaceChildren(...mine); } };
+    const lay = () => ink.replaceChildren(...strokes.map((s) => s.node));
     const inside = (p) => p.x >= 0 && p.y >= 0 && p.x <= w && p.y <= h;
-    const into = (p) => [(p.x - space.ox) / space.k, (p.y - space.oy) / space.k];
-    /** 손가락이 닿은 가장 위의 칸 */
-    const cellAt = (p) => {
-      const m = stage.getScreenCTM(), q = stage.createSVGPoint();
-      q.x = p.x * m.a + m.e; q.y = p.y * m.d + m.f;
-      return cells.findLast((c) => c.shape.isPointInFill(q.matrixTransform(c.shape.getScreenCTM().inverse())));
+    /** 종이 안의 a에서 밖의 b로 갈 때 종이 끝에 닿는 자리 */
+    const edge = (a, b) => {
+      const t = Math.min(1, ...[[a.x, b.x, w], [a.y, b.y, h]].map(([p, q, max]) => (q < 0 ? p / (p - q) : q > max ? (max - p) / (q - p) : 1)));
+      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
     };
-    const pen = (p) => { now = { pts: [into(p)], color: crayons[color][1], w: SIZES[mode][size] / space.k, space }; now.node = crayon(now); space.g.append(now.node); strokes = [...strokes, now]; };
+    const pen = (p) => { now = { pts: [[p.x, p.y]], color: crayons[color][1], w: SIZES[mode][size] }; now.node = crayon(now); ink.append(now.node); strokes = [...strokes, now]; };
+    const extend = (p) => { now.pts.push([p.x, p.y]); redraw(now); };
     const rub = (a, b) => {
       const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 12)); let hit = false;
       for (let i = 1; i <= n; i++) {
-        const q = into({ x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n });
-        const cuts = strokes.map((s) => (s.space === space ? wipe(s, q, WIPE[size] / space.k) : null));
+        const q = [a.x + ((b.x - a.x) * i) / n, a.y + ((b.y - a.y) * i) / n];
+        const cuts = strokes.map((s) => wipe(s, q, WIPE[size]));
         if (cuts.some(Boolean)) { hit = true; strokes = strokes.flatMap((s, j) => cuts[j] ?? [s]); } // 닿은 것이 없으면 되돌릴 일도 없다
       }
       if (hit) lay();
@@ -236,23 +281,22 @@ export async function start(root) {
     const down = (at) => {
       const p = local(board, at);
       begun = strokes; now = null; last = p;
-      space = mode === 'paint' ? cellAt(at) ?? cells[0] : whole;
       if (erasing) rub(p, p); else pen(p);
     };
     const go = (at) => {
       const p = local(board, at);
       if (erasing) rub(last, p);
-      else if (!inside(p)) now = null; // 종이 밖에서는 선을 끊는다
-      else if (!now) pen(p);
+      else if (!inside(p)) { if (now) extend(edge(last, p)); now = null; } // 종이 끝까지만 긋고, 돌아오면 끝에서부터 다시 잇는다
+      else if (!now) { pen(edge(p, last)); extend(p); }
       else if (Math.hypot(p.x - last.x, p.y - last.y) < 3) return;
-      else { now.pts.push(into(p)); redraw(now); if (now.pts.length > 260) pen(p); }
+      else { extend(p); if (now.pts.length > 260) pen(p); }
       last = p;
     };
     const up = () => { if (begun && begun !== strokes) { history.push(begun); if (history.length > 60) history.shift(); keep(); } begun = now = null; show(); };
     /** 집으로 가거나 앱이 닫혀도 이어 그릴 수 있게 그리던 그림을 적어 둔다. */
-    const keep = () => (strokes.length ? sketch.keep({ mode, name, tall: born, strokes: strokes.map(({ pts, color: c, w: sw, space: s }) => ({ pts: pts.flatMap((q) => q.map((v) => Math.round(v * 100) / 100)), color: c, w: sw, cell: cells.indexOf(s), at: [s.ox, s.oy, s.k] })) }) : sketch.clear());
+    const keep = () => (strokes.length ? sketch.keep({ mode, name, tall: born, strokes: strokes.map(({ pts, color: c, w: sw }) => ({ pts: pts.flatMap((q) => q.map((v) => Math.round(v * 100) / 100)), color: c, w: sw })) }) : sketch.clear());
     if (old) {
-      strokes = old.strokes.map((s) => { const q = { pts: unpack(s.pts), color: s.color, w: s.w, space: cells[s.cell] ?? whole }; q.node = crayon(q); return q; });
+      strokes = old.strokes.map((s) => { const q = { ...s }; q.node = crayon(q); return q; });
       history.push(...strokes.map((_, i) => strokes.slice(0, i)).slice(-60)); // 이어 그릴 때도 하나씩 되돌릴 수 있다
       lay();
     }
@@ -275,7 +319,7 @@ export async function start(root) {
       if (mode === 'paint') {
         world.setAttribute('opacity', 1); fade(desk, 1, 0, 400).then(() => desk.remove());
         world.append(board); pad.remove();
-        for (const c of cells) c.g.innerHTML = bake(strokes.filter((s) => s.space === c));
+        deal(strokes, cells, board); ink.remove(); above.remove();
         await settle(board, 900, (t) => fitIn(w, h, t ? [14, 120, 716, 800] : [40, 94, 1053, 552]));
         // 칠하는 동안에는 가려져 있던 자리도 종이 색이라 움직여도 빈틈이 보이지 않는다
         parts.forEach(({ inner, how, k, i }) => { if (how) live(inner, 1 / k, (t) => MOVES[how](t, Math.min(1, t / 1.5), i, 1 / k, w)); });

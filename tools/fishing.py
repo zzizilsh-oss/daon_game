@@ -36,12 +36,12 @@ def lampjelly(): return jelly()
 
 CAST = {
     # 이름, 그림, 움직임, 매달리는 모습(입의 자리: 물고기는 왼쪽 끝, 서 있는 친구는 위쪽), 빛
-    'clown': ('흰동가리', clown(), 'hide', [-40, 0]), 'tang': ('파랑쥐치', tang(), 'swim', [-42, 0]), 'seahorse': ('해마', seahorse(), 'bob', [0, -50]), 'turtle': ('바다거북', seaturtle(), 'slow', [-64, 0]),
+    'clown': ('흰동가리', clown(), 'hide', [-40, 0]), 'tang': ('남양쥐돔', tang(), 'swim', [-42, 0]), 'seahorse': ('해마', seahorse(), 'bob', [0, -50]), 'turtle': ('바다거북', seaturtle(), 'slow', [-64, 0]),
     'octopus': ('문어', octopus(), 'dart', [0, -44]), 'crab': ('꽃게', crab(), 'floor', [0, -36]), 'puffer': ('복어', puffer(), 'puff', [-36, 0]), 'ray': ('가오리', ray(), 'slow', [-40, 0]), 'shrimp': ('새우', shrimp(), 'floor', [-44, -6]),
     'jelly': ('해파리', jelly(), 'bob', [0, -42]), 'squid': ('오징어', squid(), 'dart', [-56, 0]), 'cod': ('대구', cod(), 'swim', [-54, 2]), 'salmon': ('연어', cod('#d99b86', '#bd7c69', '#efd5c6'), 'swim', [-54, 2]),
     'narwhal': ('일각고래', narwhal(), 'slow', [-52, 0]), 'flatfish': ('가자미', flatfish(), 'floor', [-48, 0]), 'seastar': ('불가사리', seastar(), 'floor', [0, -42]), 'eel': ('곰치', eel(), 'hide', [-56, 0]),
-    'dumbo': ('아기 문어', dumbo(), 'bob', [0, -42]), 'angler': ('초롱아귀', angler(), 'slow', [-44, 0], glow(-50, -44, 8, '#f3dc8c')), 'lantern': ('샛비늘치', lantern(), 'swim', [-44, 0], ''.join(glow(x, 12 - abs(x) * .1, 3.4, '#bfe6e2') for x in (-14, 0, 14))),
-    'lampjelly': ('빛 해파리', lampjelly(), 'bob', [0, -42], c(0, -14, 52, '#cdb9ee', 'opacity=".2"') + ''.join(glow(x, y, 3.2, '#e4d6fb') for x, y in ((-22, -4), (22, -4), (0, -32)))),
+    'dumbo': ('덤보문어', dumbo(), 'bob', [0, -42]), 'angler': ('초롱아귀', angler(), 'slow', [-44, 0], glow(-50, -44, 8, '#f3dc8c')), 'lantern': ('샛비늘치', lantern(), 'swim', [-44, 0], ''.join(glow(x, 12 - abs(x) * .1, 3.4, '#bfe6e2') for x in (-14, 0, 14))),
+    'lampjelly': ('빛나는 해파리', lampjelly(), 'bob', [0, -42], c(0, -14, 52, '#cdb9ee', 'opacity=".2"') + ''.join(glow(x, y, 3.2, '#e4d6fb') for x, y in ((-22, -4), (22, -4), (0, -32)))),
 }
 
 

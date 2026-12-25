@@ -1,7 +1,9 @@
 // 바다 낚시: 손가락으로 낚싯바늘을 움직여 바다 친구를 데려온다. 놓치거나 틀리는 일이 없고, 부탁하지 않은 친구는 인사하고 바다로 돌아간다.
 import { ART } from '../art.js';
-import { put, el, move, place, line, wait, tween, glide, fade, everyFrame, settings, sound, note, nextTheme, touchable, adapt, either, seat, view, rand, pick, shuffle } from '../core.js';
+import { put, el, move, place, line, wait, tween, glide, fade, everyFrame, settings, sound, say, note, nextTheme, touchable, adapt, either, seat, view, rand, pick, shuffle } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
+import { SAY } from '../lines.js';
+import { stories } from '../stories.js';
 
 // 몇 마리를 부탁하는지, 부탁하지 않은 친구 수, 빠르기, 무는 거리, 놀라 달아나는지
 export const LEVELS = { 1: { ask: 5, extra: 2, pace: 0.7, bite: 78, any: true }, 2: { ask: 7, extra: 4, pace: 1.1, bite: 52 }, 3: { ask: 9, extra: 4, pace: 1.45, bite: 46, shy: true } };
@@ -21,8 +23,9 @@ async function splash(layer, x, y, k = 1.6) {
 
 export function start(root) {
   const { cast, seas, hook: HOOK, tub: TUB } = ART.fishing;
-  playRounds(root, 3, (layer) => new Promise((finish) => {
-    const level = LEVELS[settings.fishing], name = nextTheme('fishing', seas), sea = seas[name], deep = name === 'deep';
+  const opening = nextTheme('fishing', seas);
+  playRounds(root, 3, (layer, round) => new Promise((finish) => {
+    const level = LEVELS[settings.fishing], name = round ? nextTheme('fishing', seas) : opening, sea = seas[name], deep = name === 'deep';
     let box = area(view.tall), over = false;
     either(layer, sea.wide, sea.tall);
 
@@ -35,6 +38,7 @@ export function start(root) {
     [...slots.slice(0, 2), slots[4], slots[5]].forEach((u, i) => { const w = stand(back, pick(sea.kelp), u + (i % 2 ? 0.055 : -0.03), 8, 1); weeds.push(w); });
     const bubbles = Array.from({ length: 9 }, (_, i) => ({ n: put(front, '<circle r="7" fill="#fff" opacity=".28"/><circle cx="-2" cy="-2" r="2" fill="#fff" opacity=".7"/>'), u: (i * 0.618 + 0.1) % 1, v: 34 + (i % 4) * 9, at: (i * 0.377) % 1 }));
 
+    swimmers.dataset.swim = '';
     // ---- 바다 친구들 ----
     const kinds = shuffle(sea.cast), wanted = kinds.slice(0, level.ask), others = kinds.slice(level.ask);
     const crowd = [...wanted, ...Array.from({ length: level.extra }, (_, i) => others[i % others.length])];
@@ -59,7 +63,7 @@ export function start(root) {
     };
     const fish = crowd.map((kind, i) => make(kind, i, i < level.ask));
     const halo = put(lights, '<circle r="66" fill="none" stroke="#fdf3c8" stroke-width="7" stroke-dasharray="2 20" stroke-linecap="round"/>');
-    halo.setAttribute('opacity', 0);
+    halo.setAttribute('opacity', 0); halo.dataset.role = 'ring';
 
     // ---- 배와 낚싯대, 튜브 ----
     const tubBack = seat(put(layer, TUB[0]), spots.tub), aboard = el('g', { 'pointer-events': 'none' }, layer), tubFront = seat(put(layer, TUB[1]), spots.tub);
@@ -151,13 +155,13 @@ export function start(root) {
         over = caught === level.ask;
         fish.splice(fish.indexOf(f), 1);
         layer.insertBefore(f.n, tubBack.nextSibling.nextSibling); move(f.n, f.x, f.y, f.k, f.rot);
-        sound.good();
+        sound.good(); if (!over) say(cast[f.kind].name);
         const gone = wish[i]; glide(gone, gone.pos.x, gone.pos.y - 20, gone.pos.k * 1.15, 500); fade(gone, 1, 0, 500).then(() => gone.setAttribute('display', 'none'));
         await hop(f.n, spot(view.tall), 90, 900, 0);
-        aboard.append(f.n); seat(f.n, spot); f.state = 'home'; splash(layer, f.n.pos.x, f.n.pos.y + 20, 1.1);
+        f.n.dataset.home = ''; aboard.append(f.n); seat(f.n, spot); f.state = 'home'; splash(layer, f.n.pos.x, f.n.pos.y + 20, 1.1);
         if (over) farewell();
       } else { // 부탁하지 않은 친구는 한 바퀴 돌고 바다로 돌아간다
-        sound.soft();
+        sound.soft(); say(SAY.fishBack);
         const x = between(f.x + (f.x > box.W / 2 ? -190 : 190), box.l + 40, box.r - 40);
         await hop(f.n, [x, box.top + 20, f.k], 120, 1000, f.rot + 270);
         splash(layer, x, box.top); swimmers.append(f.n);
@@ -169,7 +173,8 @@ export function start(root) {
     };
     /** 다 모이면 인사하고 모두 바다로 돌아간다. */
     const farewell = async () => {
-      await wait(layer, 700);
+      say(SAY.fishDone);
+      await wait(layer, 1600);
       const all = [...aboard.childNodes];
       for (let r = 0; r < 2; r++) await Promise.all(all.map(async (n, i) => { await wait(n, 1 + i * 60); const [x, y, k] = n.pos ? [n.pos.x, n.pos.y, n.pos.k] : []; await tween(n, 420, (t) => move(n, x, y - Math.sin(Math.PI * t) * 22, k)); }));
       await Promise.all(all.map(async (n, i) => {
@@ -184,6 +189,8 @@ export function start(root) {
       finish();
     };
 
+    layer.stuck = () => { idle = STUCK; }; // 자동 점검용
+    say(level.any ? SAY.fishAny : SAY.fish);
     let last = 0;
     everyFrame(layer, (t) => {
       const dt = Math.min(0.06, t - last); last = t;
@@ -220,5 +227,5 @@ export function start(root) {
       halo.setAttribute('opacity', lost ? 0.55 + 0.35 * Math.sin(t * 3) : 0);
       if (lost) move(halo, lost.x, lost.y, 1, (t * 20) % 360);
     });
-  }));
+  }), stories.fishing(opening));
 }

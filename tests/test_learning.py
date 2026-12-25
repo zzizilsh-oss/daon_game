@@ -47,7 +47,7 @@ def test_market_shows_how_many_with_pictures(page):
                 assert all(a >= edge[0] and b >= edge[1] and c <= edge[2] and d <= edge[3] for a, b, c, d in goods)
 
 def test_nothing_asks_for_addition(page):
-    r = page.evaluate("""async () => { const out = []; for (const g of ['friends', 'maze', 'mirror', 'cards', 'hidden', 'draw', 'market', 'blend', 'sounds', 'trace', 'train']) { const s = await (await fetch(`js/games/${g}.js`)).text(); if (/adding|numberTray|makeSums/.test(s)) out.push(g); }
+    r = page.evaluate("""async () => { const out = []; for (const g of ['friends', 'maze', 'mirror', 'cards', 'hidden', 'draw', 'market', 'blend', 'sounds', 'trace', 'train', 'fishing']) { const s = await (await fetch(`js/games/${g}.js`)).text(); if (/adding|numberTray|makeSums/.test(s)) out.push(g); }
       const m = await import('./js/lines.js'), c = await import('./js/core.js'), l = m.everyLine(c.el('g', {}, c.stage)); return [out, [...l.story, ...l.clear].filter((s) => /더하기|모두 몇/.test(s))]; }""")
     assert r == [[], []]
 
@@ -116,6 +116,27 @@ def test_story_can_be_left_for_home(page):
     enter(page, 'mirror', story=True); page.wait_for_timeout(500); tap(page, 62, 62)
     until(page, "document.getElementById('stage').dataset.scene === 'home' && document.querySelectorAll('#stage > g').length === 1")
     page.wait_for_timeout(500); assert scene(page) == 'home'
+
+@pytest.mark.parametrize('side', ['wide', 'tall'])
+def test_touching_anywhere_ends_the_story(page, side):
+    """이야기 그림, 글, 빈 곳 어디를 눌러도 놀이가 시작되고, 말소리가 멈추고, 놀이의 물건은 눌리지 않는다"""
+    if side == 'tall': turn(page)
+    page.evaluate("async () => { window.core = await import('./js/core.js') }")
+    spots = [(372, 340), (372, 766), (100, 900), (650, 640)] if side == 'tall' else [(566, 300), (550, 680), (60, 400), (1000, 500)]
+    for i, game in enumerate(PLAY):
+        fast(page, 1); enter(page, game, story=True); page.wait_for_timeout(750); x, y = spots[i % 4]
+        if i % 3 == 2: drag(page, (x, y), (x + 60, y + 30))  # 누르다 조금 미끄러져도 된다
+        else: tap(page, x, y)
+        assert not page.evaluate("core.speaking()"); tap(page, x, y)  # 신나서 한 번 더 눌러도 놀이의 물건에 닿지 않는다
+        until(page, "!document.querySelector('[data-story]')", 2); ready(page); assert scene(page) == game
+        if game == 'draw': assert lines_drawn(page) == 0
+        if game == 'cards': assert ask(page, "return L.querySelectorAll('[data-up]').length") == 0
+
+
+def test_story_is_not_ended_by_the_touch_that_chose_the_game(page):
+    enter(page, 'maze', story=True); tap(page, 500, 300); page.wait_for_timeout(500)
+    assert page.evaluate("Boolean(document.querySelector('[data-story]'))")
+
 
 def test_every_home_shows_who_lives_there(page):
     enter(page, 'friends'); ready(page)

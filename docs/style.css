@@ -27,7 +27,7 @@ html, body {
 #adult .close { position: absolute; right: 40px; top: 26px; width: 60px; height: 60px; border-radius: 50%; background: #cdd8ca; font-size: 30px; }
 .panel { position: absolute; background: #f6f3ea; border-radius: 26px; }
 .rows { left: 48px; top: 288px; width: 1037px; padding: 6px 24px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 36px; }
-.row { display: flex; align-items: center; height: 77px; gap: 12px; }
+.row { display: flex; align-items: center; height: 66px; gap: 12px; }
 .row:nth-child(n+3) { border-top: 2px solid #e2ddcd; }
 .row svg { width: 48px; height: 48px; flex: none; }
 .row b { font-weight: 400; font-size: 25px; flex: 1; word-break: keep-all; }
@@ -68,7 +68,7 @@ html, body {
 #adult.tall .o3 { top: 264px; }
 #adult.tall .o4 { top: 344px; }
 #adult.tall .rows { left: 32px; top: 424px; width: 680px; grid-template-columns: 1fr; padding: 4px 22px; }
-#adult.tall .row { height: 63px; }
+#adult.tall .row { height: 57px; }
 #adult.tall .row:nth-child(n+2) { border-top: 2px solid #e2ddcd; }
 #adult.tall .seg { width: 380px; }
 #adult.tall .note { left: 40px; right: 36px; top: 1070px; bottom: auto; font-size: 17px; line-height: 1.4; }
