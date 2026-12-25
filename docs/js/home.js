@@ -18,6 +18,7 @@ const GAMES = [
   ['blend', '글자 합치기', () => ART.learn.blend.meadow.bg + `<path d="M402 372L566 288L730 372Z" fill="${ART.learn.blend.meadow.roofs[0]}"/><rect x="420" y="366" width="292" height="222" fill="#f1eadb"/>` + [['consonant', 'ㄴ', 500], ['vowel', 'ㅏ', 632]].map(([b, ch, x]) => at(`${ART.learn.blend.meadow[b]}<text y="44" font-size="72" fill="#f6f8f0" text-anchor="middle">${ch}</text>`, x, 456)).join(''), 376, 272, 380],
   ['sounds', '초성 찾기', () => ART.learn.letters.sky.bg + at(ART.learn.words['나비'], 566, 322, 1.35) + ['ㄴ', 'ㅂ'].map((ch, i) => at(`${ART.learn.letters.sky.body}<text y="44" font-size="72" fill="#f6f8f0" text-anchor="middle">${ch}</text>`, 506 + i * 120, 436)).join(''), 386, 266, 360],
   ['trace', '한붓그리기', () => { const { bg, ink, dot } = ART.trace.skies.night, { path } = ART.trace.pictures['고래']; return bg + `<polygon points="${path.join(' ')}" fill="none" stroke="${ink}" stroke-width="12" stroke-linejoin="round"/><g color="${ink}">` + Array.from({ length: 12 }, (_, i) => at(dot, path[i * 50], path[i * 50 + 1], 1.7)).join('') + '</g>'; }, 196, 134, 740],
+  ['fishing', '바다 낚시', () => { const { seas, cast, hook } = ART.fishing; return seas.coral.wide + at(seas.coral.reef[0], 330, 610, 1.5) + at(seas.coral.reef[4], 790, 616, 1.2) + `<path d="M560 176V330" stroke="#f6f3e8" stroke-width="5"/>` + at(hook, 566, 330, 1.7) + at(cast.tang.art, 720, 400, 1.5) + at(cast.octopus.art, 424, 380, 1.5) + at(cast.clown.art, 590, 520, 1.4); }, 310, 232, 520],
 ];
 export function home(root) {
   adapt(root, (tall) => {
@@ -28,15 +29,16 @@ export function home(root) {
     text(root, who ? `${who}, 뭐 하고 놀까?` : '오늘은 뭐 하고 놀까?', mid, tall ? 168 : 161, 24, '#5f7a68');
     sunTrack(root);
     lockButton(root);
-    const w = tall ? 278 : 180, h = tall ? 112 : 128, m = tall ? 10 : 8;
+    const w = tall ? 196 : 152, h = tall ? 132 : 128, m = tall ? 9 : 8, per = tall ? 3 : 6;
     GAMES.forEach((game, i) => {
-      // 가로는 두 줄, 세로는 두 칸씩 다섯 줄
-      const x = tall ? 58 + (i % 2) * 350 : 64.5 + (i % 5) * 206, y = tall ? 194 + Math.floor(i / 2) * 181 : i < 5 ? 186 : 410;
+      // 가로는 여섯 칸씩 두 줄, 세로는 세 칸씩 네 줄. 다 차지 않은 마지막 줄은 가운데로 모은다
+      const row = Math.floor(i / per), here = Math.min(per, GAMES.length - row * per), gap = tall ? 230 : 178;
+      const x = (tall ? 372 : 566.5) + (i % per - (here - 1) / 2) * gap - w / 2, y = tall ? 202 + row * 228 : 186 + row * 224;
       const [id, label, art, vx, vy, vw] = game;
-      const box = tall ? `${vx - vw * 0.125} ${vy + vw * 0.1} ${vw * 1.25} ${(vw * 1.25 * h) / w}` : `${vx} ${vy} ${vw} ${(vw * h) / w}`;
+      const box = `${vx} ${vy} ${vw} ${(vw * h) / w}`;
       const b = put(root, `<rect x="${-m}" y="-3" width="${w + 2 * m}" height="${h + 56}" rx="28" fill="#93ab90"/><rect x="${-m}" y="${-m}" width="${w + 2 * m}" height="${h + 56}" rx="28" fill="#f1eadb"/>`
         + `<clipPath id="c${i}"><rect width="${w}" height="${h}" rx="20"/></clipPath><g clip-path="url(#c${i})"><svg width="${w}" height="${h}" viewBox="${box}">${art()}</svg></g>`, x, y);
-      text(b, label, w / 2, h + (tall ? 34 : 33), (tall ? 28 : 25) * Math.min(1, 7.6 / label.length)); // 긴 이름은 조금 작게
+      text(b, label, w / 2, h + (tall ? 34 : 33), (tall ? 28 : 25) * Math.min(1, (tall ? 7.6 : 6.4) / label.length)); // 긴 이름은 조금 작게
       b.dataset.game = id;
       onTap(b, () => { sound.soft(); app.go(id); });
     });
