@@ -91,6 +91,28 @@ def test_an_unfinished_board_goes_on_later(page, server):
     play(page); assert state(page)[0] == after(page, 0)  # 다 찾으면 다음 판
 
 
+PIXELS = "() => { const c = document.querySelector('.world canvas'); window.kept = [...(window.kept ?? []), c.getContext('2d').getImageData(0, 0, c.width, c.height).data]; }"
+APART = "([a, b]) => { let most = 0, many = 0; const p = kept[a], q = kept[b]; for (let i = 0; i < p.length; i++) { const d = Math.abs(p[i] - q[i]); if (d > most) most = d; if (d > 40) many++; } return [most, many]; }"
+
+
+def test_found_things_leave_the_picture(side):
+    """찾은 물건은 떠올랐다가 사라지고, 그림에도 남지 않는다. 다시 열어도, 다 찾아도 자국이 없다"""
+    pg = side; play(pg, seek=48); pg.evaluate(PIXELS)
+    for _ in range(9): find(pg, ask(pg, "return L.seek().left")[0])
+    assert ask(pg, "return L.querySelectorAll('[data-name]').length") >= 1
+    until(pg, '() => {' + LAYER + "return !L.querySelector('[data-name]')}"); pg.evaluate(PIXELS)
+    changed = pg.evaluate("""async () => { const { board } = await import('./js/boards.js'), [n, k] = board(0), items = (await (await fetch(`./boards/${n}.json`)).json())[k], q = JSON.parse(localStorage.getItem('calm-play-quest')), [a, b] = kept;
+      return items.map(([, x, y], i) => { let n = 0; for (let v = y - 20; v < y + 20; v++) for (let u = x - 20; u < x + 20; u++) { const p = (v * 2496 + u) * 4; if (Math.abs(a[p] - b[p]) + Math.abs(a[p + 1] - b[p + 1]) + Math.abs(a[p + 2] - b[p + 2]) > 30) n++; } return [q.done.includes(i), n]; }) }""")
+    assert sum(f for f, _ in changed) == 9 and all(n > 150 if f else n == 0 for f, n in changed), changed  # 찾은 자리만 바뀐다
+    pg.evaluate("testing.app.go('home')"); until(pg, "!document.querySelector('.field')")
+    pg.evaluate("testing.app.go('hidden')"); ready(pg); seek_ready(pg); assert state(pg)[2] == 39
+    pg.evaluate(PIXELS); assert pg.evaluate(APART, [1, 2])[0] <= 4  # 지우고 남은 그림이 처음부터 그 물건 없이 그린 그림과 같다
+    while len(left := ask(pg, "return L.seek().left")) > 1: find(pg, left[0])
+    find(pg, left[0]); pg.evaluate(PIXELS)
+    pg.evaluate("""async () => { const { board } = await import('./js/boards.js'), i = new Image(), c = document.createElement('canvas'); i.src = `./scenes/${board(0)[0]}.webp`; await i.decode(); c.width = 2496; c.height = 1664; const x = c.getContext('2d'); x.drawImage(i, 0, 0); kept.push(x.getImageData(0, 0, 2496, 1664).data) }""")
+    assert pg.evaluate(APART, [3, 4])[0] <= 4  # 다 찾으면 원래 그림만 남는다
+
+
 def test_after_the_last_board_comes_the_first(page):
     last = page.evaluate("import('./js/boards.js').then(m => m.ORDER.at(-1))"); page.evaluate("no => localStorage.setItem('calm-play-quest', JSON.stringify({ no, done: [] }))", last); fast(page); play(page, seek=15)
     assert state(page)[0] == last; hidden(page); until(page, "document.getElementById('stage').dataset.scene === 'home'"); play(page); assert state(page)[0] == 0

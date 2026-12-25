@@ -40,7 +40,7 @@ def test_announcement_waits_for_the_story(page):
 def test_found_things_show_their_names(side):
     pg = side; configure(pg, seek=48); enter(pg, 'hidden'); ready(pg); seek_ready(pg); w, h = pg.viewport_size['width'], pg.viewport_size['height']
     for _ in range(15):
-        label = find(pg, ask(pg, "return L.seek().left")[0]); pg.wait_for_timeout(40)
+        label = find(pg, ask(pg, "return L.seek().left")[0]); pg.wait_for_timeout(600)  # 다 떠오른 뒤
         a, b, c, d = ask(pg, f"const r=[...L.querySelectorAll('[data-name={label}]')].at(-1).getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]")
         assert a >= 0 and c <= w and b >= 60 and d <= h
 
