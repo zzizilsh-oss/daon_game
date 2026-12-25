@@ -232,14 +232,14 @@ export const stories = {
     const [first, ...rest] = shuffle(sea.cast.filter((n) => cast[n].move !== 'floor')).slice(0, 4), look = (n, x, y, k = 1.15) => put(layer, cast[n].art + cast[n].glow, x, y, k);
     const others = rest.map((n, i) => look(n, [190, 470, 1000][i], [440, 520, 400][i])), pal = look(first, 720, 440, 1.3), [mx, my] = cast[first].mouth;
     put(layer, tub[0], 866, 182); const bath = el('g', {}, layer); put(layer, tub[1], 866, 182);
-    const boat = put(layer, `<g transform="translate(-6 -30) scale(.86)">${sea.captain}</g>${sea.boat}`, 258, 170);
+    const boat = put(layer, `<g transform="translate(-6 -30) scale(.66)">${sea.captain}</g>${sea.boat}`, 258, 170);
     put(layer, line('M278 108Q390 86 436 122', '#7a5f49', 7));
     const string = put(layer, line('', '#f6f3e8', 3)).firstChild, lure = put(layer, hook, 460, 260, 1.4), tip = put(layer, '<circle r="34" fill="#fffaf0" stroke="#54442f" stroke-width="5" opacity=".92"/><circle r="15" fill="#d9a85c"/>', 474, 390, 0);
     everyFrame(string, () => string.setAttribute('d', `M436 122Q${(436 + lure.pos.x) / 2} ${(122 + lure.pos.y) / 2 + 20} ${lure.pos.x - 8} ${lure.pos.y - 6}`));
     everyFrame(boat, (t) => others.forEach((n, i) => n.setAttribute('transform', `translate(${n.pos.x + Math.sin(t * 0.6 + i * 2) * 40} ${n.pos.y + Math.sin(t * 1.1 + i) * 12}) scale(${n.pos.k})`)));
     return [
       [SAILORS[name], async () => { await wait(layer, 500); await bob(boat, 1); await bob(pal, 1); }],
-      ['손가락으로 바늘을 움직여서\n친구한테 살며시 대 봐. 그러면 꼭 매달려!', async () => {
+      ['손가락으로 바늘을 움직여서\n친구한테 살짝 대면 꼭 매달려!', async () => {
         await glide(tip, 474, 390, 1, 400);
         const x = pal.pos.x + mx * 1.3 - 12, y = pal.pos.y + my * 1.3 - 62;
         await Promise.all([glide(lure, x, y, 1.4, 1700), glide(tip, x + 14, y + 130, 1, 1700)]);

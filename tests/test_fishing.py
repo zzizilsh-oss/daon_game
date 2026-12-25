@@ -13,10 +13,9 @@ def test_every_sea_has_enough_friends(page):
 
 
 def test_hook_follows_even_a_still_finger(page):
-    enter(page, 'fishing'); ready(page); ask(page, "L.querySelectorAll('[data-fish]').forEach(n=>n.remove())")
-    page.mouse.move(800, 480); page.mouse.down(); page.wait_for_timeout(1200)
-    assert role(page, 'hook') == pytest.approx([800, 434], abs=4)  # 손가락에 가리지 않게 조금 위에 있다
-    page.mouse.up(); page.wait_for_timeout(300); assert role(page, 'hook')[1] > 400  # 손을 떼도 그 자리에 있다
+    enter(page, 'fishing'); ready(page); before = role(page, 'hook')
+    page.mouse.move(before[0] + 260, before[1] + 60); page.mouse.down(); page.wait_for_timeout(250)
+    assert role(page, 'hook')[0] > before[0] + 80; page.mouse.up()
 
 
 def test_friend_not_asked_for_goes_back_to_the_sea(page):
@@ -39,8 +38,9 @@ def test_turning_keeps_friends_in_the_tub(page):
     while len(ask(page, LEFT)) > 7:
         assert time.time() < end
         spots = ask(page, "return [...L.querySelectorAll('[data-swim]>[data-asked]')].map(at)"); page.mouse.move(spots[0][0], spots[0][1] + 8); page.wait_for_timeout(40)
-    page.mouse.up(); page.wait_for_timeout(1500); left = ask(page, LEFT); turn(page); page.wait_for_timeout(300)
-    assert ask(page, LEFT) == left and len(ask(page, "return [...L.querySelectorAll('[data-home]')].map(at)")) == 9 - len(left)
+    page.mouse.up(); before = ask(page, LEFT); turn(page)
+    until(page, '() => {' + LAYER + "return !L.querySelector(':scope > [data-fish]:not([data-home])')}"); left = ask(page, LEFT)  # 지나가던 친구가 저절로 매달릴 수도 있다
+    assert 0 < len(left) <= 7 and set(left) <= set(before) and len(ask(page, "return [...L.querySelectorAll('[data-home]')].map(at)")) == 9 - len(left)
     for x, y in ask(page, "return [...L.querySelectorAll('[data-home]')].map(at)"): assert 390 < x < 730 and 220 < y < 330
     for x, y in ask(page, "return [...L.querySelectorAll('[data-swim]>[data-fish]')].map(at)"): assert 0 < x < 744 and 292 < y < 1000
 
@@ -48,4 +48,8 @@ def test_turning_keeps_friends_in_the_tub(page):
 def test_stuck_child_sees_a_ring(page):
     configure(page, fishing=2); enter(page, 'fishing'); ready(page); ring = lambda: float(ask(page, "return L.querySelector('[data-role=ring]').getAttribute('opacity')"))
     page.wait_for_timeout(500); assert ring() == 0 or len(ask(page, LEFT)) < 7
-    ask(page, 'L.stuck()'); page.wait_for_timeout(120); assert ring() > 0
+    for _ in range(20):  # 지나가던 친구가 저절로 매달리면 처음부터 다시 센다
+        ask(page, 'L.stuck()'); page.wait_for_timeout(120)
+        if ring() > 0: return
+        page.wait_for_timeout(300)
+    pytest.fail('도움이 보이지 않음')

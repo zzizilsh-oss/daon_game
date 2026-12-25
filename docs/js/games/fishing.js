@@ -98,7 +98,7 @@ export function start(root) {
       const b = area(t), old = box;
       if (b.W === old.W) return;
       const fit = (q) => { q.x = b.l + ((q.x - old.l) / (old.r - old.l)) * (b.r - b.l); q.y = b.y + ((q.y - old.y) / (old.end - old.y)) * (b.end - b.y); };
-      for (const f of fish) { const gap = old.bed - f.lane; fit(f); f.lane = f.way === 'floor' || f.way === 'hide' ? b.bed - gap : f.y; f.goal = null; if (f.way === 'floor' || f.way === 'hide') f.y = f.lane; }
+      for (const f of fish) { const gap = old.bed - f.lane; fit(f); f.lane = f.way === 'floor' || f.way === 'hide' ? b.bed - gap : between(f.y, b.y, b.end); f.goal = null; if (f.way === 'floor' || f.way === 'hide') f.y = f.lane; }
       box = b; fit(hook); held = false; rest(); hook.vx = hook.vy = 0;
     });
 
