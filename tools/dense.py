@@ -219,16 +219,16 @@ class Scene:
                 got = self.tucked_spot(name, taken, rng, nrng) or self.open_spot(name, taken, rng, nrng)
                 assert got, (self.name, no, name)
                 (spot, path) = got; taken.append(spot[:2]); self.spots[name].append(spot[:2])
-                out.append([list(NAMES).index(name), *spot] + ([path] if path else []))
+                out.append([list(NAMES).index(name), *spot, path or [], *(''.join(f'{int(v):02x}' for v in c[::-1]) for c in self.glow(*spot[:2]))])
         return dict(scene=self.name, items=out)
 
     def paint(self, board):
         """판을 앱에서 보이는 것과 같이 그려 본다(점검용)"""
         B = 20; img = cv2.copyMakeBorder(self.img, B, B, B, B, cv2.BORDER_REPLICATE).astype(np.float32)
-        for k, x, y, size, rot, flip, *path in board['items']:
+        for k, x, y, size, rot, flip, path, *_ in board['items']:
             s = stamp(self.sprites[list(NAMES)[k]], size, rot, flip); d = s.shape[0]; x0, y0 = x - d // 2, y - d // 2
             hole = np.zeros((d, d), np.uint8)
-            for p in (path[0] if path else []): cv2.fillPoly(hole, [(np.array(p).reshape(-1, 2) / 2 + (x - x0, y - y0)).round().astype(np.int32)], 1)
+            for p in path: cv2.fillPoly(hole, [(np.array(p).reshape(-1, 2) / 2 + (x - x0, y - y0)).round().astype(np.int32)], 1)
             s = melt(s, *self.glow(x, y), hole); e = 12; s, hole = np.pad(s, ((e, e), (e, e), (0, 0))), np.pad(hole, e, mode='edge')
             q = np.s_[y0 - e + B:y0 + d + e + B, x0 - e + B:x0 + d + e + B]
             cast = cv2.GaussianBlur(cv2.warpAffine(s[..., 3], np.float32([[1, 0, 2], [0, 1, 4]]), s.shape[1::-1]), (0, 0), 3.5)[..., None] / 255 * CAST; see = (1 - hole)[..., None]
@@ -250,7 +250,7 @@ def build(job):
     (SITE / f'boards/{name}.json').write_text('[\n' + ',\n'.join(dump(b['items']) for b in boards) + '\n]\n')
     cv2.imwrite(str(SITE / f'scenes/{name}.webp'), s.full, [cv2.IMWRITE_WEBP_QUALITY, 84])
     cv2.imwrite(str(SITE / f'scenes/{name}-small.webp'), cv2.resize(s.img, (1133, 755), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, 80])
-    return name, sum(len(i) > 6 for b in boards for i in b['items'])
+    return name, sum(len(i[6]) > 0 for b in boards for i in b['items'])
 
 
 def main():
@@ -268,7 +268,7 @@ def main():
         cv2.imwrite(str(SITE / f'things/{n}.webp'), sprites[n], [cv2.IMWRITE_WEBP_QUALITY, 92])
         a = arts[n]; k = 190 / max(a.shape[:2]); cv2.imwrite(str(SITE / f'things/{n}-card.webp'), cv2.resize(a, None, fx=k, fy=k, interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, 90])
     (SITE / 'js/boards.js').write_text(f'''// tools/dense.py가 만든 파일입니다. 직접 고치지 마세요.
-// 물건 자리는 그림마다 boards/이름.json에 {PER}판씩 있다: [번호, x, y, 크기, 기울기, 뒤집기, 앞 물건에 가려지는 곳(가운데에서 잰 반 칸 단위의 다각형들)]
+// 물건 자리는 그림마다 boards/이름.json에 {PER}판씩 있다: [번호, x, y, 크기, 기울기, 뒤집기, 앞 물건에 가려지는 곳(가운데에서 잰 반 칸 단위의 다각형들), 곱할 빛, 섞을 둘레 빛깔]
 export const SCENES = {dump(list(SCENES))};
 export const DEEP = {DEEP}, EDITION = {EDITION}; // 그림 파일이 칸보다 촘촘한 정도, 판의 판본(자리가 달라지면 오른다)
 export const THINGS = {dump([[n, NAMES[n]] for n in NAMES])}; // [파일 이름, 부르는 이름]
