@@ -74,7 +74,8 @@ def test_paint_goes_wherever_the_finger_goes(page, side):
     line = [at(.5, v / 20) for v in range(1, 20)]
     stroke(page, [at(.5, .02), at(.5, .5), at(.5, .98)], 1)
     assert lines_drawn(page) == 1
-    assert sum(red(pixel(page, *p)) for p in line) >= 16  # 밑그림의 선이나 처음부터 칠해 둔 것이 지나는 자리는 뺀다
+    seen = [pixel(page, *p) for p in line]; ink = lambda q: max(q) < 115  # 밑그림의 선은 칠한 위에 그대로 보인다. 농장 그림은 네 군데를 지난다
+    assert sum(red(q) for q in seen) >= 14 and sum(red(q) or ink(q) for q in seen) >= 17  # 처음부터 칠해 둔 것이 지나는 자리는 두 곳까지 뺀다
     tap(page, *role(page, 'done')); alive(page)
     painted = ask(page, "return [...L.querySelectorAll('[data-role=sheet] g[clip-path*=cell]')].filter(g => g.querySelector('path')).length")
     assert painted >= 2
