@@ -41,7 +41,7 @@ POSES = {n: v.split() for n, v in dict(
     herbs='hlp lp sp sp lph lp lphs s slph slph lp slp slp lps lps hlp hlp s s hlp',
     spa='swp sp slpw lph h hl s lph sph sl lp sp w sw pls slph sl sp slh slp',
     toymaker='sp sp s sp s sp s s s sp sp s s s s sp sp sp sp shl',
-    canal='a s s s s s lp lp slp sp sa slp lph slhp lp slp sh sph s s',
+    canal='a s s s s s lp lp slp sp s slp lph slhp lp slp sh sph s s',
     pottery='lp sp sp slhp lph p lph s sp s slp lp lp lps lph lph lps slp lp s').items()}
 
 
