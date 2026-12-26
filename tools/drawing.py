@@ -2,6 +2,7 @@
 from parts import *  # noqa: F403
 from friends import *  # noqa: F403
 import themes
+import storybook as sb
 
 # 이름, 색, 처음에 고른 크레용은 주황
 CRAYONS = [('빨강', '#c8675a'), ('주황', '#e09a5f'), ('노랑', '#e3c062'), ('연두', '#8fae72'), ('초록', '#4f7d6a'), ('하늘색', '#8fb9c4'),
@@ -99,4 +100,11 @@ SCENES = {
     '마을': [sky(), sun(), *clouds(((300, 72, .85), (130, 76, .85)), ((520, 96, .75), (360, 120, .85))), land('#b9cf9f', (.5, .44, .5), (.46, .4, .46)), part('', house(PINK, RED), (150, 330, 1.15), (120, 420, 1.15)), part('', house(YELLOW, BLUE), (420, 322, 1.05), (350, 408, 1.05)),
            part('sway', TREE, (292, 332, .95), (238, 424, 1)), part('', house(SKY, PURPLE), (730, 330, 1.15), (560, 420, 1.15)), part('sway', TREE, (580, 330, 1), (456, 424, 1)), flat('', lambda w, h: rr(-20, h * .7, w + 40, h * .4, 0, '#b8b2a4')), flat('', lambda w, h: ''.join(rr(x, h * .93, 84, 14, 4, WHITE) for x in range(20, w, 150))),
            part('hero', BUS, (440, 422, 1.5), (330, 590, 1.75))]}
+SCENES['트리 마을'] = [
+    sky(), *clouds(((560, 66, .85), (330, 60, .7)), ((520, 84, .95), (250, 60, .7))), land('#dfe8ec', (.5, .4, .5), (.44, .38, .46)),
+    part('sway', sb.snowy_fir(), (330, 268, .95), (330, 330, 1)), part('sway', sb.snowy_fir(), (846, 262, 1.05), (420, 316, .8)), part('', sb.cottage(), (184, 318, 1.02), (150, 372, 1.0)),
+    land(sb.WHITE, (.68, .6, .66), (.56, .52, .56)), part('sway', sb.tree(), (660, 452, 1.2), (512, 600, 1.4)),
+    part('hop', sb.snowman(), (92, 474, 1.0), (84, 664, .92)), part('hop', sb.gift(), (806, 474, .95), (606, 668, 1)), part('hop', sb.gift(sb.SKY, sb.YELLOW, 74, 50), (566, 482, .92), (474, 676, .95)),
+    part('hero', sb.dino(), (398, 474, 1.66), (326, 662, 1.5))]
+MODELS['아기 공룡'] = dict(art=sb.dino(hat=False), place='forest', move='walk')
 DRAW = dict(crayons=[list(x) for x in CRAYONS], doodle=[list(x) for x in DOODLE], models=MODELS, places=PLACES, scenes=SCENES)
