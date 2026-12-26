@@ -21,11 +21,12 @@ INK = np.array([38, 53, 74], np.float32)  # 둘레 그림의 갈색 윤곽선과
 DRAW = places.PLACES | indoors.PLACES | outdoors.PLACES
 NAMES = dict(bell='종', mushroom='버섯', duck='나무 오리', key='열쇠', mitten='장갑', snail='달팽이', boat='종이배', spoon='숟가락', acorn='도토리', bird='파랑새', glasses='안경', candle='촛불',
              harmonica='하모니카', top='팽이', feather='깃털', watch='시계', yarn='털실', can='물뿌리개', pinecone='솔방울', lock='자물쇠', ladybird='무당벌레', comb='머리빗', scroll='두루마리', shell='소라')
-SIZES = {'ladybird': (34, 46), 'acorn': (34, 46), 'key': (46, 58)}  # 나머지는 40~52
-WHOLE = {'key'}  # 가늘어서 일부를 가리면 알아볼 수 없는 물건
+SIZES = {'ladybird': (42, 50), 'acorn': (42, 52), 'key': (50, 60)}  # 나머지는 48~62. 작게 해서가 아니라 섞여 들어서 찾기 어렵게 한다
+SEEN = {'key': .66, 'candle': .66, 'glasses': .66, 'lock': .62, 'boat': .62, 'bell': .6, 'snail': .6}  # 적어도 이만큼은 보여야 알아볼 수 있는 물건. 나머지는 .52
+DUSK = np.array([30, 44, 66], np.float32)  # 그림자의 갈색 (BGR)
 CLEAR = 4  # 보이는 정도의 아래 끝: 둘레와의 빛깔 차이를 보이는 넓이만큼 더해 크기로 나눈 값
 UPRIGHT = {'bird', 'candle', 'duck', 'can', 'mushroom'}  # 거꾸로 두면 어색한 물건
-def sprite(art, thick=1.3, strength=.62, size=46):
+def sprite(art, thick=1.2, strength=.3, size=54):
     """장면에 놓을 물건: 바깥에 가는 테두리(보통 크기에서 thick 칸, 진하기 strength)를 두른다. 색은 알파가 곱해지지 않은 값"""
     k = SPRITE / max(art.shape[:2]); t = thick / size * SPRITE / k; r = int(np.ceil(t)) + 2
     a = cv2.copyMakeBorder(art, r, r, r, r, cv2.BORDER_CONSTANT).astype(np.float32); al = a[..., 3] / 255
@@ -42,6 +43,16 @@ def stamp(art, size, rot, flip):
     m = cv2.getRotationMatrix2D((w / 2, h / 2), -rot, k); m[:, 2] += (d / 2 - w / 2, d / 2 - h / 2)
     pre = art.astype(np.float32); pre[..., :3] *= pre[..., 3:] / 255
     return cv2.warpAffine(pre, m, (d, d), flags=cv2.INTER_AREA)
+
+
+def melt(s, light, haze, hole=None):
+    """조각(알파를 곱한 값)을 그 자리의 빛에 맞춘다. light를 곱해 그늘지게 하고 haze를 조금 섞고, 앞 물건에 닿은 쪽을 어둡게 한다. hidden.js의 paint와 같은 셈"""
+    a = s[..., 3:] / 255; c = s[..., :3] * (light / 255) * (1 - HAZE) + haze * a * HAZE
+    if hole is not None: g = cv2.GaussianBlur(hole.astype(np.float32), (0, 0), 5)[..., None] * TOUCH; c = c * (1 - g) + DUSK * a * g
+    return np.dstack([c, s[..., 3]])
+
+
+HAZE, TOUCH, CAST = .16, .5, .24  # 둘레 빛이 섞이는 정도, 앞 물건 그늘의 진하기, 뒤에 지는 그림자의 진하기
 
 
 def shoot(*svgs, clear=False):
@@ -79,7 +90,7 @@ class Scene:
         if name in PAINTED:
             keep = self.free.astype(np.uint8); k = W / 1996
             for x, y, q in PAINTED[name]['heads'] + [STAR]: cv2.circle(keep, (round(x * k), round(y * k)), round(q * k), 0, -1)
-            self.free = keep > 0; self.masks = [m for m in pickle.load(open(art / f'{name}.pkl', 'rb')) if m[2].shape[1] <= 1500]; return
+            self.free = keep > 0; self.masks = [m for m in pickle.load(open(art / f'{name}.pkl', 'rb'))]; self.sort(PAINTED[name].get('flat', ())); return
         for a, b, c, d in page.faces: self.free[max(int(b), 0):max(int(d), 0), max(int(a), 0):max(int(c), 0)] = False
         self.masks = []  # 앞 물건의 보이는 모양(가장 큰 덩어리). 뒤에 물건을 숨긴다
         ids = marks[..., 2].astype(int) * 65536 + marks[..., 1].astype(int) * 256 + marks[..., 0]
@@ -90,6 +101,20 @@ class Scene:
             y, x = ys.min(), xs.min(); m = (ids[y:ys.max() + 1, x:xs.max() + 1] == i).astype(np.uint8)
             _, part, st, _ = cv2.connectedComponentsWithStats(m); j = 1 + st[1:, 4].argmax(); a, b, w, h, area = st[j]
             if area >= 900 and w <= 1500: self.masks.append((x + a, y + b, part[b:b + h, a:a + w] == j, i))
+        self.sort()
+
+    def sort(self, flat=()):
+        """물건을 숨길 수 있는 앞 물건만 고른다. 벽, 바닥처럼 뒤에 있는 넓은 것(flat)은 뺀다"""
+        self.fronts = {}
+        for i, (x, y, m, *_) in enumerate(self.masks):
+            if i in flat or max(m.shape) > 620: continue
+            c, _ = cv2.findContours(m.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); c = max(c, key=cv2.contourArea); area = cv2.contourArea(c)
+            if area > 1500 and area > .72 * cv2.contourArea(cv2.convexHull(c)): self.fronts[i] = (int(x), int(y), m, int(y) + m.shape[0], c[:, 0])
+
+    def glow(self, x, y):
+        """그 자리의 밝기와 빛깔(BGR). 그늘이면 어둡다"""
+        L, a, b = self.mean[y, x]; shade = 100 * np.clip((L + self.busy[y, x]) / 90, .62, 1) ** 1.15
+        return [(cv2.cvtColor(np.float32([[v]]), cv2.COLOR_LAB2BGR)[0, 0] * 255).clip(0, 255).round() for v in ((shade, a * .4, b * .4), (L, a, b))]
 
     def look(self, name):
         """물건의 평균 빛깔"""
@@ -106,23 +131,25 @@ class Scene:
         if not (m < x < W - m and m < y < H - m): return False
         return all((x - a) ** 2 + (y - b) ** 2 > 92 ** 2 for a, b in taken) and all((x - a) ** 2 + (y - b) ** 2 > 64 ** 2 for a, b in self.spots[name])
 
-    def check(self, name, x, y, size, rot, flip, hole=None):
+    def check(self, name, x, y, size, rot, flip, hole=None, least=0):
         """얼굴을 가리지 않고, 자세히 보면 알아볼 수 있는지"""
         s = stamp(self.sprites[name], size, rot, flip); d = s.shape[0]; x0, y0 = x - d // 2, y - d // 2
         if x0 < 0 or y0 < 0 or x0 + d > W or y0 + d > H: return False
-        a = s[..., 3] / 255; solid = a > .97; seen = solid & ~hole[y0:y0 + d, x0:x0 + d] if hole is not None else solid
+        h = hole[y0:y0 + d, x0:x0 + d] if hole is not None else None
+        a = s[..., 3] / 255; solid = a > .97; seen = solid & ~h if hole is not None else solid
         part = seen.sum() / solid.sum()
         if (seen & ~self.free[y0:y0 + d, x0:x0 + d]).any(): return False
         if hole is not None:
-            if not .56 < part < .78: return False
+            if not least < part < least + .26: return False
             n, _, st, _ = cv2.connectedComponentsWithStats(seen.astype(np.uint8))
             if st[1:, 4].max() < .93 * seen.sum(): return False  # 두 동강 나 보이지 않게
+        s = melt(s, *self.glow(x, y), h)
         new = cv2.cvtColor((s[..., :3] / np.maximum(a, 1e-3)[..., None] / 255).clip(0, 1).astype(np.float32), cv2.COLOR_BGR2LAB)
         gap = np.linalg.norm(new - self.lab[y0:y0 + d, x0:x0 + d], axis=2)[seen]
-        return gap.mean() > 15 and gap.sum() / size ** 2 > CLEAR
+        return gap.mean() > 14 and gap.sum() / size ** 2 > CLEAR
 
     def tilt(self, name, rng): return rng.randint(-22, 22) if name in UPRIGHT else rng.randint(-180, 180)
-    def size(self, name, rng): return rng.randint(*SIZES.get(name, (40, 52)))
+    def size(self, name, rng): return rng.randint(*SIZES.get(name, (48, 62)))
 
     def open_spot(self, name, taken, rng, nrng):
         """비슷한 빛깔의 자리부터, 없으면 조금씩 더 다른 자리에서 찾는다"""
@@ -138,35 +165,48 @@ class Scene:
             X, Y, size = int(x[i]), int(y[i]), self.size(name, rng)
             if not self.fits(name, X, Y, size, taken): continue
             rot, flip = self.tilt(name, rng), rng.random() < .5
-            if self.check(name, X, Y, size, rot, flip): return [X, Y, size, rot, int(flip)], None
+            if not self.cover(X, Y, size) and self.check(name, X, Y, size, rot, flip): return [X, Y, size, rot, int(flip)], None
         return None
 
+    def cover(self, x, y, size):
+        """다른 물건 위에 걸쳐 놓이는지. 붙여 놓은 것처럼 보인다"""
+        r = size // 2; win = np.zeros((2 * r, 2 * r), bool)
+        for i in self.near(x, y, r): self.put(win, i, x - r, y - r)
+        return win.mean() > .06
+
+    def near(self, x, y, r): return [i for i, (a, b, m, *_) in self.fronts.items() if a < x + r and b < y + r and a + m.shape[1] > x - r and b + m.shape[0] > y - r]
+
+    def put(self, win, i, x0, y0):
+        a, b, m, *_ = self.fronts[i]; h, w = win.shape; X0, Y0, X1, Y1 = max(a, x0), max(b, y0), min(a + m.shape[1], x0 + w), min(b + m.shape[0], y0 + h)
+        if X0 < X1 and Y0 < Y1: win[Y0 - y0:Y1 - y0, X0 - x0:X1 - x0] |= m[Y0 - b:Y1 - b, X0 - a:X1 - a]
+
+    def outline(self, hole, X, Y, size):
+        """가려지는 곳을 가운데에서 잰 반 칸 단위의 다각형들로"""
+        r = int(size * .75) + 6; win = hole[max(Y - r, 0):Y + r, max(X - r, 0):X + r].astype(np.uint8)
+        big = cv2.resize(cv2.copyMakeBorder(win, 1, 1, 1, 1, cv2.BORDER_CONSTANT), None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
+        big = (cv2.GaussianBlur(big * 255, (0, 0), 1.6) > 127).astype(np.uint8)
+        cs, _ = cv2.findContours(big, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+        off = np.array([min(X, r) + 1, min(Y, r) + 1]) * 2
+        paths = [(cv2.approxPolyDP(c, 1, True)[:, 0] - off).ravel().tolist() for c in cs if cv2.contourArea(c) > 30]
+        return [p for p in paths if len(p) > 5]
+
     def tucked_spot(self, name, taken, rng, nrng):
-        """앞 물건 뒤에 일부가 가려진 자리"""
-        tries = []
-        for _ in range(340):
-            i = rng.randrange(len(self.masks)); mx, my, m, _ = self.masks[i]
-            if not hasattr(self, 'rims'): self.rims = {}
-            if i not in self.rims:
-                c, _ = cv2.findContours(m.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); self.rims[i] = max(c, key=len)[:, 0]
-            c = self.rims[i]; j = rng.randrange(len(c)); t = c[(j + 9) % len(c)] - c[(j - 9) % len(c)]; ln = np.hypot(*t)
+        """앞 물건 뒤에 일부가 가려진 자리. 위로 고개를 내밀거나, 바닥에 나란히 놓여 옆으로 삐져나온다"""
+        tries = []; ids = list(self.fronts)
+        for _ in range(500):
+            i = rng.choice(ids); mx, my, m, low, c = self.fronts[i]; j = rng.randrange(len(c)); t = c[(j + 9) % len(c)] - c[(j - 9) % len(c)]; ln = np.hypot(*t)
             if ln < 6: continue
             n = np.array([t[1], -t[0]]) / ln; q = c[j] + n * 6
             if 0 <= int(q[1]) < m.shape[0] and 0 <= int(q[0]) < m.shape[1] and m[int(q[1]), int(q[0])]: n = -n
-            if n[1] > .35: continue  # 아래쪽으로 삐져나오면 붕 떠 보인다
-            size = self.size(name, rng); X, Y = (c[j] + n * size * rng.uniform(.04, .2) + (mx, my)).round().astype(int)
+            size = self.size(name, rng); X, Y = (c[j] + n * size * rng.uniform(-.04, .2) + (mx, my)).round().astype(int)
+            if n[1] > -.4 and not -.12 * size < low - (Y + .45 * size) < .3 * size: continue  # 옆으로 나올 때는 앞 물건과 같은 바닥에 놓인다
             if self.fits(name, X, Y, size, taken): tries.append((float(self.liking(name, X, Y)) * rng.uniform(.6, 1), int(X), int(Y), size, i))
-        for _, X, Y, size, i in sorted(tries, reverse=True)[:120]:
-            mx, my, m, _ = self.masks[i]; hole = np.zeros((H, W), bool); hole[my:my + m.shape[0], mx:mx + m.shape[1]] = m
+        for _, X, Y, size, i in sorted(tries, reverse=True)[:140]:
+            hole = np.zeros((H, W), bool); r = size
+            for k in self.near(X, Y, r):  # 고른 것보다 앞(아래)에 있는 것은 모두 물건을 가린다
+                if k == i or self.fronts[k][3] >= self.fronts[i][3] - 4: self.put(hole[max(Y - r, 0):Y + r, max(X - r, 0):X + r], k, max(X - r, 0), max(Y - r, 0))
             rot, flip = self.tilt(name, rng), rng.random() < .5
-            if not self.check(name, X, Y, size, rot, flip, hole): continue
-            r = int(size * .75) + 6; win = hole[max(Y - r, 0):Y + r, max(X - r, 0):X + r].astype(np.uint8)
-            big = cv2.resize(cv2.copyMakeBorder(win, 1, 1, 1, 1, cv2.BORDER_CONSTANT), None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
-            big = (cv2.GaussianBlur(big * 255, (0, 0), 1.6) > 127).astype(np.uint8)
-            cs, _ = cv2.findContours(big, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
-            off = np.array([min(X, r) + 1, min(Y, r) + 1]) * 2
-            paths = [(cv2.approxPolyDP(c, 1, True)[:, 0] - off).ravel().tolist() for c in cs if cv2.contourArea(c) > 30]
-            return [X, Y, size, rot, int(flip)], [p for p in paths if len(p) > 5]
+            if self.check(name, X, Y, size, rot, flip, hole, SEEN.get(name, .52)): return [X, Y, size, rot, int(flip)], self.outline(hole, X, Y, size)
         return None
 
     def board(self, no):
@@ -176,7 +216,7 @@ class Scene:
         taken, out, new = [], [], []
         for name in kinds:
             for j in range(EACH):
-                got = (self.tucked_spot(name, taken, rng, nrng) if j == 0 and name not in WHOLE else None) or self.open_spot(name, taken, rng, nrng) or self.tucked_spot(name, taken, rng, nrng)
+                got = self.tucked_spot(name, taken, rng, nrng) or self.open_spot(name, taken, rng, nrng)
                 assert got, (self.name, no, name)
                 (spot, path) = got; taken.append(spot[:2]); self.spots[name].append(spot[:2])
                 out.append([list(NAMES).index(name), *spot] + ([path] if path else []))
@@ -184,15 +224,16 @@ class Scene:
 
     def paint(self, board):
         """판을 앱에서 보이는 것과 같이 그려 본다(점검용)"""
-        img = self.img.astype(np.float32)
+        B = 20; img = cv2.copyMakeBorder(self.img, B, B, B, B, cv2.BORDER_REPLICATE).astype(np.float32)
         for k, x, y, size, rot, flip, *path in board['items']:
             s = stamp(self.sprites[list(NAMES)[k]], size, rot, flip); d = s.shape[0]; x0, y0 = x - d // 2, y - d // 2
-            keep = np.ones((d, d), np.uint8)
-            for p in (path[0] if path else []): cv2.fillPoly(keep, [(np.array(p).reshape(-1, 2) / 2 + (x - x0, y - y0)).round().astype(np.int32)], 0)
-            X0, Y0, X1, Y1 = max(x0, 0), max(y0, 0), min(x0 + d, W), min(y0 + d, H); q = np.s_[Y0 - y0:Y1 - y0, X0 - x0:X1 - x0]
-            a = (s[..., 3] / 255 * keep)[q][..., None]
-            img[Y0:Y1, X0:X1] = img[Y0:Y1, X0:X1] * (1 - a) + (s[..., :3] * keep[..., None])[q]
-        return img.clip(0, 255).astype(np.uint8)
+            hole = np.zeros((d, d), np.uint8)
+            for p in (path[0] if path else []): cv2.fillPoly(hole, [(np.array(p).reshape(-1, 2) / 2 + (x - x0, y - y0)).round().astype(np.int32)], 1)
+            s = melt(s, *self.glow(x, y), hole); e = 12; s, hole = np.pad(s, ((e, e), (e, e), (0, 0))), np.pad(hole, e, mode='edge')
+            q = np.s_[y0 - e + B:y0 + d + e + B, x0 - e + B:x0 + d + e + B]
+            cast = cv2.GaussianBlur(cv2.warpAffine(s[..., 3], np.float32([[1, 0, 2], [0, 1, 4]]), s.shape[1::-1]), (0, 0), 3.5)[..., None] / 255 * CAST; see = (1 - hole)[..., None]
+            under = img[q] * (1 - cast) + DUSK * cast; img[q] = img[q] * (1 - see) + (under * (1 - s[..., 3:] / 255) + s[..., :3]) * see
+        return img[B:-B, B:-B].clip(0, 255).astype(np.uint8)
 
 
 def dump(v): return json.dumps(v, ensure_ascii=False, separators=(',', ':'))
