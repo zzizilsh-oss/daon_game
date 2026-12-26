@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """숨은그림의 판을 만든다. 그림은 docs/scenes, docs/things에, 물건 자리는 그림마다 docs/boards에, 목록은 docs/js/boards.js에 넣는다.
 
-준비: pip install opencv-python-headless numpy
-사용법: python3 tools/dense.py 그림폴더 [--sheet 점검그림폴더] [--redo shop toys ...]
-이미 판이 있는 그림은 건너뛴다. 다시 만들려면 --redo에 이름을 적는다. 이미 나간 판을 바꾸면 하던 판의 물건 자리가 달라지니 조심한다.
-그림폴더에는 장면 원본(shop.png 등), 물건 모음판(things1.png, things2.png: 흰 바탕 4x3칸), 장면마다 앞 물건의 윤곽(shop.pkl: tools/dense_masks.py가 만듦)이 있어야 한다.
-원본은 커서 저장소에 넣지 않았다. 그림을 더할 때는 tools/scenes.py에 한 줄을 더하고 docs/js/stories.js의 PLACES에 이야기를 적는다."""
+준비: pip install opencv-python-headless numpy playwright (CHROME 환경 변수로 크롬을 고를 수 있다)
+사용법: python3 tools/dense.py [--sheet 점검그림폴더] [--redo shop toys ... | all]
+큰 그림(tools/places.py, indoors.py, outdoors.py)과 숨는 물건(tools/scenery.py의 HIDE)은 모두 코드로 그린다. 이미 판이 있는 그림은 건너뛴다.
+이미 나간 판을 다시 만들면 물건 자리가 달라진다. 그때는 EDITION을 하나 올려, 하던 판에서 찾은 것을 잊고 처음부터 하게 한다."""
 import argparse, json, os, pathlib, random
 import cv2
 import numpy as np
