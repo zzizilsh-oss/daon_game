@@ -28,6 +28,25 @@ def test_hook_follows_even_a_still_finger(page):
     assert role(page, 'hook')[0] > before[0] + 80; page.mouse.up()
 
 
+
+@pytest.mark.parametrize('level', [1, 2, 3])
+def test_nobody_bites_at_the_start_of_any_sea(page, level):
+    """판이 열릴 때 바다는 비어 있다. 손가락을 대고 있어도 1.5초 안에는, 손대지 않으면 그 뒤에도 물지 않는다"""
+    configure(page, fishing=level)
+    page.evaluate("""() => { window.seen = []; let layer = null, born = 0, first = null;
+      const look = (now) => { const l = document.querySelector('[data-swim]')?.parentNode;
+        if (l && l !== layer) { layer = l; born = now; first = { inside: 0, at: null }; seen.push(first); }
+        if (l) { const wide = innerHeight > innerWidth ? 744 : 1133;
+          if (now - born < 150) first.inside = Math.max(first.inside, [...l.querySelectorAll('[data-swim] > [data-fish]')].filter((n) => { const m = n.transform.baseVal.consolidate().matrix; return m.e > 0 && m.e < wide && !n.matches('[data-fish=clown],[data-fish=eel]'); }).length);
+          if (first.at === null && l.querySelector(':scope > [data-fish]')) first.at = now - born; }
+        requestAnimationFrame(look); }; requestAnimationFrame(look); }""")
+    enter(page, 'fishing'); ready(page); page.wait_for_timeout(3500)
+    assert page.evaluate('seen.length === 1 && seen[0].at === null'), '바늘을 움직이지 않았는데 매달림'
+    for i in range(3): ready(page); fishing(page); until(page, f"() => seen.length > {i + 1} || document.getElementById('stage').dataset.scene === 'home'", 30)
+    seen = page.evaluate('seen'); assert len(seen) == 3
+    for s in seen: assert s['inside'] == 0 and s['at'] > 1400, seen
+
+
 def test_friend_not_asked_for_goes_back_to_the_sea(page):
     configure(page, fishing=2); enter(page, 'fishing'); ready(page); before = ask(page, LEFT)
     find_other = "const n=[...L.querySelectorAll('[data-swim]>[data-fish]')].filter(n=>!('asked' in n.dataset));"
