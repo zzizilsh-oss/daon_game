@@ -120,12 +120,8 @@ def tones(svg):
 
 
 ART = dict(
-<<<<<<< HEAD
     learn=LEARN, trace=traces.trace(), draw=drawing.DRAW, fishing=fishing.FISHING, dig=dinos.DIG,
-=======
-    learn=LEARN, trace=traces.trace(), draw=drawing.DRAW, fishing=fishing.FISHING,
     village=village(),  # 첫 화면의 숨은그림 칸
->>>>>>> 66f470c876407ec922ec6d51b30c77e96ebe744f
     stars=stars(),
     sign=sign(), petals=petals(), flag=ln('M0 0V-54', '#8a7462', 6) + p('M2 -54Q18 -64 32 -54T56 -54V-28Q42 -20 30 -28T2 -28Z', '#c96f5f'),
     bg=dict(table=table(), night=night(), meadow=meadow()),
