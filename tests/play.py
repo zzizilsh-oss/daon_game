@@ -222,8 +222,21 @@ def dig(pg):
         else: stroke(pg, [(x + side * w * .55, y + (r / 6 - .5) * h * 1.1) for r in range(7) for side in ((-1, -.5, 0, .5, 1) if r % 2 else (1, .5, 0, -.5, -1))], 1)
 
 
-PLAY = dict(friends=friends, maze=maze, mirror=mirror, cards=cards, hidden=hidden, draw=draw, market=market, blend=blend, sounds=sounds, trace=trace, fishing=fishing, dig=dig)
-ROUNDS = dict(friends=3, maze=3, mirror=3, cards=2, hidden=1, draw=2, market=3, blend=4, sounds=3, trace=3, fishing=3, dig=3)
+def tangram(pg):
+    """조각을 톡톡 눌러 돌린 다음 제자리로 끌어다 놓는다"""
+    end = time.time() + 60; ask(pg, "L.dataset.now = ''")
+    while (left := [q for q in ask(pg, "return L && 'now' in L.dataset ? L.peek() : []") if not q['done']]):
+        assert time.time() < end, f'칠교가 끝나지 않음: {left}'
+        q = left[0]; n = q['i']; spot = f"return at(L.querySelector('[data-piece=\"{n}\"]'))"
+        while next(p for p in ask(pg, 'return L.peek()') if p['i'] == n)['taps']:  # 도는 동안 누른 것은 세지 않으므로 맞을 때까지 누른다
+            assert time.time() < end, f'조각이 돌지 않음: {q}'
+            tap(pg, *ask(pg, spot)); pg.wait_for_timeout(40)
+        to = next(p for p in ask(pg, 'return L.peek()') if p['i'] == n)['to']
+        drag(pg, ask(pg, spot), to); pg.wait_for_timeout(60)
+
+
+PLAY = dict(friends=friends, maze=maze, mirror=mirror, cards=cards, hidden=hidden, draw=draw, market=market, blend=blend, sounds=sounds, trace=trace, fishing=fishing, dig=dig, tangram=tangram)
+ROUNDS = dict(friends=3, maze=3, mirror=3, cards=2, hidden=1, draw=2, market=3, blend=4, sounds=3, trace=3, fishing=3, dig=3, tangram=3)
 
 
 def solve_quiz(pg):

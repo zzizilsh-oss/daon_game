@@ -4,7 +4,7 @@ import { ART } from '../art.js';
 import { put, el, move, wiggle, wait, tween, fade, everyFrame, pick, shuffle, settings, sound, say, line, nextTheme, touchable, adapt, seat, settle, view, rand, INK } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
 import { SAY, tangramStart, tangramDone } from '../lines.js';
-import { stories } from '../stories.js';
+import { stories, TALES } from '../stories.js';
 
 const { kinds: KINDS, colors: COLORS, base: BASE, shapes: SHAPES, few: FEW, pictures: PICTURES } = ART.tangram;
 /** 난이도마다 세 판에 나올 수 있는 것. '3'은 세 조각으로 만드는 모양, 'fill4'는 일곱 조각 모양에서 네 조각만 채우기, '7'은 처음부터 모두 */
@@ -263,5 +263,5 @@ export function start(root) {
     layer.stuck = () => { since = clock - STUCK - 1; };
     say(tangramStart(name));
     chrome(layer, { line: '#b9a47c', sun: '#d9a24f', panel: '#f3ead3' });
-  }), stories.tangram?.(first.name));
+  }), stories.tangram(nextTheme('tangramTale', TALES)));
 }
