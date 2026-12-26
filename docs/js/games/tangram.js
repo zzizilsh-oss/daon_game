@@ -255,7 +255,7 @@ export function start(root) {
     }
     // 자동 점검에서 읽는 것
     layer.peek = () => pieces.map((p) => {
-      const s = p.slot ?? open.find((q) => q.kind === p.kind && (level === 3 ? !pieces.some((o) => o.spot && Math.hypot(o.spot.x - q.x, o.spot.y - q.y) < 0.05) : !q.by));
+      const s = p.slot || (level < 3 && open.find((q) => q.i === p.i && !q.by)) || open.find((q) => q.kind === p.kind && (level === 3 ? !pieces.some((o) => o.spot && Math.hypot(o.spot.x - q.x, o.spot.y - q.y) < 0.05) : !q.by));
       let taps = 0;
       if (s && !p.spot) for (const t = { turn: p.turn, flip: p.flip, n: p.taps ?? 0 }; !same(p.kind, s, t) && taps < 9; taps++) { t.turn += 1; t.n += 1; if (p.kind === 'P' && t.n % 4 === 0) t.flip = 1 - t.flip; }
       return { i: p.i, kind: p.kind, done: Boolean(p.spot), x: p.g.pos?.x, y: p.g.pos?.y, taps, to: s && [cx + s.x * unit, cy + s.y * unit] };
