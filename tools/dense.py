@@ -129,7 +129,7 @@ class Scene:
         if part < SEEN: return '가려짐'
         if (seen & ~self.free[r]).sum() > .04 * solid.sum(): return '얼굴'
         low = np.arange(d)[q[0], None] > ys.max() - (ys.max() - ys.min()) * .35; on = lambda part: (part & self.body[r]).sum() / max(part.sum(), 1)
-        if way != 'p' and (on(seen) > (.45 if way == 's' else .25) or way == 's' and on(seen & low) > .3): return '몸'
+        if on(seen) > dict(s=.45, p=.5).get(way, .25) or way == 's' and on(seen & low) > .3: return '몸'
         light = self.light(s, X, Y, way); new = cv2.cvtColor((p[q][..., :3] / np.maximum(al[q], 1e-3)[..., None] * light / 255).clip(0, 1).astype(np.float32), cv2.COLOR_BGR2LAB)
         if np.linalg.norm(new - self.lab[r], axis=2)[seen].mean() < 15: return '안 보임'
         foot = []
