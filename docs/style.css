@@ -26,8 +26,8 @@ html, body {
 #adult h1 { position: absolute; left: 60px; top: 34px; font-size: 38px; font-weight: 400; }
 #adult .close { position: absolute; right: 40px; top: 26px; width: 60px; height: 60px; border-radius: 50%; background: #cdd8ca; font-size: 30px; }
 .panel { position: absolute; background: #f6f3ea; border-radius: 26px; }
-.rows { left: 48px; top: 288px; width: 1037px; padding: 6px 24px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 36px; }
-.row { display: flex; align-items: center; height: 62px; gap: 12px; }
+.rows { left: 48px; top: 246px; width: 1037px; padding: 6px 24px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 36px; }
+.row { display: flex; align-items: center; height: 60px; gap: 12px; }
 .row:nth-child(n+3) { border-top: 2px solid #e2ddcd; }
 .row svg { width: 48px; height: 48px; flex: none; }
 .row b { font-weight: 400; font-size: 25px; flex: 1; word-break: keep-all; }
@@ -35,7 +35,7 @@ html, body {
 .seg { display: flex; width: 286px; padding: 3px; border-radius: 25px; background: #e4e2d4; }
 .seg button { flex: 1; height: 44px; border-radius: 22px; font-size: 21px; color: #55655c; }
 .seg button[aria-pressed=true] { background: #5f7f6c; color: #fbf8ee; }
-.opt { height: 82px; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 24px; font-size: 25px; }
+.opt { height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 24px; font-size: 25px; }
 .step { display: flex; align-items: center; gap: 12px; }
 .step button { width: 50px; height: 50px; border-radius: 50%; background: #dfe6d6; font-size: 30px; }
 .step span { min-width: 74px; text-align: center; }
@@ -56,20 +56,20 @@ html, body {
 .pad .del { font-size: 24px; }
 .o1, .o3 { left: 48px; width: 508px; }
 .o2, .o4 { left: 572px; width: 513px; }
-.o1, .o2 { top: 104px; }
-.o3, .o4 { top: 196px; }
+.o1, .o2 { top: 98px; }
+.o3, .o4 { top: 172px; }
 /* 세로 화면: 744x1133 */
 #adult.tall { width: 744px; height: 1133px; }
 #adult.tall h1 { left: 40px; top: 30px; }
 #adult.tall .close { right: 32px; top: 24px; }
-#adult.tall .opt { left: 32px; width: 680px; height: 66px; }
+#adult.tall .opt { left: 32px; width: 680px; height: 64px; }
 #adult.tall .o1 { top: 96px; }
-#adult.tall .o2 { top: 170px; }
-#adult.tall .o3 { top: 244px; }
-#adult.tall .o4 { top: 318px; }
-#adult.tall .rows { left: 32px; top: 392px; width: 680px; grid-template-columns: 1fr; padding: 4px 22px; }
-#adult.tall .row { height: 55px; }
+#adult.tall .o2 { top: 167px; }
+#adult.tall .o3 { top: 238px; }
+#adult.tall .o4 { top: 309px; }
+#adult.tall .rows { left: 32px; top: 380px; width: 680px; grid-template-columns: 1fr; padding: 4px 22px; }
+#adult.tall .row { height: 52px; }
 #adult.tall .row:nth-child(n+2) { border-top: 2px solid #e2ddcd; }
-#adult.tall .seg { width: 380px; }
+#adult.tall .seg { width: 380px; padding: 1px 3px; }
 #adult.tall .note { left: 40px; right: 36px; top: 1070px; bottom: auto; font-size: 17px; line-height: 1.4; }
 #adult.tall .quiz { left: 122px; top: 250px; }

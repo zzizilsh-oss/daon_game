@@ -7,7 +7,11 @@ from shapely.geometry import LineString, box
 from shapely.ops import unary_union
 import traces
 
-FAT, SIZE = 17, 1.35
+SIZE = 1.5
+SLIM, PLAIN = 11.5, 15  # 획이 많은 글자는 가늘게 해서 획 사이가 메워지지 않게 한다
+# 부풀렸을 때 또렷하도록 위의 짧은 획을 세우고, 획이 촘촘한 글자는 늘인다
+STROKES = {**traces.STROKES, 'ㅊ': ['M50 0V24', 'M12 26H88Q70 72 10 98', 'M52 62Q66 84 92 98'], 'ㅎ': ['M50 0V24', 'M8 26H92', 'M50 46A30 30 0 1 0 50.1 46']}
+STRETCH = {**dict.fromkeys('ㄹㅌㅑㅕ', (1, 1.3)), **dict.fromkeys('ㅂㅋ', (1, 1.15)), **dict.fromkeys('ㅛㅠㅍ', (1.2, 1.1)), **dict.fromkeys('358', (1.05, 1.22)), **dict.fromkeys('469', (1.1, 1.15))}
 
 
 def points(d):
@@ -37,7 +41,8 @@ def points(d):
 
 
 def body(ch):
-    fat = unary_union([LineString(points(d)).buffer(FAT, quad_segs=8) for d in traces.STROKES[ch]]).buffer(5).buffer(-5)
+    sx, sy = STRETCH.get(ch, (1, 1)); fat = SLIM if ch in 'ㄹㅌㅑㅕㅂㅋㅛㅠㅍㅊㅎ345689' else PLAIN
+    fat = unary_union([LineString([(x * sx, y * sy) for x, y in points(d)]).buffer(fat, quad_segs=8) for d in STROKES[ch]]).buffer(2.5).buffer(-2.5)
     x1, y1, x2, y2 = fat.bounds
     if fat.geom_type != 'Polygon': raise SystemExit(f'{ch}: 몸이 떨어져 있다')
     at = lambda x, y: [round((x - (x1 + x2) / 2) * SIZE, 1), round((y - y2) * SIZE, 1)]
@@ -45,12 +50,12 @@ def body(ch):
     def cut(y):  # 그 높이에서 몸의 왼쪽 끝과 오른쪽 끝
         b = fat.intersection(box(x1 - 1, y - 1, x2 + 1, y + 1)).bounds; return at(b[0], y), at(b[2], y)
     mid, low, high = cut(y1 + (y2 - y1) * .56), cut(y2 - 7), cut(y1 + 6)
-    return dict(d=ring(fat.exterior) + ''.join(ring(q) for q in fat.interiors if q.length > 30), arms=[mid[0], mid[1]], feet=[low[0][0], low[1][0]], top=[round((high[0][0] + high[1][0]) / 2, 1), at(0, y1)[1]], face=at(*FACES[ch]), w=round((x2 - x1) * SIZE, 1), h=round((y2 - y1) * SIZE, 1))
+    return dict(d=ring(fat.exterior) + ''.join(ring(q) for q in fat.interiors if q.length > 30), arms=[mid[0], mid[1]], feet=[low[0][0], low[1][0]], top=[round(high[0][0] + (high[1][0] - high[0][0]) * (.5 if high[1][0] - high[0][0] < 70 else .84), 1), at(0, y1)[1]], face=at(FACES[ch][0] * sx, FACES[ch][1] * sy), k=.62 if ch in 'ㄹㅌㅑㅕㅂㅋㅛㅠㅍㅊㅎ345689' else .8, w=round((x2 - x1) * SIZE, 1), h=round((y2 - y1) * SIZE, 1))
 
 
-FACES = {'ㄱ': (56, 14), 'ㄴ': (14, 32), 'ㄷ': (50, 14), 'ㄹ': (50, 10), 'ㅁ': (50, 12), 'ㅂ': (50, 48), 'ㅅ': (50, 28), 'ㅇ': (50, 9), 'ㅈ': (50, 14), 'ㅊ': (50, 24), 'ㅋ': (50, 14), 'ㅌ': (50, 10), 'ㅍ': (50, 14), 'ㅎ': (50, 24),
-         'ㅏ': (40, 26), 'ㅑ': (40, 14), 'ㅓ': (60, 26), 'ㅕ': (60, 14), 'ㅗ': (50, 71), 'ㅛ': (50, 71), 'ㅜ': (50, 29), 'ㅠ': (50, 29), 'ㅡ': (50, 50), 'ㅣ': (50, 30),
-         '0': (50, 8), '1': (50, 28), '2': (50, 9), '3': (50, 8), '4': (48, 64), '5': (52, 10), '6': (48, 47), '7': (50, 12), '8': (50, 48), '9': (50, 53)}
+FACES = {'ㄱ': (56, 14), 'ㄴ': (14, 32), 'ㄷ': (50, 14), 'ㄹ': (50, 10), 'ㅁ': (50, 12), 'ㅂ': (50, 48), 'ㅅ': (50, 28), 'ㅇ': (50, 9), 'ㅈ': (50, 14), 'ㅊ': (50, 26), 'ㅋ': (50, 14), 'ㅌ': (50, 10), 'ㅍ': (50, 14), 'ㅎ': (50, 26),
+         'ㅏ': (40, 26), 'ㅑ': (40, 12), 'ㅓ': (60, 26), 'ㅕ': (60, 12), 'ㅗ': (50, 71), 'ㅛ': (50, 71), 'ㅜ': (50, 29), 'ㅠ': (50, 29), 'ㅡ': (50, 50), 'ㅣ': (50, 30),
+         '0': (50, 8), '1': (50, 28), '2': (50, 9), '3': (50, 5), '4': (46, 64), '5': (52, 10), '6': (50, 46), '7': (50, 12), '8': (50, 47), '9': (48, 52)}
 if __name__ == '__main__':
     out = {ch: body(ch) for ch in FACES}
     (pathlib.Path(__file__).parent / 'glyphs.json').write_text(json.dumps(out, ensure_ascii=False)); print(len(out), '글자')

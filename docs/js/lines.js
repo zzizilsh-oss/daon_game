@@ -3,7 +3,7 @@
 import { ART } from './art.js';
 import { SCENES, THINGS } from './boards.js';
 import { COUNT, BEFORE, LETTER_NAMES, josa, sino, isVowel } from './korean.js';
-import { stories, CROSSERS, SAILORS, DIGGERS } from './stories.js';
+import { stories, CROSSERS, SAILORS, DIGGERS, TALES } from './stories.js';
 
 export const SAY = {
   who: '누구 집일까? 살짝 보이는 조각이랑 문 옆 그림을 잘 봐.',
@@ -17,9 +17,12 @@ export const SAY = {
   train: '빈칸에는 어떤 숫자가 탈까?', leave: '숫자가 모두 탔어. 기차가 출발한다!',
   fish: '그림에 있는 친구들을 찾아서 데려오자.', fishAny: '바다 친구들을 데려오자. 누구든지 좋아!', fishBack: '이 친구는 바다로 돌아가고 싶대.', fishDone: '우와, 다 모였다! 신나게 놀았으니까 이제 바다로 돌아가자. 안녕!',
   dig: '땅을 톡톡 두드려서 뼈를 찾아보자.', digEgg: '어, 알이다! 톡톡 두드려 볼까?', digEggs: '뼈를 다 찾았어! 이제 알도 찾아보자.', digLive: '아주 먼 옛날 땅에 살던 공룡이야.', digSea: '아주 먼 옛날 바다를 헤엄치던 친구야.', digSky: '아주 먼 옛날 하늘을 날던 친구야.', digBye: '만나서 반가웠어. 안녕!',
+  tangramTurn: '톡 눌러서 돌려 볼까?',
   last: '이번 판이 마지막이야.',
   sleep: '해가 졌네. 친구들이 이제 자러 갈 시간이야. 우리도 이제 쉬자. 잘 자.',
 };
+export const tangramStart = (name) => `${josa(name, '을', '를')} 만들어 보자.`;
+export const tangramDone = (name) => `우와, ${name}!`;
 /** 공룡과 함께 묻혀 있던 다른 화석 */
 export const FOSSILS = { clam: '조개 화석이야.', leaf: '나뭇잎 화석이야.', cone: '솔방울 화석이야.' };
 export const dinoFound = (name) => `우와, ${name}!`;
@@ -69,9 +72,11 @@ export function everyLine(layer) {
   each(trace.skies, (n) => ['picture', 'hangul', 'number'].forEach((m) => { tell(stories.trace(n, m, false)); tell(stories.trace(n, m, true)); }));
   each(SAILORS, (n) => tell(stories.fishing(n)));
   each(DIGGERS, (n) => tell(stories.dig(n)));
+  each(TALES, (n) => tell(stories.tangram(n)));
   const skies = Object.values(trace.skies), words = [learn.words, learn.longWords, learn.blendWords, learn.blendLong].flatMap(Object.keys);
   const dinos = Object.values(ART.dig.dinos).map((d) => d.name);
-  const story = [...told, ...Object.values(SAY), ...Object.values(FOSSILS), ...dinos.map(dinoFound), ...Object.values(ART.dig.dinos).filter((d) => d.baby).map((d) => babyBorn(d.name)), ...Object.values(CROSSERS).flatMap((c) => [mazeStart(c), mazeDone(c)]), ...skies.map(dotsStart),
+  const tangrams = Object.keys({ ...ART.tangram.few, ...ART.tangram.shapes });
+  const story = [...told, ...Object.values(SAY), ...tangrams.flatMap((n) => [tangramStart(n), tangramDone(n)]), ...Object.values(FOSSILS), ...dinos.map(dinoFound), ...Object.values(ART.dig.dinos).filter((d) => d.baby).map((d) => babyBorn(d.name)), ...Object.values(CROSSERS).flatMap((c) => [mazeStart(c), mazeDone(c)]), ...skies.map(dotsStart),
     ...Object.keys(trace.pictures).flatMap((p) => skies.map((s) => dotsDone(p, s))), ...Object.keys(trace.shapes).map(forksDone),
     ...Object.entries(draw.models).flatMap(([n, m]) => [copyStart(n), copyDone(n, m.place)]), ...Object.keys(draw.scenes).flatMap((n) => [paintStart(n), paintDone(n)])];
   const clear = [...COUNT.slice(1), ...range(20, sino), ...range(20, dotsMore), ...Object.values(LETTER_NAMES), ...THINGS.map((t) => t[1]),

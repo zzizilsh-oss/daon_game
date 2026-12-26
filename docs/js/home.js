@@ -4,6 +4,7 @@ import { put, el, move, text, onTap, tween, wait, fade, shuffle, calling, say, s
 import { app, sunTrack, lockButton } from './ui.js';
 import { SAY } from './lines.js';
 
+const drawn = (name, u, x, y) => { const { kinds, colors, base, shapes } = ART.tangram, q = shapes[name]; return q.slots.map(([i, a, b, turn, flip]) => `<polygon transform="translate(${x + a * u} ${y + b * u}) rotate(${turn * 45}) scale(${flip ? -u : u} ${u})" points="${base[kinds[i]].join(' ')}" fill="${colors[i]}" stroke="#fbf7ea" stroke-width=".045" stroke-linejoin="round"/>`).join('') + q.eyes.map(([a, b]) => `<circle cx="${x + a * u}" cy="${y + b * u}" r="${u * 0.1}" fill="#33413f"/>`).join(''); };
 const at = (svg, x, y, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})">${svg}</g>`;
 const face = (who, theme = 'forest') => ART.homes[theme].cast[who][0];
 // 이름, 조각 그림, 보여 줄 부분(x, y, 너비)
@@ -20,6 +21,7 @@ const GAMES = [
   ['trace', '한붓그리기', () => { const { bg, ink, dot } = ART.trace.skies.night, { path } = ART.trace.pictures['고래']; return bg + `<polygon points="${path.join(' ')}" fill="none" stroke="${ink}" stroke-width="12" stroke-linejoin="round"/><g color="${ink}">` + Array.from({ length: 12 }, (_, i) => at(dot, path[i * 50], path[i * 50 + 1], 1.7)).join('') + '</g>'; }, 196, 134, 740],
   ['fishing', '바다 낚시', () => { const { seas, cast, hook } = ART.fishing; return seas.coral.wide + at(seas.coral.reef[0], 330, 610, 1.5) + at(seas.coral.reef[4], 790, 616, 1.2) + `<path d="M560 176V330" stroke="#f6f3e8" stroke-width="5"/>` + at(hook, 566, 330, 1.7) + at(cast.tang.art, 720, 400, 1.5) + at(cast.octopus.art, 424, 380, 1.5) + at(cast.clown.art, 590, 520, 1.4); }, 310, 232, 520],
   ['dig', '공룡 발굴', () => { const { sites, dinos, brush } = ART.dig, q = sites.desert; return `<rect width="1133" height="744" fill="${q.soil}"/><path d="M0 0H1133V744H0ZM250 250Q300 190 420 205T690 200Q800 230 790 370T720 560Q560 610 420 580T250 520Q190 380 250 250Z" fill="${q.crust[0]}" fill-rule="evenodd" stroke="${q.line}" stroke-width="10"/>` + at(dinos.trike.bones.skull, 770, 712, 2.05) + at(brush, 660, 520, 1.6); }, 230, 190, 560],
+  ['tangram', '칠교 놀이', () => `<rect width="1133" height="744" fill="#d9c7a3"/><path d="M0 250H1133M0 430H1133" stroke="#cdb98f" stroke-width="5"/>` + drawn('고양이', 72, 520, 330), 236, 146, 560],
 ];
 export function home(root) {
   adapt(root, (tall) => {
@@ -30,16 +32,17 @@ export function home(root) {
     text(root, who ? `${who}, 뭐 하고 놀까?` : '오늘은 뭐 하고 놀까?', mid, tall ? 168 : 161, 24, '#5f7a68');
     sunTrack(root);
     lockButton(root);
-    const w = tall ? 196 : 152, h = tall ? 132 : 128, m = tall ? 9 : 8, per = tall ? 3 : 6;
+    // 가로는 일곱, 여섯 칸 두 줄, 세로는 셋과 둘을 엇갈려 다섯 줄. 벽돌처럼 놓아 빈칸이 생기지 않는다
+    const w = tall ? 184 : 134, h = tall ? 112 : 113, m = tall ? 8 : 7, rows = tall ? [3, 2, 3, 2, 3] : [7, 6];
     GAMES.forEach((game, i) => {
-      // 가로는 여섯 칸씩 두 줄, 세로는 세 칸씩 네 줄. 다 차지 않은 마지막 줄은 가운데로 모은다
-      const row = Math.floor(i / per), here = Math.min(per, GAMES.length - row * per), gap = tall ? 230 : 178;
-      const x = (tall ? 372 : 566.5) + (i % per - (here - 1) / 2) * gap - w / 2, y = tall ? 202 + row * 228 : 186 + row * 224;
+      let row = 0, first = 0;
+      while (i >= first + rows[row]) first += rows[row++];
+      const gap = tall ? 226 : 156, x = (tall ? 372 : 566.5) + (i - first - (rows[row] - 1) / 2) * gap - w / 2, y = tall ? 196 + row * 184 : 196 + row * 218;
       const [id, label, art, vx, vy, vw] = game;
       const box = `${vx} ${vy} ${vw} ${(vw * h) / w}`;
-      const b = put(root, `<rect x="${-m}" y="-3" width="${w + 2 * m}" height="${h + 56}" rx="28" fill="#93ab90"/><rect x="${-m}" y="${-m}" width="${w + 2 * m}" height="${h + 56}" rx="28" fill="#f1eadb"/>`
+      const b = put(root, `<rect x="${-m}" y="-3" width="${w + 2 * m}" height="${h + (tall ? 52 : 56)}" rx="28" fill="#93ab90"/><rect x="${-m}" y="${-m}" width="${w + 2 * m}" height="${h + (tall ? 52 : 56)}" rx="28" fill="#f1eadb"/>`
         + `<clipPath id="c${i}"><rect width="${w}" height="${h}" rx="20"/></clipPath><g clip-path="url(#c${i})"><svg width="${w}" height="${h}" viewBox="${box}">${art()}</svg></g>`, x, y);
-      text(b, label, w / 2, h + (tall ? 34 : 33), (tall ? 28 : 25) * Math.min(1, (tall ? 7.6 : 6.4) / label.length)); // 긴 이름은 조금 작게
+      text(b, label, w / 2, h + (tall ? 32 : 33), (tall ? 27 : 24) * Math.min(1, (tall ? 7.4 : 5.8) / label.length)); // 긴 이름은 조금 작게
       b.dataset.game = id;
       onTap(b, () => { sound.soft(); app.go(id); });
     });

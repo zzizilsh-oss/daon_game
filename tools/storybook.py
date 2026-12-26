@@ -177,7 +177,7 @@ def cottage2(wall=PINK, roof=RED):
 def lamp(): return rr(-6, -130, 12, 130, 2, GREEN) + rr(-20, -10, 40, 12, 4, GREEN) + p('M-20 -132L-28 -178H28L20 -132Z', YELLOW) + p('M-34 -176L0 -204L34 -176Z', GREEN)
 def barn():
     s = p('M-104 0V-118L-70 -168L0 -200L70 -168L104 -118V0Z', RED) + p('M0 -218L82 -180L128 -112L108 -102L70 -160L0 -192L-70 -160L-108 -102L-128 -112L-82 -180Z', WHITE)
-    return s + rr(-40, -78, 80, 78, 3, WHITE) + p('M-32 -70H-6L-32 -36ZM32 -70H6L32 -36ZM-32 -8H-6L-32 -42ZM32 -8H6L32 -42Z', RED) + c(0, -124, 22, YELLOW) + ln('M0 -146V-102M-22 -124H22', EDGE, 3.4)
+    return s + rr(-40, -78, 80, 78, 3, WHITE) + ln('M-40 -78L40 0M40 -78L-40 0', EDGE, 3.4) + c(0, -124, 22, YELLOW) + ln('M0 -146V-102M-22 -124H22', EDGE, 3.4)
 def fence(n=5): return ''.join(p(f'M{x} 0V-56L{x + 14} -72L{x + 28} -56V0Z', WHITE) for x in range(-n * 20, n * 20, 40)) + rr(-n * 20 - 10, -46, n * 40 + 8, 13, 3, WHITE)
 def hay(): return rr(-56, -64, 112, 64, 18, YELLOW) + ln('M-30 -46Q-6 -58 14 -46M-36 -28Q0 -40 34 -28M-20 -12Q8 -20 30 -12', EDGE, 3.2)
 def ship(col=RED):
@@ -225,7 +225,7 @@ def bow(): return p('M-8 -46Q-38 -6 -46 0L-22 -2L-14 14L8 -36Z', RED) + p('M8 -4
 def bigbell(): return c(0, -112, 11, YELLOW) + p('M-58 -14Q-42 -26 -40 -60Q-38 -104 0 -104Q38 -104 40 -60Q42 -26 58 -14Q0 2 -58 -14Z', YELLOW) + c(0, -2, 13, ORANGE) + ln('M-46 -30Q0 -18 46 -30', EDGE, 3.4)
 def apple(): return ln('M0 -72Q0 -90 10 -98', EDGE, 5) + p('M6 -82Q24 -108 46 -96Q34 -74 6 -82Z', LIME) + p('M0 -72Q-46 -92 -50 -44Q-46 4 -16 2Q0 -4 16 2Q46 4 50 -44Q46 -92 0 -72Z', RED) + ln('M-34 -50Q-32 -62 -22 -64', EDGE, 3.2)
 def butterfly():
-    side = lambda s: g(p('M4 -44Q30 -106 70 -92Q92 -60 60 -40Q30 -32 4 -40Z', PINK) + p('M4 -36Q40 -40 56 -20Q60 10 32 8Q12 0 4 -28Z', ORANGE) + c(50, -68, 12, YELLOW), 0, 0, 1, 0, f'data-side="{s}"') if s > 0 else f'<g transform="scale(-1 1)">{side(1)}</g>'
+    side = lambda s: (p('M4 -44Q30 -106 70 -92Q92 -60 60 -40Q30 -32 4 -40Z', PINK) + p('M4 -36Q40 -40 56 -20Q60 10 32 8Q12 0 4 -28Z', ORANGE) + c(50, -68, 12, YELLOW)) if s > 0 else f'<g transform="scale(-1 1)">{side(1)}</g>'
     return side(1) + side(-1) + ln('M-4 -76Q-8 -98 -22 -100M4 -76Q8 -98 22 -100', EDGE, 3.4) + p('M0 -82Q12 -78 10 -62Q8 -20 0 2Q-8 -20 -10 -62Q-12 -78 0 -82Z', BROWN)
 
 
@@ -242,8 +242,9 @@ def toy(ch, i, topper=True, face=True):
     hats = [p(f'M{x} {y + 6}Q{x - 4} {y - 14} {x + 2} {y - 22}', 'none', f'stroke="{EDGE}" stroke-width="5" stroke-linecap="round"') + p(f'M{x + 2} {y - 20}Q{x + 8} {y - 48} {x + 36} {y - 42}Q{x + 32} {y - 18} {x + 2} {y - 20}Z', LIME) + p(f'M{x + 2} {y - 20}Q{x - 8} {y - 44} {x - 32} {y - 36}Q{x - 26} {y - 14} {x + 2} {y - 20}Z', LIME),
             p(f'M{x - 26} {y + 10}L{x} {y - 48}L{x + 26} {y + 10}Q{x} {y + 18} {x - 26} {y + 10}Z', YELLOW if col != YELLOW else RED) + c(x, y - 50, 10, WHITE),
             p(f'M{x} {y}Q{x - 24} {y - 34} {x - 44} {y - 22}Q{x - 52} {y + 4} {x - 38} {y + 14}Q{x - 20} {y + 14} {x} {y}Z', RED if col != RED else SKY) + p(f'M{x} {y}Q{x + 24} {y - 34} {x + 44} {y - 22}Q{x + 52} {y + 4} {x + 38} {y + 14}Q{x + 20} {y + 14} {x} {y}Z', RED if col != RED else SKY) + c(x, y, 10, YELLOW)]
-    s += p(q['d'], col, f'fill-rule="evenodd" transform="translate(0 {-up})"') + (hats[i % 3] if topper else '')
+    s += p(q['d'], col, f'fill-rule="evenodd" transform="translate(0 {-up})"') + (g(hats[i % 3], round(x * .2, 1), round(y * .2, 1), .8) if topper else '')
     if not face: return s
     fx, fy = q['face'][0], q['face'][1] - up
-    return s + eye(fx - 11, fy - 5, .8) + eye(fx + 11, fy - 5, .8) + ln(f'M{fx - 8:g} {fy + 12:g}q8 8 16 0', EDGE, 3.4)
+    k = q['k']
+    return s + eye(round(fx - 14 * k, 1), round(fy - 5 * k, 1), k) + eye(round(fx + 14 * k, 1), round(fy - 5 * k, 1), k) + ln(f'M{fx - 10 * k:.1f} {fy + 14 * k:.1f}q{10 * k:.1f} {10 * k:.1f} {20 * k:.1f} 0', EDGE, 3.4)
 def ten(): return g(toy('1', 3), -62, 0) + g(toy('0', 6), 52, 0)
