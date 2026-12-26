@@ -52,8 +52,8 @@ export function start(root) {
       layer.insertBefore(inner, lights);
     }
     const make = (kind, i, asked) => {
-      const { art, move: way, glow } = cast[kind], n = put(swimmers, `<g>${art}</g>`), den = dens[kind];
-      const f = { kind, asked, way: level.any && way === 'hide' ? 'swim' : way, n, light: glow ? put(lights, glow) : null, dir: rand(2) ? 1 : -1, turn: 0, x: 0, y: 0, k: 1, rot: 0, seed: Math.random() * 9, v: (26 + rand(20)) * level.pace, state: 'free', sniff: 0, clock: Math.random() * 3, scare: 0, den };
+      const { art, move: way, glow, size } = cast[kind], n = put(swimmers, `<g>${art}</g>`), den = dens[kind];
+      const f = { kind, asked, way: level.any && way === 'hide' ? 'swim' : way, n, light: glow ? put(lights, glow) : null, dir: rand(2) ? 1 : -1, turn: 0, x: 0, y: 0, k: size, size, rot: 0, seed: Math.random() * 9, v: (26 + rand(20)) * level.pace, state: 'free', sniff: 0, clock: Math.random() * 3, scare: 0, den };
       f.turn = f.dir; n.dataset.fish = kind; if (asked) n.dataset.asked = '';
       f.x = box.l + (box.r - box.l) * spread[i]; f.lane = box.y + (box.end - box.y) * ((i * 0.618 + 0.13) % 1); f.y = f.lane;
       if (f.way === 'floor') f.y = f.lane = box.bed - 14 + rand(20);
@@ -62,6 +62,7 @@ export function start(root) {
       return f;
     };
     const fish = crowd.map((kind, i) => make(kind, i, i < level.ask));
+    [...fish].sort((a, b) => b.size - a.size).forEach((f) => swimmers.append(f.n)); // 큰 친구가 작은 친구를 가리지 않게 뒤에 둔다
     const halo = put(lights, '<circle r="66" fill="none" stroke="#fdf3c8" stroke-width="7" stroke-dasharray="2 20" stroke-linecap="round"/>');
     halo.setAttribute('opacity', 0); halo.dataset.role = 'ring';
 
@@ -112,7 +113,7 @@ export function start(root) {
         f.x += f.dir * f.v * (f.scare > 0 ? 6 : 1) * dt;
         f.y = f.lane + Math.sin(t * (f.way === 'slow' ? 0.7 : 1.3) + f.seed) * (f.way === 'slow' ? 34 : 16);
         f.rot = f.dir * Math.cos(t * 1.3 + f.seed) * 5;
-        if (f.way === 'puff') f.k += ((near < 150 ? 1.42 : 1) - f.k) * Math.min(1, dt * 7);
+        if (f.way === 'puff') f.k += ((near < 150 ? 1.42 : 1) * f.size - f.k) * Math.min(1, dt * 7);
       } else if (f.way === 'dart') { // 가만히 떠 있다가 한 번씩 쑥 움직인다
         if (f.clock <= 0 || (f.scare > 0.6 && f.clock < 1)) { f.clock = (2.6 + Math.random() * 2) / level.pace; f.goal = { x: between(f.x + f.dir * (150 + rand(150)), box.l, box.r), y: box.y + rand(box.end - box.y) }; f.dir = f.goal.x > f.x ? 1 : -1; f.lane = f.y; }
         if (f.goal) { const s = Math.min(1, dt * 2.4); f.x += (f.goal.x - f.x) * s; f.lane += (f.goal.y - f.lane) * s; }
@@ -123,7 +124,7 @@ export function start(root) {
         const out = Math.sin((t * level.pace) / 1.9 + f.seed) * 1.7, u = between((out + 1) / 1.5, 0, 1), home = box.l + (box.r - box.l) * f.den.u, side = f.den.u > 0.6 ? -1 : 1;
         f.hidden = u < 0.35; f.dir = f.scare > 0 ? -side : side; f.x = home + side * 128 * u; f.y = f.lane - 84 * u + Math.sin(t * 2) * 5;
       }
-      if (f.way !== 'hide') { if (f.x < box.l) f.dir = 1; if (f.x > box.r) f.dir = -1; }
+      if (f.way !== 'hide') { const wall = Math.max(0, f.size - 1) * 75; if (f.x < box.l + wall) f.dir = 1; if (f.x > box.r - wall) f.dir = -1; } // 큰 친구는 벽에서 더 일찍 돌아선다
       f.turn += (f.dir - f.turn) * Math.min(1, dt * 6);
     };
     /** 그림은 왼쪽을 본다. 오른쪽으로 갈 때는 뒤집는다. */
@@ -136,7 +137,7 @@ export function start(root) {
     };
 
     // ---- 물기, 끌어올리기 ----
-    const bite = (f) => { load = f; f.state = 'up'; f.k = Math.min(f.k, 1.1); f.n.removeAttribute('opacity'); front.after(f.n); idle = 0; note(330, 0, 0.3, 0.06); note(440, 0.1, 0.4, 0.06); if (deep) f.n.dataset.lit = ''; };
+    const bite = (f) => { load = f; f.state = 'up'; f.k = f.size; f.n.removeAttribute('opacity'); front.after(f.n); idle = 0; note(330, 0, 0.3, 0.06); note(440, 0.1, 0.4, 0.06); if (deep) f.n.dataset.lit = ''; };
     const hang = (f, t) => {
       const [mx, my] = cast[f.kind].mouth, upright = mx === 0, sway = between(-hook.vx * 0.04, -26, 26) + Math.sin(t * 7) * 7;
       f.rot = upright ? sway : 90 + sway; f.turn = -1;
@@ -144,14 +145,14 @@ export function start(root) {
       f.x = hook.x + 8 - (mx * Math.cos(a) - my * Math.sin(a)) * k; f.y = hook.y + 44 - (mx * Math.sin(a) + my * Math.cos(a)) * k;
     };
     const hop = (n, to, high, ms, rot) => { const a = { ...n.pos }; return tween(n, ms, (t) => move(n, a.x + (to[0] - a.x) * t, a.y + (to[1] - a.y) * t - Math.sin(Math.PI * t) * high, a.k + (to[2] - a.k) * t, a.rot + (rot - a.rot) * t)); };
-    const seatIn = (i) => (t) => { const [x, y, k] = spots.tub(t), n = level.ask; return [x + (i - (n - 1) / 2) * Math.min(50, 212 / n) * k, y - 20 * k + (i % 2 ? 6 : -4), 0.56]; };
+    const seatIn = (i, size) => (t) => { const [x, y, k] = spots.tub(t), n = level.ask; return [x + (i - (n - 1) / 2) * Math.min(50, 212 / n) * k, y - 20 * k + (i % 2 ? 6 : -4), 0.56 * between(size, 0.8, 1.3)]; };
     const land = async (f) => {
       load = null; f.state = 'air'; f.n.firstChild.removeAttribute('transform');
       splash(layer, f.x, box.top);
       const i = level.any ? wish.findIndex((n) => !n.dataset.met) : wanted.indexOf(f.kind), ours = i >= 0 && !wish[i].dataset.met;
       rest();
       if (ours) {
-        wish[i].dataset.met = '1'; const spot = seatIn(caught); caught += 1;
+        wish[i].dataset.met = '1'; const spot = seatIn(caught, f.size); f.n.size = f.size; caught += 1;
         over = caught === level.ask;
         fish.splice(fish.indexOf(f), 1);
         layer.insertBefore(f.n, tubBack.nextSibling.nextSibling); move(f.n, f.x, f.y, f.k, f.rot);
@@ -164,7 +165,7 @@ export function start(root) {
         sound.soft(); say(SAY.fishBack);
         const x = between(f.x + (f.x > box.W / 2 ? -190 : 190), box.l + 40, box.r - 40);
         await hop(f.n, [x, box.top + 20, f.k], 120, 1000, f.rot + 270);
-        splash(layer, x, box.top); swimmers.append(f.n);
+        splash(layer, x, box.top); if (f.size > 1) swimmers.prepend(f.n); else swimmers.append(f.n);
         Object.assign(f, { x, y: box.y, rot: 0, turn: f.dir, sniff: -3, clock: 1 }); // 잠시 동안은 다시 매달리지 않는다
         f.lane = f.way === 'floor' || f.way === 'hide' ? box.bed - 14 : box.y + rand(box.end - box.y);
         await tween(f.n, 900, (t) => { f.y = box.top + 20 + (f.lane - box.top - 20) * t; move(f.n, f.x, f.y, f.k, 0); });
@@ -181,10 +182,10 @@ export function start(root) {
         await wait(n, 1 + i * 170);
         layer.append(n);
         const t = view.tall, x = box.l + (box.r - box.l) * ((i + 0.7) / (level.ask + 0.4));
-        await hop(n, [x, box.top + 16, 0.8], 80 + (i % 3) * 20, 850, -200);
+        await hop(n, [x, box.top + 16, n.size * 0.85], 80 + (i % 3) * 20, 850, -200);
         splash(layer, x, box.top); note([392, 440, 523, 587][i % 4], 0, 0.5, 0.05);
-        move(n, x, box.top + 16, 0.8, 0);
-        if (t === view.tall) await Promise.all([glide(n, x + (i % 2 ? 70 : -70), box.y + 90 + (i % 3) * 80, 0.9, 1300, 0), fade(n, 1, 0, 1500)]); else n.remove();
+        move(n, x, box.top + 16, n.size * 0.85, 0);
+        if (t === view.tall) await Promise.all([glide(n, x + (i % 2 ? 70 : -70), box.y + 90 + (i % 3) * 80, n.size, 1300, 0), fade(n, 1, 0, 1500)]); else n.remove();
       }));
       finish();
     };
@@ -215,7 +216,7 @@ export function start(root) {
       }
       if (load || over) { halo.setAttribute('opacity', 0); return; }
       // 바늘 끝에서 가까운 친구가 문다. 부탁한 친구는 닿자마자, 다른 친구는 잠깐 머물러야 매달린다
-      const ex = hook.x + 12, ey = hook.y + 34, reach = (f) => { const [mx, my] = cast[f.kind].mouth; return Math.min(Math.hypot(f.x + (mx ? -mx * Math.sign(f.turn || 1) : 0) - ex, f.y + my - ey), Math.hypot(f.x - ex, f.y - ey) + 6); };
+      const ex = hook.x + 12, ey = hook.y + 34, reach = (f) => { const [mx, my] = cast[f.kind].mouth.map((v) => v * f.size); return Math.min(Math.hypot(f.x + (mx ? -mx * Math.sign(f.turn || 1) : 0) - ex, f.y + my - ey), Math.hypot(f.x - ex, f.y - ey) + 6 - Math.max(0, f.size - 1) * 40); };
       if (hook.y > box.top + 24) {
         const open = fish.filter((f) => f.state === 'free' && !f.hidden && f.scare <= 0).map((f) => [reach(f), f]).sort((a, b) => a[0] - b[0]);
         const hit = open.find(([d, f]) => (level.any || f.asked) && d < level.bite);
@@ -225,7 +226,7 @@ export function start(root) {
       idle += dt;
       const lost = idle > STUCK && fish.find((f) => f.asked && !f.hidden && f.state === 'free');
       halo.setAttribute('opacity', lost ? 0.55 + 0.35 * Math.sin(t * 3) : 0);
-      if (lost) move(halo, lost.x, lost.y, 1, (t * 20) % 360);
+      if (lost) move(halo, lost.x, lost.y, Math.max(0.8, lost.size), (t * 20) % 360);
     });
   }), stories.fishing(opening));
 }

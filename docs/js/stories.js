@@ -229,8 +229,8 @@ export const stories = {
     const { seas, cast, hook, tub } = ART.fishing, sea = seas[name];
     put(layer, sea.wide);
     [[90, 0], [1040, 1], [300, 2]].forEach(([x, i]) => put(layer, sea.reef[i], x, 622, 1.2));
-    const [first, ...rest] = shuffle(sea.cast.filter((n) => cast[n].move !== 'floor')).slice(0, 4), look = (n, x, y, k = 1.15) => put(layer, cast[n].art + cast[n].glow, x, y, k);
-    const others = rest.map((n, i) => look(n, [190, 470, 1000][i], [440, 520, 400][i])), pal = look(first, 720, 440, 1.3), [mx, my] = cast[first].mouth;
+    const [first, ...rest] = shuffle(sea.cast.filter((n) => cast[n].move !== 'floor')).slice(0, 4), look = (n, x, y, k = 1.15 * cast[n].size) => put(layer, cast[n].art + cast[n].glow, x, y, k), K = 1.3 * Math.max(0.7, Math.min(1.15, cast[first].size));
+    const others = rest.map((n, i) => look(n, [190, 470, 1000][i], [440, 520, 400][i])), pal = look(first, 720, 440, K), [mx, my] = cast[first].mouth;
     put(layer, tub[0], 866, 182); const bath = el('g', {}, layer); put(layer, tub[1], 866, 182);
     const boat = put(layer, `<g transform="translate(-6 -30) scale(.66)">${sea.captain}</g>${sea.boat}`, 258, 170);
     put(layer, line('M278 108Q390 86 436 122', '#7a5f49', 7));
@@ -241,13 +241,13 @@ export const stories = {
       [SAILORS[name], async () => { await wait(layer, 500); await bob(boat, 1); await bob(pal, 1); }],
       ['손가락으로 바늘을 움직여서\n친구한테 살짝 대면 꼭 매달려!', async () => {
         await glide(tip, 474, 390, 1, 400);
-        const x = pal.pos.x + mx * 1.3 - 12, y = pal.pos.y + my * 1.3 - 62;
+        const x = pal.pos.x + mx * K - 12, y = pal.pos.y + my * K - 62;
         await Promise.all([glide(lure, x, y, 1.4, 1700), glide(tip, x + 14, y + 130, 1, 1700)]);
         await wiggle(pal, 5);
-        const turn = mx ? 90 : 0, a = [lure.pos.x + 12 - (mx ? 0 : mx) * 1.3, y + 62 + (mx ? -mx : -my) * 1.3];
-        await glide(pal, ...a, 1.3, 250, turn);
+        const turn = mx ? 90 : 0, a = [lure.pos.x + 12 - (mx ? 0 : mx) * K, y + 62 + (mx ? -mx : -my) * K];
+        await glide(pal, ...a, K, 250, turn);
         fade(tip, 1, 0, 500);
-        await Promise.all([glide(lure, 700, 190, 1.4, 1300), glide(pal, 700 + a[0] - x, 190 + a[1] - y, 1.3, 1300, turn)]);
+        await Promise.all([glide(lure, 700, 190, 1.4, 1300), glide(pal, 700 + a[0] - x, 190 + a[1] - y, K, 1300, turn)]);
       }],
       ['튜브에 모두 모이면\n신나게 놀고 바다로 보내 주자!', async () => {
         const from = { ...pal.pos };
