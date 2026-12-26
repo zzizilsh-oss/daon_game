@@ -82,12 +82,21 @@ class Scene:
         self.lab = cv2.cvtColor(self.img.astype(np.float32) / 255, cv2.COLOR_BGR2LAB); self.mean = cv2.blur(self.lab, (90, 90)); self.hue = cv2.blur(self.img, (120, 120)).astype(np.float32)
         self.masks = pickle.load(open(art / f'{name}.pkl', 'rb')); keep = np.ones((H, W), np.uint8); k = W / 1996
         for x, y, q in PAINTED[name]['heads'] + [STAR]: cv2.circle(keep, (round(x * k), round(y * k)), round(q * k * .92), 0, -1)
-        self.free = keep > 0; self.spots = nooks.load(name); self.fits = collections.defaultdict(dict); self.why = [collections.Counter() for _ in self.spots]
+        self.body = self.bodies([(x * k, y * k, q * k) for x, y, q in PAINTED[name]['heads']]); self.free = keep > 0; self.spots = nooks.load(name); self.fits = collections.defaultdict(dict); self.why = [collections.Counter() for _ in self.spots]
         for i, s in enumerate(self.spots):
             for j, kind in enumerate(self.kinds):
                 got = self.place(i, s, j, kind)
                 if isinstance(got, str): self.why[i][got] += 1
                 else: self.fits[j][i] = got
+
+    def bodies(self, heads):
+        """친구들의 몸. 얼굴이 든 윤곽을 쓰고, 윤곽이 얼굴뿐이면 그 아래 몸통을 어림한다"""
+        out = np.zeros((H, W), np.uint8)
+        for x, y, q in heads:
+            hit = [m for m in self.masks if 0 <= int(y - m[1]) < m[2].shape[0] and 0 <= int(x - m[0]) < m[2].shape[1] and m[2][int(y - m[1]), int(x - m[0])] and m[2].sum() < 40 * q * q]
+            if hit: a, b, m, *_ = min(hit, key=lambda m: m[2].sum()); h, w = m.shape; out[b:b + h, a:a + w] |= m.astype(np.uint8)
+            if not hit or m.sum() < 5 * q * q: cv2.ellipse(out, (round(x), round(y + q * 1.5)), (round(q * .8), round(q)), 0, 0, 360, 1, -1)
+        return out > 0
 
     def front(self, s, x0, y0, d):
         """그 자리에서 앞 물건에 가려지는 곳"""
@@ -119,6 +128,8 @@ class Scene:
         y1, y2, x1, x2 = max(0, -y0), min(d, H - y0), max(0, -x0), min(d, W - x0); q = np.s_[y1:y2, x1:x2]; r = np.s_[y0 + y1:y0 + y2, x0 + x1:x0 + x2]; solid = al[q] > .6; seen = solid & (hole[q] == 0); part = seen.sum() / max((al > .6).sum(), 1)
         if part < SEEN: return '가려짐'
         if (seen & ~self.free[r]).sum() > .04 * solid.sum(): return '얼굴'
+        low = np.arange(d)[q[0], None] > ys.max() - (ys.max() - ys.min()) * .35; on = lambda part: (part & self.body[r]).sum() / max(part.sum(), 1)
+        if way != 'p' and (on(seen) > (.45 if way == 's' else .25) or way == 's' and on(seen & low) > .3): return '몸'
         light = self.light(s, X, Y, way); new = cv2.cvtColor((p[q][..., :3] / np.maximum(al[q], 1e-3)[..., None] * light / 255).clip(0, 1).astype(np.float32), cv2.COLOR_BGR2LAB)
         if np.linalg.norm(new - self.lab[r], axis=2)[seen].mean() < 15: return '안 보임'
         foot = []
@@ -183,7 +194,7 @@ def build(job):
     save(f'scenes/{name}.webp', s.img, 84); save(f'scenes/{name}-small.webp', cv2.resize(s.img, (1133, 755), interpolation=cv2.INTER_AREA), 80)
     save(f'things/{name}.webp', gather(list(sprites.values()), CELL), 90); save(f'things/{name}-card.webp', gather([card(a) for a in arts.values()], CARD), 88)
     if sheet: draw_sheet(s, boards, sheet)
-    bad = [f"{i}({p['way']} {p['x']},{p['y']}) {dict(w)}" for i, (p, w) in enumerate(zip(s.spots, s.why)) if sum(i in f for f in s.fits.values()) < 3]
+    bad = [f"{i}({p['way']} {p['x']},{p['y']}) {dict(w)}" for i, (p, w) in enumerate(zip(s.spots, s.why)) if sum(i in f for f in s.fits.values()) == 0]
     return name, f'자리 {len(s.spots)}, 쓴 자리 {len(s.used)}, 가장 자주 쓴 자리 {max(s.used.values())}판' + ''.join(f'\n  못 쓰는 자리 {b}' for b in bad)
 
 
@@ -197,7 +208,7 @@ def draw_sheet(s, boards, folder):
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=os.environ.get('CHROME')); pg = b.new_page(viewport=dict(width=400, height=300)); pg.goto(web.url)
         for path, js in ((f'{s.name}.jpg', """async ([name, items, , pad]) => { const { paint } = await import('./js/games/hide.js'), load = async (u) => { const i = new Image(); i.src = u; await i.decode(); return i; };
-            const scene = await load(`./scenes/${name}.webp?${Math.random()}`), art = await load(`./things/${name}.webp?${Math.random()}`), c = document.createElement('canvas'), n = 11, d = 156, k = d / 176; c.width = n * d; c.height = Math.ceil(items.length / n) * d; const x = c.getContext('2d'); x.font = '13px sans-serif';
+            const scene = await load(`./scenes/${name}.webp?${Math.random()}`), art = await load(`./things/${name}.webp?${Math.random()}`), c = document.createElement('canvas'), n = 18, d = 110, k = d / 170; c.width = n * d; c.height = Math.ceil(items.length / n) * d; const x = c.getContext('2d'); x.font = '13px sans-serif';
             items.forEach((it, i) => { const X = i % n * d, Y = Math.floor(i / n) * d; x.save(); x.beginPath(); x.rect(X, Y, d - 2, d - 2); x.clip(); if (it) { x.save(); x.translate(X + d / 2, Y + d / 2); x.scale(k, k); x.translate(-it[1], -it[2]); x.drawImage(scene, 0, 0); paint(x, art, it); x.restore(); }
               x.strokeStyle = '#fff'; x.lineWidth = 3; x.fillStyle = '#a0a'; x.strokeText(i, X + 3, Y + 13); x.fillText(i, X + 3, Y + 13); x.restore(); }); return c.toDataURL('image/jpeg', .9); }"""),
                          (f'{s.name}-0.jpg', """async ([name, , board]) => { const { paint } = await import('./js/games/hide.js'), load = async (u) => { const i = new Image(); i.src = u; await i.decode(); return i; };
