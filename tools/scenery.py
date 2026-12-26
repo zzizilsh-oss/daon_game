@@ -157,6 +157,7 @@ def piano(): return rr(-86, -124, 172, 124, 7, '#a5715c') + rr(-92, -130, 184, 1
 def guitar(): return rr(-5, -132, 10, 64, 2, DARK) + rr(-9, -146, 18, 18, 4, deep(DARK)) + p('M0 -76Q24 -76 20 -54Q18 -46 27 -36Q38 -2 0 0Q-38 -2 -27 -36Q-18 -46 -20 -54Q-24 -76 0 -76Z', '#d29a5e') + c(0, -42, 10, DARK) + rr(-14, -18, 28, 6, 2, DARK) + ln('M-2 -128V-16M2 -128V-16', CREAM, 1.4)
 def drum(col=CORAL): return rr(-36, -44, 72, 44, 6, col) + ln('M-34 -38L-18 -8L0 -38L18 -8L34 -38', WHITE, 4) + el(0, -44, 38, 9, CREAM) + rr(-38, -8, 76, 8, 4, MUST)
 def trumpet(): return ln('M-34 0H20M-14 0V12Q-14 18 -6 18H10Q18 18 18 8', MUST, 6) + p('M18 -4Q34 -6 44 -18V18Q34 6 18 4Z', MUST) + ln('M-8 -10v8M0 -10v8M8 -10v8', deep(MUST), 5)
+def trumpet_(): return g(trumpet(), 0, -22)
 def stand(): return ln('M0 -60V-4M0 -8L-18 0M0 -8L18 0', '#7d7a70', 4) + p('M-26 -100L26 -100L22 -62H-22Z', '#7d7a70') + p('M-20 -96H-1V-66H-18ZM1 -96H20L18 -66H1Z', WHITE) + ln('M-15 -88H-5M-15 -80H-5M6 -88H15M6 -80H15', '#a9a18f', 2.5)
 def easel(inner, col=PALE): return ln('M0 -150L-40 0M0 -150L40 0M0 -140V-20', deep(col), 6) + rr(-44, -128, 88, 74, 3, WHITE) + inner + rr(-50, -56, 100, 8, 3, col)
 def paints(): return ''.join(rr(-46 + i * 19, -20, 16, 20, 3, WHITE) + rr(-46 + i * 19, -24, 16, 9, 3, BRIGHT[i]) for i in range(5))

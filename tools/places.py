@@ -1,6 +1,6 @@
 """숨은그림의 큰 그림(2496x1664)을 짜 맞춘다. 물건을 뒤에서부터 차례로 놓으므로 앞뒤와 얼굴 자리를 정확히 안다."""
 import random, re
-from scenery import *  # noqa: F403
+from props import *  # noqa: F403
 
 PW, PH = 2496, 1664
 
@@ -49,97 +49,6 @@ class Room:
 
 def crayon(col): return rr(-22, -10, 36, 10, 2, col) + p('M14 -10L24 -5L14 0Z', lite(col))
 def sheet_(col): return rr(-22, -18, 44, 18, 1, WHITE, 'transform="skewX(-20)"') + ln('M-12 -12h22M-8 -6h16', col, 3)
-
-
-def house():
-    """친구들이 모여 사는 큰 집: 네 층, 방 열여섯 칸"""
-    pg = Page('#8f6d50'); V, T_ = 416, 14
-    def row(j, widths): x = T_; out = []; free = PW - T_ * (len(widths) + 1); s = sum(widths); return [(out.append((x, w * free / s)), x := x + w * free / s + T_) and out[-1] for w in widths]
-    jam = lambda *cs: [(jar(q), -45 + i * 30, .72) for i, q in enumerate(cs)]
-    line = lambda seed, w=130: [(books(w, seed, 52), 0, 1)]
-    # 4층: 별 보는 다락, 짐 다락, 잠자는 방, 비행기 방
-    (a, wa), (b, wb), (d, wd), (e, we) = row(0, [600, 560, 760, 530])
-    y = 12
-    r = Room(pg, a, y, wa, '#aebfca', 'dot', '#c9ab86', '#dfe5e2')
-    r.wall(window(170, 150, '#6f86a0', LAV, ''.join(c(x, yy, 3.5, '#f4e6b8') for x, yy in ((-60, -50), (-20, -30), (30, -56), (62, -20), (-44, -4), (18, -12))) + g(moon(), 44, -36, .5)), 300, 118)
-    r.wall(lights(wa - 30, 20), 15, 10); r.wall(picture(96, 74, g(star(), 0, 0, .55), NAVY, '#e6e3f0'), 92, 90); r.wall(picture(76, 90, g(moon(), 0, 0, .7), WOOD, '#7d8fa6'), 500, 96); r.wall(plank(130, [(books(60, 11, 44), -30, 1), (globe(), 38, .62)]), 90, 208); r.wall(plank(120, [(jar(LAV), -38, .8), (plant(1), 0, .62), (jar(BLUE), 38, .8)]), 500, 210)
-    r.back(desk(170, 74), 96, 1.1); r.back(sheet_(BLUE), 60, 1.1, 88); r.back(brushes(), 130, .8, 88); r.back(shelf(120, [line(3, 100), [(gift(LAV), -24, .8), (fishbowl(), 24, .8)], line(4, 100)], NAVY, 64), wa - 78, 1.05)
-    r.mid(telescope(), 330, 1.5); r.who(pal(owl, wear='scarf', col=CORAL, hat='night', hatcol=NAVY), 238, 52); r.who(pal(cat, wear='shirt', col=MUST, hold=sheet_(CORAL), hk=.8), 420, 60); r.front(rug(200, 18, NAVY, '#dfe5ee'), 330, 1); r.front(trunk(), 60, .9); r.front(books(60, 8, 40), 150, 1, 90); r.bits(1, 6, [g(star(), 0, 0, .5), crayon(MUST), crayon(CORAL)])
-    r = Room(pg, b, y, wb, '#ddc9ab', 'plank', '#b99672', '#c9ab86')
-    r.wall(bunting(wb - 20, 2, 18), 10, 14); r.wall(window(104, 104, cur=MUST), wb / 2, 116); r.wall(kite(LAV), 86, 96, 1.1, 18); r.wall(picture(84, 66, g(boat(), 0, 6, .55)), wb - 90, 92); r.wall(plank(150, [(suitcase(CORAL), -40, .8), (hat_box(), 34, 1)]), wb - 98, 206)
-    r.back(boxes(), 80, 1.6); r.back(trunk(BLUE), 226, 1.3); r.back(teddy(), 226, 1, 84); r.back(suitcase(MUST), 330, 1.3); r.back(suitcase(GREEN), 326, 1, 66); r.back(lamp(150, PINK), 396, 1.1); r.back(coats(), wb - 66, 1.2)
-    r.who(pal(mouse, wear='scarf', col=GREEN, hold=gift(CORAL), hk=.7), 158, 58); r.who(pal(squirrel, wear='shirt', col=BLUE, hat='straw', hatcol=CORAL), 420, 60); r.front(rocker(), 290, 1); r.front(boxes(), 42, .9); r.front(drum(BLUE), 350, .8); r.front(gift(MINT, CORAL), wb - 40, 1); r.bits(2, 7, [ball(), blocks(3), g(cap('beret', LAV)), shoes(BLUE)])
-    r = Room(pg, d, y, wd, '#e6d3da', 'sprig', '#d9bd96')
-    r.wall(bunting(260, 5, 16), 10, 12); r.wall(window(130, 112, '#b9cbdc', LAV, g(moon(), 28, -26, .4)), 390, 112); r.wall(picture(80, 64, g(sheep(), 0, 22, .42)), 90, 92); r.wall(picture(62, 78, g(plant(3), 0, 26, .6), CORAL), 176, 100); r.wall(plank(140, [(teddy(), -42, .62), (books(50, 21, 40), 8, 1), (teddy('#b9b4ac'), 52, .55)]), 560, 116); r.wall(wallclock(LAV), 690, 78, 1.1); r.wall(picture(70, 56, g(whale(), 0, 0, .5), BLUE), 288, 96, .9)
-    r.back(bed(228, pal(rabbit, 1), LAV), 128, 1.15); r.back(nightstand(), 292, 1.1); r.back(bed(228, pal(bear, 1, hat='night', hatcol=BLUE), BLUE), 470, 1.15); r.back(nightstand(CORAL), 634, 1.1); r.back(wardrobe(), wd - 62, 1.1)
-    r.pg.faces += [(r.x + 30, r.y + 150, r.x + 140, r.y + 320), (r.x + 370, r.y + 170, r.x + 490, r.y + 320)]
-    r.mid(rug(190, 16, PINK), 300, 1, 14); r.front(cradle(), 90, 1.05); r.who(pal(pig, wear='shirt', col=MINT, hat='night', hatcol=PINK, hold=mug(CORAL), hk=.9), 312, 64); r.front(shoes(PINK), 206, 1); r.front(shoes(NAVY), 420, 1); r.front(toytrain(), 520, .9); r.front(blocks(4), 660, .9); r.bits(3, 6, [g(star(), 0, 0, .5), sock_(CORAL), sock_(BLUE)])
-    r = Room(pg, e, y, we, '#cfe0dc', 'stripe', '#cfb08a')
-    r.wall(plane(CORAL), 110, 70, 1.4, -8); r.wall(plane(BLUE), 300, 50, 1.1, 10); r.wall(cloud(), 200, 90, .7); r.wall(cloud(), 420, 86, .8); r.wall(plank(170, [(plane(LAV), -46, .8), (toytrain(2), 22, .8)]), 110, 176); r.wall(picture(110, 80, g(skyballoon('', CORAL), 0, 34, .3)), 420, 160)
-    r.back(desk(180, 76, PALE), 110, 1.15); r.back(plane(GREEN), 80, 1.1, 108); r.back(paints(), 152, .9, 90); r.back(shelf(150, [[(blocks(1), 0, .62)], line(31, 120), [(toytrain(2), -26, .8)]], BLUE, 66), we - 90, 1.05)
-    r.who(pal(dog, wear='shirt', col=CORAL, hold=plane(MUST), hk=.8), 236, 52); r.who(pal(penguin, wear='scarf', col=MUST), 346, 62); r.front(boxes(), 60, 1); r.front(ladder(60, 30), 140, .9, 80); r.front(balloons(5, 1), we - 40, 1.1); r.bits(4, 7, [crayon(BLUE), sheet_(GREEN), crayon(GREEN), thread(CORAL)])
-    # 3층: 도서실, 음악실, 그림방, 놀이방
-    y += V
-    (a, wa), (b, wb), (d, wd), (e, we) = row(1, [700, 600, 540, 660])
-    r = Room(pg, a, y, wa, '#d9dcc4', 'stripe', '#b99672', '#c9ab86')
-    r.back(shelf(190, [line(i, 168) for i in (41, 42, 43, 44)], WOOD, 66), 106, 1.06); r.back(shelf(190, [line(51, 168), [(books(90, 52, 52), -36, 1), (globe(), 48, .7)], line(53, 168), [(books(70, 54, 52), 42, 1), (plant(2), -44, .75)]], WOOD, 66), 316, 1.06); r.back(ladder(250, 44), 214, 1)
-    r.wall(window(120, 120, cur=GREEN), 520, 120); r.wall(picture(64, 80, g(fox(), 0, 28, .5), MUST), 640, 90); r.wall(picture(60, 50, g(plant(0), 0, 18, .45)), 640, 170); r.back(armchair(GREEN), 560, 1.2); r.back(lamp(160, CORAL), 652, 1.12)
-    r.who(pal(fox, wear='scarf', col=BLUE, hold=book(CORAL), hk=.72), 560, 14, 1.12); r.who(pal(mouse, wear='shirt', col=CORAL, hold=books(44, 61, 40), hk=.9), 214, -76, .85); r.who(pal(goat, wear='shirt', col=NAVY, hold=book(BLUE), hk=.72), 412, 56)
-    r.mid(rug(250, 18, GREEN), 540, 1, 18); r.front(books(110, 62, 46), 90, 1); r.front(stool(), 480, .9); r.front(mug(MUST), 480, .9); r.front(table(90, 40), 640, 1); r.front(teapot(BLUE), 640, .7); r.front(book(MUST), 300, .8, 80); r.bits(5, 6, [book(LAV), sheet_(CORAL), book(GREEN)], k=(.4, .52))
-    r = Room(pg, b, y, wb, '#ead6bd', 'dot', '#c69f7a')
-    r.wall(bunting(wb - 20, 1, 16), 10, 12); r.wall(notes(), 330, 110, 1.2); r.wall(picture(74, 92, g(guitar(), 0, 36, .5), CORAL), 486, 108); r.wall(trumpet(), 560, 90, .9, -20); r.wall(trumpet(), 556, 150, .8, 160); r.wall(plank(100, [(books(80, 71, 36), 0, 1)]), 266, 176)
-    r.back(piano(), 122, 1.3); r.back(plant(3), 70, .8, 166); r.back(jar(LAV), 180, .7, 166); r.back(cello(), 296, 1.2); r.back(stand(), 372, 1.2); r.back(guitar(), wb - 50, 1.15); r.mid(stool(CORAL, 38), 120, 1.1)
-    r.who(pal(rabbit, wear='bow', col=CORAL), 216, 54); r.who(pal(bear, wear='bow', col=NAVY, hold=trumpet(), hk=.8, up=14), 414, 56); r.front(drum(), 508, 1.1); r.who(pal(frog, wear='shirt', col=MUST), 508, 40, 1.05); r.front(drum(LAV), 566, .85); r.front(stand(), 300, .95); r.front(xylo(), 60, 1.1); r.bits(6, 6, [note(CORAL), note(BLUE), sheet_(NAVY)], k=(.5, .7))
-    r = Room(pg, d, y, wd, '#f0e4cc', 'plank', '#cdb08b')
-    r.wall(window(120, 116, cur=BLUE), 270, 112); r.wall(picture(78, 62, g(flower(4, 10), 0, 18, .6), CORAL), 70, 72); r.wall(picture(62, 78, g(cat(), 0, 26, .46), BLUE), 158, 88); r.wall(picture(74, 58, g(fish(BLUE, NAVY), 0, 0, .6)), 74, 146); r.wall(picture(66, 80, g(tree(0, 0, 1, GREEN, LEAF), 0, 34, .4), MUST), 398, 86); r.wall(picture(74, 58, g(apple(), 0, 0, .5), LAV), 480, 72); r.wall(plank(110, [(paints(), 0, 1)]), 480, 168)
-    r.back(easel(g(house_mini(), 0, -60, .5)), 80, 1.35); r.back(easel(g(flower(0, 14), 0, -66, .75), WOOD), 370, 1.35); r.back(counter(110, CORAL), wd - 66, 1.05); r.back(brushes(), wd - 96, 1, 96); r.back(plant(5), wd - 36, .9, 96)
-    r.who(pal(cat, wear='apron', col=BLUE, hat='beret', hatcol=CORAL, hold=brushes(), hk=.6), 180, 54); r.who(pal(hen, hat='beret', hatcol=BLUE), 460, 58); r.mid(stool(), 274, 1.1); r.mid(brushes(), 274, .8, -50); r.front(easel(g(star(), 0, -90, .55)), 300, .9); r.front(paints(), 60, 1.2); r.front(tub_(60, MUST), 392, .9); r.bits(7, 9, [crayon(CORAL), crayon(BLUE), sheet_(MUST), crayon(GREEN), splat(PINK), splat(BLUE)])
-    r = Room(pg, e, y, we, '#cfdcc3', 'sprig', '#d9bd96')
-    r.wall(bunting(we - 20, 3, 16), 10, 12); r.wall(window(116, 108, cur=CORAL), 330, 112); r.wall(plank(150, [(teddy(), -48, .7), (ball(), 0, .5), (teddy('#d9c3a5'), 46, .7)]), 120, 120); r.wall(plank(130, [(blocks(5), 0, .7)]), 560, 110); r.wall(kite(BLUE), 448, 80, .8, -14); r.wall(picture(60, 50, g(clown(), 0, 0, .5), CORAL), 222, 92)
-    r.back(dollhouse(), 92, 1.5); r.back(tent(LAV), 280, 1.15); r.back(shelf(160, [[(blocks(2), -30, .6), (drum(MUST), 42, .7)], line(81, 138), [(ball(), -44, .6), (toytrain(2), 12, .8)]], CORAL, 66), we - 96, 1.05)
-    r.pg.faces.append((r.x + 240, r.y + 210, r.x + 320, r.y + 320)); r.back(pal(mouse), 280, .72)
-    r.who(pal(sheep, wear='bow', col=LAV, hold=teddy(), hk=.6), 180, 56); r.who(pal(squirrel, wear='shirt', col=GREEN, hold=blocks(), hk=.5), 430, 54); r.front(toytrain(4), 270, 1.05); r.front(rocker(), 500, 1.1); r.front(blocks(6), 50, 1.1); r.front(ball(), 596, .8); r.front(teddy('#b9b4ac'), 636, .95); r.bits(8, 8, [blocks(1), g(star(), 0, 0, .5), ball(), crayon(LAV)], k=(.35, .5))
-    # 2층: 부엌, 잔치 방, 목욕탕
-    y += V
-    (a, wa), (b, wb), (d, wd) = row(2, [860, 900, 660])
-    r = Room(pg, a, y, wa, '#dfe8dc', 'tile', '#d3b48c')
-    r.wall(plank(200, [(plates(), -76, .9), (mug(CORAL), -34, .9), (mug(MUST), -2, .9), (mug(BLUE), 30, .9), (teapot(LAV), 76, .72)]), 128, 82); r.wall(plank(200, [(j, x, k) for j, x, k in jam(CORAL, MUST, GREEN, LAV)] + [(bottle(GREEN), 76, .8)]), 128, 164); r.wall(window(130, 112, cur=MUST), 420, 104); r.wall(rail(), 640, 60, 1.1); r.wall(plank(170, [(jar(PINK), -62, .8), (jar(BLUE), -28, .8), (bowl(CORAL), 18, .9), (plates(), 64, .8)]), 762, 156)
-    r.back(counter(196), 110, 1.12); r.back(sinktap(), 70, 1.1, 104); r.back(plates(), 150, .9, 104); r.back(stove(), 300, 1.25); r.back(kettle(), 268, .95, 124); r.back(pan(), 334, .9, 124); r.back(counter(170, CORAL), 470, 1.12); r.back(cake(), 440, .9, 104); r.back(hamper([loaf(), bun(), loaf()]), 520, .8, 104); r.back(fridge(), 622, 1.25); r.back(shelf(150, [jam(CORAL, MUST, BLUE, GREEN), [(pan(BLUE), -30, .8), (bowl(MUST), 36, .8)], [(sack(), -38, .8), (crate(apple, 4), 30, .55)]], PALE, 68), wa - 84, 1.0)
-    r.who(pal(bear, wear='apron', col=CORAL, hat='chef', hold=bowl(WHITE), hk=.9), 196, 52); r.who(pal(pig, wear='apron', col=BLUE, hat='chef', hold=pie(), hk=.7), 392, 52); r.who(pal(rabbit, wear='apron', col=MUST, hold=cupcake(), hk=.9), 700, 60); r.front(table(210, 56, PALE, lite(CORAL, .3)), 540, 1.05); r.front(loaf(), 480, .9); [pg.put(s, r.x + x, r.y + r.WALL + 6, k) for s, x, k in ((cupcake(), 470, .9), (cupcake(MINT), 500, .9), (cupcake(MUST), 530, .9), (pie(), 582, .9), (bowl(BLUE), 626, .8))]
-    r.front(sack(), 40, 1); r.front(crate(strawberry, 5, PALE, .42), 122, 1); r.front(crate(carrot, 5, WOOD, .42), 290, 1); r.front(hamper([g(egg()), g(egg()), g(egg())]), 806, .95); r.bits(9, 6, [g(apple(), 0, 0, .8), egg(), g(strawberry(), 0, 0, .8)], k=(.35, .45))
-    r = Room(pg, b, y, wb, '#f0dcc6', 'dot', '#c69f7a')
-    r.wall(bunting(wb / 2 - 10, 0, 30), 10, 10); r.wall(bunting(wb / 2 - 10, 4, 30), wb / 2, 10); r.wall(pendant(20, CORAL), 250, 0); r.wall(pendant(20, BLUE), 640, 0); r.wall(window(120, 104, cur=PINK), 110, 116); r.wall(picture(110, 84, g(bear(), -18, 32, .5) + g(rabbit(), 22, 34, .42), MUST), 380, 122); r.wall(window(120, 104, cur=PINK), 800, 116); r.wall(picture(76, 60, g(cake(), 0, 22, .6)), 520, 106); r.wall(balloons(5, 2), 222, 260, 1.1); r.wall(balloons(5, 4), 690, 266, 1.1)
-    r.back(gift(CORAL), 60, 1.2); r.back(gift(BLUE, MUST), 110, 1); r.back(plant(5, BLUE), 850, 1.2); r.back(gift(MUST, CORAL), 796, 1.2)
-    for i, (k, col, h) in enumerate([(fox, GREEN, 'party'), (polarbear, CORAL, 'party'), (cow, BLUE, 'party'), (dog, MUST, 'party'), (goat, LAV, 'party'), (rabbit, CORAL, 'party')]): r.who(pal(k, wear='shirt', col=col, hat=h, hatcol=BRIGHT[(i + 3) % 8]), 196 + i * 104, 22, 1.12)
-    r.mid(table(620, 60, WOOD, lite(MUST, .45)), 456, 1.1, 14)
-    for i, (s, k) in enumerate(((mug(CORAL), .8), (plates(), .8), (cupcake(), .9), (bowl(BLUE), .8), (pie(), .85), (cake(), 1), (teapot(MINT), .75), (cupcake(MUST), .9), (plates(), .8), (hamper([bun(), bun(), bun()]), .62), (mug(LAV), .8))): pg.put(s, r.x + 152 + i * 61, r.y + r.WALL - 14, k)
-    r.who(pal(mouse, wear='apron', col=CORAL, hold=cake(), hk=.5), 60, 66, 1.05); r.front(chair(), 180, 1); r.front(gift(LAV), 300, .95); r.front(gift(GREEN), 350, .75); r.who(pal(cat, wear='bow', col=MUST, hold=gift(PINK), hk=.6), 846, 66, 1.05); r.front(drum(), 560, .75); r.front(ball(), 640, .7); r.front(chair(s=-1), 740, 1); r.bits(10, 12, [g(star(), 0, 0, .4), c(0, 0, 9, CORAL), c(0, 0, 9, BLUE), rr(-9, -4, 18, 8, 2, MUST), rr(-9, -4, 18, 8, 2, GREEN)], k=(.6, .9))
-    r = Room(pg, d, y, wd, '#cfe1e6', 'tile', '#e0dccf')
-    r.wall(mirror(70, 90), 92, 110, 1.05); r.wall(window(100, 96, cur=MINT), 300, 100); r.wall(plank(150, [(bottle(LAV), -54, .8), (bottle(MINT), -26, .8), (rolls(), 24, 1)]), 470, 100); r.wall(towels(), 470, 150, 1.05); r.wall(picture(64, 52, g(whale(), 0, 0, .5), CORAL), 194, 84); r.wall(bubbles(), 370, 120)
-    r.back(counter(130, BLUE), 92, 1.05); r.back(sinktap(), 92, 1, 98); r.back(mug(CORAL), 44, .8, 98); r.back(washer(), 206, 1.15); r.back(hamper([g(sock()), g(sock(CORAL)), g(sock(MUST))]), 206, .9, 106); r.back(washer(), wd - 62, 1.15); r.back(folded(), wd - 62, 1, 108)
-    r.mid(bath(g(pal(pig, hat='bow', hatcol=CORAL), -18, -16, .95)), 400, 1.35, 6); pg.faces.append((r.x + 330, r.y + 170, r.x + 420, r.y + 270))
-    r.who(pal(dog, wear='scarf', col=BLUE, hold=folded(), hk=.7), 552, 60); r.who(pal(squirrel, wear='apron', col=CORAL, hold=towel_(MUST), hk=.8), 142, 62); r.front(rug(130, 15, BLUE), 300, 1); r.front(stool(BLUE, 34), 238, 1); r.front(tub_(70, PINK), 60, 1); r.front(boots(MUST), 620, .9); r.bits(11, 9, [bub(16), bub(11), bub(8)], k=(.8, 1.2))
-    # 1층: 꽃집, 바느질 방, 창고, 현관
-    y += V
-    (a, wa), (b, wb), (d, wd), (e, we) = row(3, [660, 610, 640, 540])
-    r = Room(pg, a, y, wa, '#e2ead6', 'plank', '#c9bda6')
-    for i, x in enumerate((60, 210, 420, 590)): r.wall(hanging(36, i), x, 0, 1.1)
-    r.wall(window(150, 120, cur=GREEN), 318, 128); r.back(shelf(180, [[(plant(i), -56 + i * 37, .62) for i in (0, 1, 3, 2)], [(plant(i), -56 + j * 37, .62) for j, i in enumerate((4, 3, 0, 1))], [(pot(CORAL), -50, 1), (pot(BLUE), 0, 1), (pot(MUST), 50, 1)]], PALE, 74), 104, 1.05); r.back(desk(190, 74, GREEN), 330, 1.1); r.back(plant(3, BLUE), 270, 1, 88); r.back(plant(4, MUST), 326, 1, 88); r.back(plant(0), 386, .9, 88); r.back(plant(5, LAV), 474, 1.5); r.back(shelf(150, [[(plant(i), -44 + j * 44, .62) for j, i in enumerate((2, 4, 3))], [(plant(i), -44 + j * 44, .62) for j, i in enumerate((1, 3, 0))], [(sack(), -34, .8), (tub_(60, BLUE), 34, .9)]], WOOD, 74), wa - 90, 1.05)
-    r.who(pal(sheep, wear='apron', col=GREEN, hat='straw', hatcol=CORAL, hold=g(flower(0, 24), 0, 10), hk=.8), 208, 60); r.who(pal(bear, wear='apron', col=BLUE, hold=plant(3), hk=.75), 440, 60)
-    for i, (k, q, x) in enumerate(((3, CORAL, 40), (4, BLUE, 100), (2, MUST, 152), (3, LAV, 296), (0, CORAL, 350), (4, GREEN, 530), (3, MUST, 582), (1, BLUE, 632))): r.front(plant(k, q), x, .95)
-    r.bits(12, 10, [petal(CORAL), petal(LEAF), petal(MUST), petal(GREEN)], k=(.9, 1.2))
-    r = Room(pg, b, y, wb, '#e3dcea', 'stripe', '#d3b48c')
-    r.wall(plank(230, [(thread(BRIGHT[i]), -98 + i * 28, 1) for i in range(8)]), 134, 70); r.wall(plank(230, [(folded(), -70, .8), (jar(MUST), -10, .75), (folded(), 50, .8), (jar(CORAL), 98, .75)]), 134, 142); r.wall(window(110, 104, cur=LAV), 350, 110); r.wall(washing(180, 3), 418, 40, .9); r.wall(picture(60, 74, g(shirt(CORAL), 0, -22, .8)), 566, 170)
-    r.back(desk(210, 74), 130, 1.12); r.back(sewing(), 90, 1.15, 90); r.back(folded(), 190, .8, 90); r.back(mannequin(), 290, 1.25); r.back(shelf(130, [[(folded(), 0, .8)], [(folded(), -4, .8)], [(hamper([thread(CORAL), thread(BLUE), thread(MUST)]), 0, .8)]], CORAL, 62), 384, 1.05); r.back(armchair(LAV), 506, 1.2)
-    r.who(pal(rabbit, wear='shirt', col=GREEN, hold=shirt(CORAL), hk=.55, up=6), 506, 16, 1.1); r.who(pal(cat, wear='apron', col=MUST, hold=thread(CORAL), hk=1), 226, 60); r.front(hamper([thread(CORAL), thread(GREEN), thread(LAV)]), 50, 1); r.front(rug(180, 16, MUST), 430, 1); r.front(folded(), 340, 1); r.front(stool(BLUE, 30), 584, 1); r.bits(13, 9, [thread(BLUE), button(CORAL), button(MUST), button(BLUE), thread(GREEN)], k=(.7, .95))
-    r = Room(pg, d, y, wd, '#d8cdbb', 'brick', '#bfae94', '#c3b69e')
-    r.back(shelf(210, [jam(CORAL, MUST, GREEN, LAV) + [(jar(BLUE), 75, .72), (jar(PINK), -75, .72)], [(bottle(GREEN), -80 + i * 24, .8) for i in range(4)] + [(cheese(), 30, .62), (cheese(), 74, .55)], [(crate(apple, 4), -44, .72), (crate(eggplant, 4), 48, .72)], [(sack(), -60, .85), (g(pumpkin(), 0, -28, .8), 0, 1), (g(pumpkin(), 0, -26, .7), 58, 1)]], WOOD, 68), 116, 1.02); r.wall(garlic(), 260, 30); r.wall(garlic(), 300, 24); r.wall(garlic(), 340, 34); r.wall(plank(150, jam(MUST, CORAL, LAV, MINT)), 400, 130); r.back(barrel_(), 270, 1.4); r.back(barrel_(), 344, 1.4); r.back(barrel_(), 308, 1.2, 74); r.back(stairs(200, 230, 9), wd - 206, 1.06)
-    r.who(pal(squirrel, wear='scarf', col=CORAL, hold=jar(MUST), hk=.8), 226, 62); r.who(pal(mouse, wear='shirt', col=BLUE, hold=cheese(), hk=.5), 390, 62); r.who(pal(goat, wear='apron', col=GREEN, hold=crate(carrot, 4), hk=.42), 540, 66, 1.1); r.front(crate(cabbage, 4, PALE, .5), 66, 1.05); r.front(crate(corn, 5, WOOD, .5), 306, .95); r.front(sack(), 460, 1); r.front(g(pumpkin(), 0, -30), 616, 1); r.bits(14, 6, [g(carrot(), 0, 0, .7, 70), apple(), g(corn(), 0, 0, .7, 80)], k=(.4, .5))
-    r = Room(pg, e, y, we, '#e9dcb9', 'sprig', '#c9ab86')
-    r.wall(picture(70, 86, g(bear(), 0, 30, .5), CORAL), 70, 90); r.wall(picture(64, 52, g(boat(), 0, 6, .5), BLUE), 150, 76); r.wall(wallclock(GREEN), 150, 146, .9); r.back(frontdoor(), 268, 1.12); r.back(coats(), 82, 1.25); r.back(umbstand(), 166, 1.15); r.back(shelf(130, [[(shoes(CORAL), -28, .9), (shoes(BLUE), 30, .9)], [(boots(GREEN), -28, .85), (boots(MUST), 32, .85)], [(shoes(LAV), -28, .9), (boots(CORAL), 32, .85)]], PALE, 52), we - 80, 1.1); r.wall(plank(120, [(g(cap('straw', CORAL)), -28, .9), (g(cap('cap', BLUE)), 32, 1)]), we - 80, 96)
-    r.who(pal(frog, wear='scarf', col=CORAL, hat='straw', hatcol=GREEN), 352, 60); r.who(pal(cow, wear='shirt', col=CORAL, hold=hamper([apple(), apple(), apple()]), hk=.62), 204, 62); r.front(rug(150, 15, CORAL), 270, 1); r.front(suitcase(BLUE), 62, 1); r.front(boots(BLUE), 128, 1); r.front(plant(5), 494, 1.2); r.front(shoes(MUST), 420, 1); r.bits(15, 6, [petal(LEAF), petal(MUST), sheet_(BLUE)], k=(.8, 1))
-    beams(pg)
-    return pg
 
 
 def beams(pg):
@@ -201,21 +110,110 @@ def fill(pg, seed, n, arts, box, k=(.5, .7), gap=44, off=None, turn=20):
 
 class Yard:
     """앞뒤가 깊은 바닥: 아래에 있는 것일수록 앞에 온다"""
-    def __init__(self, pg): self.pg, self.all = pg, []; pg.floor = []
+    def __init__(self, pg): self.pg, self.all, self.pals = pg, [], []; pg.floor = []
     def put(self, s, x, y, k=1.2, rot=0): self.all.append((y, len(self.all), lambda: self.pg.put(s, x, y, k, rot), (x, y)))
     def on(self, s, x, y, up, k=1): self.all.append((y + .5, len(self.all), lambda: self.pg.put(s, x, y - up, k), None))
-    def who(self, s, x, y, k=1.2, up=0, **o): self.all.append((y, len(self.all), lambda: self.pg.friend(s, x, y - up, k, **o), (x, y)))
+    def who(self, s, x, y, k=1.2, up=0, **o): self.pals.append((x, y - up, k)); self.all.append((y, len(self.all), lambda: self.pg.friend(s, x, y - up, k, **o), (x, y)))
     def more(self, seed, n, arts, box, gap=92, k=(.9, 1.15), off=None):
         """비어 있는 곳을 찾아 작은 살림살이를 더 놓는다. 뒤에 있는 친구의 얼굴은 피한다"""
         r = random.Random(seed); at = [v[3] for v in self.all if v[3]]; x0, y0, x1, y1 = box; i = 0
         for _ in range(n * 60):
             if i == n: break
             x, y = r.uniform(x0, x1), r.uniform(y0, y1)
+            if any(abs(x - a) < 46 * v + 34 * k[1] and b < y < b - 44 * v + 150 * k[1] for a, b, v in self.pals): continue
             if (off and off(x, y)) or any(((x - a) / 1.15) ** 2 + ((y - b) * (1 if y < b else .82)) ** 2 < gap ** 2 for a, b in at): continue
             at.append((x, y)); self.put(arts[i % len(arts)], x, y, r.uniform(*k)); i += 1
+    def stuff(self, seed, arts, box, off=None, n=90):
+        """큰 것을 드문드문 놓은 다음 작은 것으로 사이를 채운다"""
+        self.more(seed, 24, arts, box, 132, (1.25, 1.6), off); self.more(seed + 50, n, arts[::-1], box, 88, (.85, 1.1), off)
     def done(self):
         self.pg.items += self.pg.floor
         for _, _, f, _ in sorted(self.all, key=lambda v: v[:2]): f()
+
+
+class Cast:
+    """친구를 골고루 부른다. 옷과 모자는 씨앗에 따라 정해진다"""
+    def __init__(self, seed, only=None, hats=.35):
+        self.r, self.pool, self.only, self.hats = random.Random(seed), [], only or [k for k in FUR if k is not hen], hats
+    def __call__(self, hold='', hk=.72, kind=None, **o):
+        r = self.r
+        if not self.pool: self.pool = self.only[:]; r.shuffle(self.pool)
+        if kind is None: kind = self.pool.pop()
+        elif kind in self.pool: self.pool.remove(kind)
+        q = r.choice([v for v in (CORAL, BLUE, GREEN, MUST, LAV, NAVY, MINT) if v != FUR[kind]]); w = dict(wear=r.choice(['shirt', 'apron', 'scarf', 'shirt', 'bow']), col=q)
+        if r.random() < self.hats: w |= dict(hat=r.choice(['straw', 'beret', 'cap']), hatcol=r.choice([v for v in (CORAL, BLUE, GREEN, MUST) if v != q]))
+        return pal(kind, hold=hold, hk=hk, **{**w, **o})
+
+
+STOCK = dict(jars=([jar(q) for q in BRIGHT[:7]], .78, 31), bottles=([bottle(q) for q in (GREEN, CORAL, MUST, BLUE, LAV)], .8, 25), bread=([loaf(), bun(), loaf(), bun(), pie()], .72, 47), cakes=([cupcake(q) for q in (PINK, MINT, MUST, LAV)] + [pie()], .82, 38),
+             toys=([teddy(), ball(), blocks(1), drum(CORAL), toytrain(2), teddy('#b9b4ac'), drum(BLUE), blocks(4)], .56, 52), pots=([plant(i, BRIGHT[i]) for i in range(5)], .56, 38), empty=([pot(q) for q in (CORAL, MUST, BLUE, '#c98f6c')], .85, 40), vases=([vase(q, i) for i, q in enumerate((BLUE, CORAL, WHITE, GREEN, MUST, LAV, NAVY))], .62, 38),
+             linen=([folded(), g(rolls(), 0, 0, .8), folded()], .75, 52), dishes=([plates(), bowl(CORAL), mug(BLUE), teapot(MUST), bowl(GREEN), mug(CORAL), teapot(LAV)], .72, 47), veg=([crate(k, 4) for k in (apple, carrot, corn, cabbage, eggplant)], .48, 60), parcels=([parcel(), parcel(tie=BLUE), parcel('#c39a6e', GREEN), parcel(w=40, h=30)], .78, 45), clocks=([tableclock(q) for q in (CORAL, BLUE, GREEN, LAV)] + [gearf(MUST, 18)], .82, 44),
+             paints=([paintpot(q) for q in BRIGHT[:7]], .85, 32), gifts=([gift(q) for q in (CORAL, BLUE, MUST, GREEN)], .72, 48), gems=([gem(BLUE), crystal(LAV), ammonite(), gem(CORAL), crystal(MINT)], .8, 44), parts=([gearf(MUST), gearf(STEEL, 16), toolbox(BLUE), gearf(CORAL, 18), jar(MUST), toolbox(GREEN)], .68, 48), music=([drum(MUST), trumpet_(), violin(), drum(BLUE), g(bell(), 0, -28, .8)], .5, 48), sweets=([jar(q, lid=k) for q, k in ((PINK, BLUE), (MINT, CORAL), (MUST, GREEN), (LAV, MUST))], .8, 31), thread=([thread(q) for q in BRIGHT[:8]], 1, 23), sea=([pearl(), jar(BLUE), fan(PINK), jar(MINT), coral(CORAL), vase(MUST, 1)], .55, 42), maps=([g(rr(-26, -12, 52, 12, 6, CREAM) + c(-26, -6, 6, PALE), 0, 0), g(globe(), 0, 0, .9), jar(MUST)], .75, 50))
+def goods(kind, w, seed=0):
+    """선반 한 칸을 채운 물건들"""
+    if kind == 'books': return [(books(w, seed, 52), 0, 1)]
+    arts, k, step = STOCK[kind]; n = max(1, int(w // step)); r = random.Random(seed); at = r.randrange(len(arts)); return [(arts[(at + i) % len(arts)], (i - (n - 1) / 2) * w / n, k) for i in range(n)]
+def rack(w, kinds, seed=0, col=WOOD, gap=68): return shelf(w, [goods(k, w - 24, seed * 10 + i) for i, k in enumerate(kinds)], col, gap)
+def ledge(w, kind, seed=0, col=WOOD): return plank(w, goods(kind, w - 10, seed), col)
+
+
+def hall(wall, kind, floor, F, lay='plank', base=WHITE):
+    """벽과 바닥뿐인 큰 방. F는 벽이 끝나는 높이"""
+    pg = Page(floor); d = deep(floor, .94); r = random.Random(F); pg.under(paper(kind, 0, 0, PW, F, wall) + rr(0, F - 20, PW, 22, 0, base) + rr(0, F, PW, PH - F, 0, floor))
+    if lay == 'plank': pg.under(ln(''.join(f'M0 {y}H{PW}' for y in range(F + 36, PH, 44)) + ''.join(f'M{(j * 331 + i * 260) % PW} {F + 36 + j * 44}v44' for j in range(-1, (PH - F) // 44 + 1) for i in range(10)), d, 3.5))
+    if lay == 'tile': pg.under(''.join(rr(i * 104 + (j % 2) * 52 - 52, F + 8 + j * 52, 52, 52, 0, d) for j in range((PH - F) // 52 + 1) for i in range(26)))
+    if lay == 'stone': pg.under(''.join(rr(i * 92 - (j % 2) * 40 + r.randint(-6, 6), F + 14 + j * 44, r.randint(66, 84), 36, 11, r.choice([d, deep(floor, .97), lite(floor, .3)])) for j in range((PH - F) // 44 + 1) for i in range(29)))
+    pg.floor = []; return pg
+def rafters(pg, h=44, posts=(), col=WOOD, foot=0):
+    """천장 들보와 기둥"""
+    for x in posts: pg.put(rr(-19, 0, 38, foot, 0, deep(col, .95)) + p(f'M-19 {h + 96}L-90 {h}H-54L-19 {h + 50}ZM19 {h + 96}L90 {h}H54L19 {h + 50}Z', deep(col, .9)), x, 0)
+    pg.put(rr(0, 0, PW, h, 0, col) + ln(f'M0 {h - 10}H{PW}', deep(col), 5) + ln(f'M0 12H{PW}', lite(col, .2), 4), 0, 0)
+def hang(pg, arts, y=0, x0=60, x1=PW - 60, k=1.1, skip=()):
+    """천장에 나란히 매단다"""
+    n = len(arts)
+    for i, s in enumerate(arts):
+        x = x0 + (x1 - x0) * i / max(n - 1, 1)
+        if s and not any(a < x < b for a, b in skip): pg.put(s, x, y, k)
+def bench_(Y, cast, x, y, w, holds, arts, col=WOOD, cloth=None, k=1.2, dy=56, step=50):
+    """긴 책상 뒤에 친구들이 앉는다. 책상 위 물건은 얼굴 앞을 비켜 늘어놓는다"""
+    W_, n = w * k, len(holds); at = [x - W_ / 2 + W_ * (i + .5) / n for i in range(n)]
+    for a, h in zip(at, holds): Y.who(cast(h) if isinstance(h, str) else cast(**h), a, y - dy, 1.22)
+    Y.put(table(w, 74, col, cloth), x, y, k); m = int((W_ - 60) // step); j = 0
+    for i in range(m):
+        q = x - W_ / 2 + 30 + (W_ - 60) * (i + .5) / m
+        if min((abs(q - a) for a in at), default=99) > 52: s, kk = arts[j % len(arts)]; Y.on(s, q, y, 80 * k, kk); j += 1
+def stall(Y, cast, x, y, col, row, sign, k=1.25, kind=None, top=''):
+    """줄무늬 지붕 가게: 뒤에는 주인, 앞에는 물건"""
+    Y.put(booth(col, [], sign), x, y, k); Y.who(cast(kind=kind, wear='apron', hat=''), x, y + .2, .84 * k, up=50 * k); [Y.on(s, x + dx * k, y, 61 * k, kk * k) for s, dx, kk in row]
+    front = rr(-90, -60, 180, 60, 5, WOOD) + ln('M-88 -40H88M-88 -20H88', deep(WOOD), 3) + rr(-94, -65, 188, 10, 3, PALE) + rr(-34, -44, 68, 30, 5, WHITE) + sign; Y.all.append((y + .3, len(Y.all), lambda: Y.pg.put(front + top, x, y, k), None))
+class Stream:
+    """구불구불한 물길. near로 물 위인지 안다"""
+    def __init__(self, pts, w, col='#a5cad1', bank='#cbbd9b'):
+        self.w = w; q = [pts[0]] + pts + [pts[-1]]; self.at = []
+        for i in range(len(pts) - 1):
+            a, b, c_, d = q[i:i + 4]
+            for j in range(16): t0 = j / 16; self.at.append(tuple(.5 * (2 * b[m] + (c_[m] - a[m]) * t0 + (2 * a[m] - 5 * b[m] + 4 * c_[m] - d[m]) * t0 ** 2 + (3 * b[m] - a[m] - 3 * c_[m] + d[m]) * t0 ** 3) for m in (0, 1)))
+        self.at.append(pts[-1]); path = 'M' + 'L'.join(f'{x:.0f} {y:.0f}' for x, y in self.at); r = random.Random(w)
+        self.art = ln(path, bank, w + 34) + ln(path, deep(col, .95), w) + ln(path, col, w - 26) + ''.join(ln(f'M{x + r.uniform(-.34, .2) * w:.0f} {y + r.uniform(-.34, .34) * w:.0f}q12 -7 24 0t24 0', '#cfe3e6', 4) for x, y in self.at for _ in range(2))
+    def near(self, x, y, gap=40): return any((x - a) ** 2 + (y - b) ** 2 < (self.w / 2 + gap) ** 2 for a, b in self.at[::3])
+def land(sky, ground, F, clouds=(), hills=(), tufts=0, col=LEAF, off=None):
+    """바깥 풍경의 바탕"""
+    pg = Page(ground); pg.floor = []; r = random.Random(F); pg.under(rr(0, 0, PW, F + 20, 0, sky) + ''.join(g(cloud(k), x, y) for x, y, k in clouds))
+    for i, (y, h, q) in enumerate(hills): pg.under(p(f'M0 {F + 40}V{y}' + ''.join(f'Q{312 + j * 624} {y - h * (1 if (i + j) % 2 else -.35):.0f} {624 * (j + 1)} {y + (j * 37 + i * 19) % 24}' for j in range(4)) + f'V{F + 40}Z', q))
+    pg.under(rr(0, F, PW, PH - F, 0, ground))
+    for _ in range(tufts):
+        x, y = r.uniform(0, PW), r.uniform(F + 14, PH)
+        if not (off and off(x, y)): pg.under(tuft(round(x), round(y), col, .8 + .5 * r.random()))
+    return pg
+
+
+def tea(Y, cast, x, y, col=CORAL, shade=None, arts=None):
+    """둘이 마주 앉은 둥근 탁자"""
+    if shade: Y.put(parasol(shade), x, y - 8, 1.6)
+    for s in (-1, 1): Y.put(chair(s=-s), x + s * 112, y - 2, 1.05); Y.who(cast(mug(CORAL) if s < 0 else cupcake(), .85, up=8), x + s * 92, y, 1.15)
+    Y.put(cafe(col), x, y + 20, 1.25); a = arts or (teapot(BLUE), cupcake(MUST)); Y.on(a[0], x - 22, y + 20, 70, .6); Y.on(a[1], x + 24, y + 20, 70, .72)
+def side(s): return g(s, 46, 42)
+def face(pg, x, y, k=1.0, at=0, high=-72): pg.faces.append((x + (at - 34) * k, y + (high - 32) * k, x + (at + 34) * k, y + (high + 28) * k))
 
 
 def library():
@@ -379,4 +377,4 @@ def guitarist(): return pal(fox, wear='shirt', col=MUST, hat='straw', hatcol=COR
 def lunchmat(): return mat(170, 40, MUST) + g(lunch(), -30, -10, .8) + g(hamper([loaf(), apple(), loaf()]), 36, -10, .7)
 
 
-PLACES = dict(house=house, library=library, harbor=harbor)
+PLACES = dict(library=library, harbor=harbor)
