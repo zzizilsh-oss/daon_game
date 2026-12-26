@@ -1,14 +1,22 @@
 // 칠교 놀이: 일곱 조각을 손가락으로 옮기고, 톡 눌러 돌려서 그림을 맞춘다. 다 맞추면 둥근 그림으로 바뀌어 움직인다.
-// 한 번에 세 판: 두 개에서 네 개로 만드는 작은 모양, 몇 조각만 채워 넣는 모양, 일곱 조각을 모두 쓰는 모양.
+// 조각을 두 개에서 여섯 개만 쓰는 모양이 대부분이고, 마지막 판에는 가끔 일곱 조각 모양이 나온다.
 import { ART } from '../art.js';
-import { put, el, move, wiggle, wait, tween, fade, everyFrame, shuffle, settings, sound, say, line, nextTheme, touchable, adapt, seat, settle, view, rand, INK } from '../core.js';
+import { put, el, move, wiggle, wait, tween, fade, everyFrame, pick, shuffle, settings, sound, say, line, nextTheme, touchable, adapt, seat, settle, view, rand, INK } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
 import { SAY, tangramStart, tangramDone } from '../lines.js';
 import { stories } from '../stories.js';
 
 const { kinds: KINDS, colors: COLORS, base: BASE, shapes: SHAPES, few: FEW, pictures: PICTURES } = ART.tangram;
-/** 난이도마다 세 판의 차례. 숫자는 비워 두는 조각 수, 'few'는 작은 모양, 7은 처음부터 모두 */
-const PLAN = { 1: ['few', 'few', 3], 2: ['few', 4, 7], 3: ['few', 5, 7] };
+/** 난이도마다 세 판에 나올 수 있는 것. '3'은 세 조각으로 만드는 모양, 'fill4'는 일곱 조각 모양에서 네 조각만 채우기, '7'은 처음부터 모두 */
+const PLAN = {
+  1: [['2'], ['3'], ['4', '4', '5', 'fill3']],
+  2: [['2', '3'], ['4', '5'], ['5', '6', '6', 'fill4', '7']],
+  3: [['3', '4'], ['5', '6'], ['6', '6', 'fill5', '7']],
+};
+const COUNTS = {}; // 조각 수마다 모아 둔 모양
+for (const [name, q] of Object.entries(FEW)) (COUNTS[q.slots.length] ??= {})[name] = q;
+/** 이번 판에 할 것. 같은 조각 수 안에서는 모든 모양이 한 번씩 돌아가며 나온다. */
+const choose = (level, round) => { const part = pick(PLAN[level][round]); return { part, name: COUNTS[part] ? nextTheme(`tangram${part}`, COUNTS[part]) : nextTheme('tangram', SHAPES) }; };
 const NEAR = 46, STUCK = 25; // 이만큼 가까이 놓으면 자리에 붙고, 이만큼(초) 막히면 자리 하나를 알려 준다
 const WOOD = { mat: '#e3d3b0', grain: '#d8c69f', tray: '#cbb48a', board: '#f3ead3', shade: '#cdbc95', seam: '#fbf7ea' };
 
@@ -68,18 +76,21 @@ const LANDS = {
   deep: (x, y) => flat(x, y, '#a9cdd3') + `<path d="M${-x} ${y * 0.7}Q0 ${y * 0.58} ${x} ${y * 0.72}V${y}H${-x}Z" fill="#dccfa8"/>` + [[-0.7, -0.5, 9], [-0.62, -0.66, 6], [0.7, -0.3, 8], [0.76, -0.5, 12], [0.66, -0.64, 6]].map(([a, b, r]) => `<circle cx="${a * x}" cy="${b * y}" r="${r}" fill="#dcebec"/>`).join(''),
   shore: (x, y) => flat(x, y, '#cfe0e2') + cloud(-x * 0.55, -y * 0.76, 1) + `<path d="M${-x} ${y * 0.1}H${x}V${y}H${-x}Z" fill="#9fc0c6"/><path d="M${-x} ${y * 0.4}Q0 ${y * 0.26} ${x} ${y * 0.42}V${y}H${-x}Z" fill="#e3d4ac"/>`,
   night: (x, y) => flat(x, y, '#4a5f78') + Array.from({ length: 22 }, (_, i) => `<circle cx="${(((i * 0.618) % 1) * 2 - 1) * x * 0.94}" cy="${(((i * i * 0.137 + 0.1) % 1) * 2 - 1) * y * 0.92}" r="${2 + (i % 3)}" fill="#e6dcc0"/>`).join('') + oval(x * 0.66, -y * 0.66, 38, 38, '#e6dcc0'),
+  sky: (x, y) => flat(x, y, '#c3dbe2') + cloud(-x * 0.62, -y * 0.66, 1.3) + cloud(x * 0.66, -y * 0.2, 1) + cloud(-x * 0.7, y * 0.26, 0.9) + cloud(x * 0.5, y * 0.72, 1.4),
+  road: (x, y) => flat(x, y, '#cfdfe0') + cloud(-x * 0.6, -y * 0.74, 1.1) + cloud(x * 0.6, -y * 0.8, 0.8) + `<path d="M${-x} ${y * 0.36}Q0 ${y * 0.18} ${x} ${y * 0.34}V${y}H${-x}Z" fill="#b1c6a6"/><path d="M${-x} ${y * 0.48}H${x}V${y * 0.74}H${-x}Z" fill="#c2b49a"/><path d="M${-x} ${y * 0.74}H${x}V${y}H${-x}Z" fill="#a5bc9a"/>`,
+  ice: (x, y) => flat(x, y, '#d3e2e8') + `<path d="M${-x} ${y * 0.2}L${-x * 0.6} ${-y * 0.14}L${-x * 0.3} ${y * 0.12}L${x * 0.2} ${-y * 0.04}L${x * 0.6} ${y * 0.14}L${x} ${-y * 0.06}V${y}H${-x}Z" fill="#bdd3dd"/><path d="M${-x} ${y * 0.42}Q0 ${y * 0.28} ${x} ${y * 0.44}V${y}H${-x}Z" fill="#f1f4f2"/>`,
   room: (x, y) => flat(x, y, '#efdfc9') + `<path d="M${-x} ${y * 0.42}H${x}V${y}H${-x}Z" fill="#d3b593"/>` + oval(0, y * 0.56, x * 0.72, y * 0.17, '#c5d2c0'),
 };
 const poly = (kind, extra) => `<polygon points="${BASE[kind].map((v) => v.map((n) => n * 100).join(' ')).join(' ')}" stroke-linejoin="round" ${extra}/>`;
 
 export function start(root) {
-  const pickShape = (part) => (part === 'few' ? nextTheme('tangramFew', FEW) : nextTheme('tangram', SHAPES)), first = pickShape('few');
+  const first = choose(settings.tangram, 0);
   playRounds(root, 3, (layer, round) => new Promise((finish) => {
-    const level = settings.tangram, part = PLAN[level][round], name = round ? pickShape(part) : first, shape = (part === 'few' ? FEW : SHAPES)[name];
+    const level = settings.tangram, { part, name } = round ? choose(level, round) : first, few = Boolean(COUNTS[part]), shape = (few ? FEW : SHAPES)[name];
     layer.dataset.tangram = name;
     const slots = shape.slots.map(([i, x, y, turn, flip]) => ({ x, y, turn, flip, kind: KINDS[i], color: COLORS[i], i, by: null }));
     // 채워 넣는 판에서는 고른 몇 조각만 비우고 나머지는 미리 놓아 둔다
-    const open = typeof part === 'number' ? shuffle(slots).slice(0, part) : slots;
+    const open = part.startsWith('fill') ? shuffle(slots).slice(0, Number(part.at(-1))) : slots;
     const whole = slots.map((s) => solid(s.kind, s));
     let unit = 90, tray = 0.6, cx = 0, cy = 0, over = false, clock = 0, since = 0;
 
@@ -87,7 +98,7 @@ export function start(root) {
     const desk = el('g', { 'pointer-events': 'none' }, layer);
     adapt(desk, (t) => {
       const [bx, by, bw, bh] = BOARD[t ? 'tall' : 'wide'];
-      cx = bx; cy = by; unit = Math.min((bw - 60) / shape.w, (bh - 60) / shape.h, (t ? 108 : 100) * (part === 'few' ? 1.4 : 1)); tray = Math.min(unit * 0.68, t ? 60 : 66) / 100;
+      cx = bx; cy = by; unit = Math.min((bw - 60) / shape.w, (bh - 60) / shape.h, (t ? 108 : 100) * (few ? 1.8 : 1)); tray = Math.min(unit * 0.68, t ? 60 : 66) / 100;
       desk.innerHTML = `<rect width="${view.W}" height="${view.H}" fill="${WOOD.mat}"/>` + line(Array.from({ length: 8 }, (_, i) => `M0 ${60 + i * 150}H${view.W}`).join(''), WOOD.grain, 4)
         + (t ? `<rect x="24" y="782" width="696" height="332" rx="34" fill="${WOOD.tray}"/>` : `<rect x="20" y="112" width="204" height="608" rx="34" fill="${WOOD.tray}"/><rect x="856" y="112" width="257" height="608" rx="34" fill="${WOOD.tray}"/>`)
         + `<rect x="${bx - bw / 2}" y="${by - bh / 2 + 7}" width="${bw}" height="${bh}" rx="34" fill="${WOOD.shade}"/><rect x="${bx - bw / 2}" y="${by - bh / 2}" width="${bw}" height="${bh}" rx="34" fill="${WOOD.board}"/>`;
@@ -252,5 +263,5 @@ export function start(root) {
     layer.stuck = () => { since = clock - STUCK - 1; };
     say(tangramStart(name));
     chrome(layer, { line: '#b9a47c', sun: '#d9a24f', panel: '#f3ead3' });
-  }), stories.tangram?.(first));
+  }), stories.tangram?.(first.name));
 }
