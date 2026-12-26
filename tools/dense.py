@@ -3,12 +3,13 @@
 
 준비: pip install opencv-python-headless numpy playwright (CHROME 환경 변수로 크롬을 고를 수 있다)
 사용법: python3 tools/dense.py [--sheet 점검그림폴더] [--redo shop toys ... | all] [--art 원본폴더]
-숨는 물건은 tools/keepsakes.py가 그린다. 큰 그림은 tools/painted.py에 있으면 원본폴더의 그림(이름.png)과 윤곽(이름.pkl, tools/dense_masks.py)을 쓰고, 없으면 코드(places.py, indoors.py, outdoors.py)로 그린다. 이미 판이 있는 그림은 건너뛴다.
+숨는 물건은 풍경마다 다르다. 목록은 tools/hides.py, 그림은 tools/trinkets/풍경.py에 있다. 큰 그림은 tools/painted.py에 있으면 원본폴더의 그림(이름.png)과 윤곽(이름.pkl, tools/dense_masks.py)을 쓰고, 없으면 코드(places.py, indoors.py, outdoors.py)로 그린다. 이미 판이 있는 그림은 건너뛴다.
 이미 나간 판을 다시 만들면 물건 자리가 달라진다. 그때는 EDITION을 하나 올려, 하던 판에서 찾은 것을 잊고 처음부터 하게 한다."""
 import argparse, json, os, pathlib, pickle, random
 import cv2
 import numpy as np
-import indoors, keepsakes, outdoors, places
+import indoors, keepsakes, outdoors, places, trinkets
+from hides import HIDES
 from painted import PAINTED, STAR
 from scenes import SCENES, ROUND
 
@@ -19,13 +20,12 @@ EDITION = 2  # 판의 판본. 물건 자리가 달라지면 올린다
 SPRITE, PAD = 132, 14
 INK = np.array([38, 53, 74], np.float32)  # 둘레 그림의 갈색 윤곽선과 같은 빛
 DRAW = places.PLACES | indoors.PLACES | outdoors.PLACES
-NAMES = dict(bell='종', mushroom='버섯', duck='나무 오리', key='열쇠', mitten='장갑', snail='달팽이', boat='종이배', spoon='숟가락', acorn='도토리', bird='파랑새', glasses='안경', candle='촛불',
-             harmonica='하모니카', top='팽이', feather='깃털', watch='시계', yarn='털실', can='물뿌리개', pinecone='솔방울', lock='자물쇠', ladybird='무당벌레', comb='머리빗', scroll='두루마리', shell='소라')
-SIZES = {'ladybird': (42, 50), 'acorn': (42, 52), 'key': (50, 60)}  # 나머지는 48~62. 작게 해서가 아니라 섞여 들어서 찾기 어렵게 한다
-SEEN = {'key': .66, 'candle': .66, 'glasses': .66, 'lock': .62, 'boat': .62, 'bell': .6, 'snail': .6}  # 적어도 이만큼은 보여야 알아볼 수 있는 물건. 나머지는 .52
+NAMES = {n: [k for k, _ in v] for n, v in HIDES.items()}  # 풍경마다 숨는 물건 스무 가지의 이름. 판에는 이 차례의 번호로 적는다
+SIZES = 47, 60  # 물건 크기. 먼 위쪽은 작고 가까운 아래쪽은 크다. 작게 해서가 아니라 섞여 들어서 찾기 어렵게 한다
+SEEN = .56  # 적어도 이만큼은 보여야 알아볼 수 있다
 DUSK = np.array([30, 44, 66], np.float32)  # 그림자의 갈색 (BGR)
 CLEAR = 4  # 보이는 정도의 아래 끝: 둘레와의 빛깔 차이를 보이는 넓이만큼 더해 크기로 나눈 값
-UPRIGHT = {'bird', 'candle', 'duck', 'can', 'mushroom'}  # 거꾸로 두면 어색한 물건
+TILT = 20  # 바로 놓인 물건처럼 보이게 조금만 기울인다
 def sprite(art, thick=1.3, strength=.62, size=46):
     """장면에 놓을 물건: 바깥에 가는 테두리(보통 크기에서 thick 칸, 진하기 strength)를 두른다. 색은 알파가 곱해지지 않은 값"""
     k = SPRITE / max(art.shape[:2]); t = thick / size * SPRITE / k; r = int(np.ceil(t)) + 2
@@ -68,24 +68,24 @@ def shoot(*svgs, clear=False):
     return out
 
 
-def things():
-    """숨는 물건을 하나씩 투명한 바탕에 그려 딱 맞게 자른다"""
-    out = {}
-    for k, (n, a) in enumerate(zip(NAMES, shoot(*[(keepsakes.draw(n, 400), 1) for n in NAMES], clear=True))):
+def things(name):
+    """그 풍경에 숨는 물건을 하나씩 투명한 바탕에 그려 딱 맞게 자른다"""
+    svgs = trinkets.load(name); assert list(svgs) == NAMES[name], (name, set(svgs) ^ set(NAMES[name])); out = {}
+    for k, (n, a) in enumerate(zip(svgs, shoot(*[(trinkets.draw(v, i + 3), 1) for i, v in enumerate(svgs.values())], clear=True))):
         a = keepsakes.wash(a, k); ys, xs = np.where(a[..., 3] > 0); out[n] = a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
     return out
 
 
 class Scene:
     def __init__(self, name, sprites, art=None):
-        self.name, self.sprites = name, sprites; self.skip = PAINTED[name]['skip'] if name in PAINTED else SCENES[name]
+        self.name, self.sprites, self.names = name, sprites, NAMES[name]
         if name in PAINTED: self.img = self.full = cv2.imread(str(art / f'{name}.png'))
         else: page = DRAW[name](); self.full, marks = shoot((page.svg(), DEEP), (page.marks(), 1)); self.img = cv2.resize(self.full, (W, H), interpolation=cv2.INTER_AREA)
         lab = cv2.cvtColor(self.img.astype(np.float32) / 255, cv2.COLOR_BGR2LAB); self.lab = lab
         self.mean = cv2.blur(lab, (56, 56)); sq = cv2.blur(lab[..., 0] ** 2, (56, 56))
         self.busy = np.sqrt(np.maximum(sq - self.mean[..., 0] ** 2, 0))
         self.free = np.ones((H, W), bool)
-        self.spots = {n: [] for n in NAMES}  # 물건마다 지금까지 쓴 자리. 판이 달라지면 자리도 달라야 한다
+        self.spots = {n: [] for n in self.names}  # 물건마다 지금까지 쓴 자리. 판이 달라지면 자리도 달라야 한다
         self.far, self.looks = 16, {}
         if name in PAINTED:
             keep = self.free.astype(np.uint8); k = W / 1996
@@ -148,8 +148,9 @@ class Scene:
         gap = np.linalg.norm(new - self.lab[y0:y0 + d, x0:x0 + d], axis=2)[seen]
         return gap.mean() > 14 and gap.sum() / size ** 2 > CLEAR
 
-    def tilt(self, name, rng): return rng.randint(-22, 22) if name in UPRIGHT else rng.randint(-180, 180)
-    def size(self, name, rng): return rng.randint(*SIZES.get(name, (48, 62)))
+    def size(self, y, rng):
+        """가까울수록(아래쪽일수록) 조금 크게"""
+        return round(SIZES[0] + (SIZES[1] - SIZES[0]) * (.15 + .7 * y / H + rng.uniform(-.15, .15)))
 
     def open_spot(self, name, taken, rng, nrng):
         """비슷한 빛깔의 자리부터, 없으면 조금씩 더 다른 자리에서 찾는다"""
@@ -162,9 +163,9 @@ class Scene:
         x = nrng.integers(40, W - 40, 1400); y = nrng.integers(40, H - 40, 1400)
         good = self.liking(name, x, y) * nrng.uniform(.55, 1, 1400)
         for i in np.argsort(-good)[:260]:
-            X, Y, size = int(x[i]), int(y[i]), self.size(name, rng)
+            X, Y, size = int(x[i]), int(y[i]), self.size(y[i], rng)
             if not self.fits(name, X, Y, size, taken): continue
-            rot, flip = self.tilt(name, rng), rng.random() < .5
+            rot, flip = rng.randint(-TILT, TILT), rng.random() < .5
             if not self.cover(X, Y, size) and self.check(name, X, Y, size, rot, flip): return [X, Y, size, rot, int(flip)], None
         return None
 
@@ -198,7 +199,7 @@ class Scene:
             if ln < 6: continue
             n = np.array([t[1], -t[0]]) / ln; q = c[j] + n * 6
             if 0 <= int(q[1]) < m.shape[0] and 0 <= int(q[0]) < m.shape[1] and m[int(q[1]), int(q[0])]: n = -n
-            size = self.size(name, rng); X, Y = (c[j] + n * size * rng.uniform(-.04, .2) + (mx, my)).round().astype(int)
+            size = self.size(my + c[j][1], rng); X, Y = (c[j] + n * size * rng.uniform(-.04, .2) + (mx, my)).round().astype(int)
             if n[1] > -.4 and not -.12 * size < low - (Y + .45 * size) < .3 * size: continue  # 옆으로 나올 때는 앞 물건과 같은 바닥에 놓인다
             if self.fits(name, X, Y, size, taken): tries.append((float(self.liking(name, X, Y)) * rng.uniform(.6, 1), int(X), int(Y), size, i))
         for _, X, Y, size, i in sorted(tries, reverse=True)[:140]:
@@ -208,28 +209,27 @@ class Scene:
                 if k == i or self.fronts[k][3] >= self.fronts[i][3] - 4: self.put(hole[max(Y - r, 0):Y + r, max(X - r, 0):X + r], k, max(X - r, 0), max(Y - r, 0))
                 elif max(self.fronts[k][2].shape) < 170: self.put(over, k, X - q, Y - q)
             if (over & ~hole[Y - q:Y + q, X - q:X + q]).mean() > .22: continue  # 뒤에 있는 작은 물건(병, 상자)을 덮으면 앞에 얹힌 것처럼 보인다
-            rot, flip = self.tilt(name, rng), rng.random() < .5
-            if self.check(name, X, Y, size, rot, flip, hole, SEEN.get(name, .52)): return [X, Y, size, rot, int(flip)], self.outline(hole, X, Y, size)
+            rot, flip = rng.randint(-TILT, TILT), rng.random() < .5
+            if self.check(name, X, Y, size, rot, flip, hole, SEEN): return [X, Y, size, rot, int(flip)], self.outline(hole, X, Y, size)
         return None
 
     def board(self, no):
         rng, nrng = random.Random(f'{self.name}{no}'), np.random.default_rng(no * 31 + len(self.name) * 7 + ord(self.name[0]))
-        kinds = [n for n in NAMES if n not in self.skip]
-        kinds.sort(key=lambda n: (len(self.spots[n]) + rng.random() * 14)); kinds = kinds[:KINDS]; rng.shuffle(kinds)
+        kinds = sorted(self.names, key=lambda n: len(self.spots[n]) + rng.random() * 14)[:KINDS]; rng.shuffle(kinds)
         taken, out, new = [], [], []
         for name in kinds:
             for j in range(EACH):
                 got = self.tucked_spot(name, taken, rng, nrng) or self.open_spot(name, taken, rng, nrng)
                 assert got, (self.name, no, name)
                 (spot, path) = got; taken.append(spot[:2]); self.spots[name].append(spot[:2])
-                out.append([list(NAMES).index(name), *spot, path or [], *(''.join(f'{int(v):02x}' for v in c[::-1]) for c in self.glow(*spot[:2]))])
+                out.append([self.names.index(name), *spot, path or [], *(''.join(f'{int(v):02x}' for v in c[::-1]) for c in self.glow(*spot[:2]))])
         return dict(scene=self.name, items=out)
 
     def paint(self, board):
         """판을 앱에서 보이는 것과 같이 그려 본다(점검용)"""
         B = 20; img = cv2.copyMakeBorder(self.img, B, B, B, B, cv2.BORDER_REPLICATE).astype(np.float32)
         for k, x, y, size, rot, flip, path, *_ in board['items']:
-            s = stamp(self.sprites[list(NAMES)[k]], size, rot, flip); d = s.shape[0]; x0, y0 = x - d // 2, y - d // 2
+            s = stamp(self.sprites[self.names[k]], size, rot, flip); d = s.shape[0]; x0, y0 = x - d // 2, y - d // 2
             hole = np.zeros((d, d), np.uint8)
             for p in path: cv2.fillPoly(hole, [(np.array(p).reshape(-1, 2) / 2 + (x - x0, y - y0)).round().astype(np.int32)], 1)
             s = melt(s, *self.glow(x, y), hole); e = 12; s, hole = np.pad(s, ((e, e), (e, e), (0, 0))), np.pad(hole, e, mode='edge')
