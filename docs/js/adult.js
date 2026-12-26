@@ -61,6 +61,7 @@ const ROWS = [
   ['trace', '한붓그리기', g(line('M-30 26L-30 -6L0 -34L30 -6L30 26Z', '#c97f5f', 7) + [[-30, 26], [-30, -6], [0, -34], [30, -6], [30, 26]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="8" fill="#fbf7ea" stroke="#8a7462" stroke-width="3"/>`).join(''), 0, 2, 1), [[10, '점 10개'], [20, '점 20개'], [30, '갈림길']]],
   ['fishing', '바다 낚시', g(ART.fishing.cast.tang.art, -4, 0, 0.95), [[1, '아무나'], [2, '7마리'], [3, '9마리']]],
   ['dig', '공룡 발굴', g(ART.dig.dinos.trike.baby, -4, 34, 0.7), [[1, '뼈 5개'], [2, '7개'], [3, '9개']]],
+  ['tangram', '칠교 놀이', g(ART.tangram.few['하트'].slots.map(([i, x, y, turn]) => `<polygon transform="translate(${x * 100} ${y * 100}) rotate(${turn * 45})" points="${ART.tangram.base[ART.tangram.kinds[i]].map((v) => v.map((n) => n * 100).join(' ')).join(' ')}" fill="${ART.tangram.colors[i]}"/>`).join(''), 0, 4, 74 / 100 / Math.max(ART.tangram.few['하트'].w, ART.tangram.few['하트'].h)), [[1, '쉬움'], [2, '보통'], [3, '어려움']]],
 ];
 function panel() {
   let changed = false;

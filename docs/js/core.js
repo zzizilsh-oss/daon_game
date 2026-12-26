@@ -219,7 +219,7 @@ export const dropTouch = () => { waiting.clear(); if (active) release(true, acti
 
 // ---------- 저장 ----------
 const KEY = 'calm-play';
-const DEFAULTS = { friends: 6, maze: 2, mirror: 3, cards: 16, seek: 36, draw: 1, market: 10, blend: 2, sounds: 3, trace: 20, fishing: 2, dig: 2, minutes: 10, voice: true, music: true, callName: true, name: '' };
+const DEFAULTS = { friends: 6, maze: 2, mirror: 3, cards: 16, seek: 36, draw: 1, market: 10, blend: 2, sounds: 3, trace: 20, fishing: 2, dig: 2, tangram: 2, minutes: 10, voice: true, music: true, callName: true, name: '' };
 const read = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || '{}') }; } catch { return { ...d }; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 저장이 막혀도 놀이는 계속된다 */ } };
 export const settings = read(KEY, DEFAULTS);

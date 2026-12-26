@@ -48,12 +48,18 @@ def finger(pg, kind, n, x, y):
 MODES = dict(trace=['picture', 'hangul', 'number'], draw=['free', 'copy', 'paint'])
 
 
-def enter(pg, game, story=False, mode=None):
+KINDS = ['dino', 'number', 'letter', 'animal']  # 보고 그리기와 색칠하기에서 고르는 묶음
+
+
+def enter(pg, game, story=False, mode=None, kind='animal'):
     """게임을 연다. 시작 이야기는 건너뛰기 단추로 넘긴다."""
     pg.evaluate("g => testing.app.go(g)", game)
     if game in MODES:
         until(pg, "document.querySelectorAll('#stage > g').length === 1 && Boolean(document.querySelector('[data-mode]'))")
         at = MODES[game].index(mode or MODES[game][0]); tap(pg, *((372, 306 + at * 290) if tall(pg) else (240 + at * 326.5, 345)))
+        if game == 'draw' and mode in ('copy', 'paint'):
+            until(pg, f"document.querySelectorAll('#stage > g').length === 1 && Boolean(document.querySelector('[data-mode={kind}]'))")
+            at = KINDS.index(kind); tap(pg, *((200 + at % 2 * 344, 390 + at // 2 * 380) if tall(pg) else (168 + at * 265.7, 355)))
     until(pg, "document.querySelectorAll('#stage > g').length === 1 && Boolean(document.querySelector('[data-role=skip]'))")
     if story: return
     tap(pg, *((372, 1030) if tall(pg) else (1030, 670)))
@@ -222,8 +228,21 @@ def dig(pg):
         else: stroke(pg, [(x + side * w * .55, y + (r / 6 - .5) * h * 1.1) for r in range(7) for side in ((-1, -.5, 0, .5, 1) if r % 2 else (1, .5, 0, -.5, -1))], 1)
 
 
-PLAY = dict(friends=friends, maze=maze, mirror=mirror, cards=cards, hidden=hidden, draw=draw, market=market, blend=blend, sounds=sounds, trace=trace, fishing=fishing, dig=dig)
-ROUNDS = dict(friends=3, maze=3, mirror=3, cards=2, hidden=1, draw=2, market=3, blend=4, sounds=3, trace=3, fishing=3, dig=3)
+def tangram(pg):
+    """조각을 톡톡 눌러 돌린 다음 제자리로 끌어다 놓는다"""
+    end = time.time() + 60; ask(pg, "L.dataset.now = ''")
+    while (left := [q for q in ask(pg, "return L && 'now' in L.dataset ? L.peek() : []") if not q['done']]):
+        assert time.time() < end, f'칠교가 끝나지 않음: {left}'
+        q = left[0]; n = q['i']; spot = f"return at(L.querySelector('[data-piece=\"{n}\"]'))"
+        while next(p for p in ask(pg, 'return L.peek()') if p['i'] == n)['taps']:  # 도는 동안 누른 것은 세지 않으므로 맞을 때까지 누른다
+            assert time.time() < end, f'조각이 돌지 않음: {q}'
+            tap(pg, *ask(pg, spot)); pg.wait_for_timeout(40)
+        to = next(p for p in ask(pg, 'return L.peek()') if p['i'] == n)['to']
+        drag(pg, ask(pg, spot), to); pg.wait_for_timeout(60)
+
+
+PLAY = dict(friends=friends, maze=maze, mirror=mirror, cards=cards, hidden=hidden, draw=draw, market=market, blend=blend, sounds=sounds, trace=trace, fishing=fishing, dig=dig, tangram=tangram)
+ROUNDS = dict(friends=3, maze=3, mirror=3, cards=2, hidden=1, draw=2, market=3, blend=4, sounds=3, trace=3, fishing=3, dig=3, tangram=3)
 
 
 def solve_quiz(pg):

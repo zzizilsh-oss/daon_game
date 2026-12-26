@@ -6,7 +6,7 @@ import { chrome, playRounds, caption, chooser } from '../ui.js';
 import { SAY, copyStart, copyDone, paintStart, paintDone } from '../lines.js';
 import { stories, weather } from '../stories.js';
 
-const PAPER = '#fdfaf1', INKED = '#6b6157', DARK = '#33413f', CUT = '#fffdf5';
+const PAPER = '#fdfaf1', INKED = '#4b443d', DARK = '#33413f', CUT = '#fffdf5';
 const SIZES = { free: [13, 24, 40], copy: [10, 18, 30], paint: [20, 38, 64] }, WIPE = [16, 26, 40]; // 크레용 굵기와 지우개 반지름
 const WAKE_AT = 150; // 놀이 시간이 끝나고 이만큼(초) 지나면 그리던 그림을 깨워 마무리한다. 곧 자러 갈 시간(GRACE)이 되기 때문이다.
 let clips = 0;
@@ -81,11 +81,16 @@ function lineArt(g, k) {
     clip.append(alone(n)); n.before(clip);
     n.setAttribute('fill', PAPER);
     const paint = el('g', { 'clip-path': `url(#${id})` }), edge = alone(n);
-    for (const [a, v] of Object.entries({ fill: 'none', stroke: INKED, 'stroke-width': n1(3.4 / k), 'stroke-linejoin': 'round' })) edge.setAttribute(a, v);
+    for (const [a, v] of Object.entries({ fill: 'none', stroke: INKED, 'stroke-width': n1(4.6 / k), 'stroke-linejoin': 'round' })) edge.setAttribute(a, v);
     n.after(paint, edge);
     cells.push({ g: paint, shape: n });
   }
   return cells;
+}
+/** 그림책처럼 색칠된 완성 그림: 모든 조각에 굵은 테두리를 두른다 */
+function inkUp(g, w = 4.6) {
+  for (const n of leaves(g)) if (n.getAttribute('fill') !== 'none' && n.getAttribute('fill') !== DARK && !n.hasAttribute('stroke')) for (const [a, v] of Object.entries({ stroke: INKED, 'stroke-width': w, 'stroke-linejoin': 'round' })) n.setAttribute(a, v);
+  return g;
 }
 /** 배경까지 있는 한 장면. 부분마다 따로 움직일 수 있게 묶는다. */
 export function scenery(g, parts, tall) {
@@ -96,6 +101,12 @@ export function scenery(g, parts, tall) {
 }
 /** a 안의 자리를 b 안의 자리로 옮기는 셈 */
 const across = (a, b) => b.getScreenCTM().inverse().multiply(a.getScreenCTM());
+/** 그림의 조각을 낱낱이 떼어 낸다. 묶음에 걸린 자리와 크기는 조각마다 옮겨 적고, 가운데(mid)와 반지름(r)도 잰다 */
+function flat(parent, art) {
+  const g = put(parent, art), all = leaves(g).map((n) => { const m = across(n, g), b = n.getBBox(), x = b.x + b.width / 2, y = b.y + b.height / 2, size = Math.hypot(m.a, m.b); return { n, m, size, mid: [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f], r: Math.max(b.width, b.height) / 2 * size }; });
+  for (const { n, m } of all) { n.remove(); n.setAttribute('transform', matrix(m)); }
+  g.remove(); return all;
+}
 const matrix = (m) => `matrix(${[m.a, m.b, m.c, m.d, m.e, m.f].map((v) => Math.round(v * 1e4) / 1e4).join(' ')})`;
 /** 눈이나 작은 꽃처럼 처음부터 칠해 둔 것을 칠 위에 한 번 더 얹는다. 앞의 그림에 가려진 부분은 도려낸다. */
 function onTop(g, board, parts) {
@@ -111,7 +122,7 @@ function onTop(g, board, parts) {
     if (!front.length) continue;
     const b = piece.getBBox(), m = 16, spot = { x: b.x - m, y: b.y - m, width: b.width + 2 * m, height: b.height + 2 * m }, id = `front${++clips}`;
     const mask = el('mask', { id, maskUnits: 'userSpaceOnUse', ...spot }, g); el('rect', { ...spot, fill: '#fff' }, mask);
-    for (const s of front) { const c = alone(s), to = across(s, board); for (const [a, v] of Object.entries({ transform: matrix(to), fill: '#000', stroke: '#000', 'stroke-width': n1(3.4 / to.a) })) c.setAttribute(a, v); mask.append(c); }
+    for (const s of front) { const c = alone(s), to = across(s, board); for (const [a, v] of Object.entries({ transform: matrix(to), fill: '#000', stroke: '#000', 'stroke-width': n1(4.6 / to.a) })) c.setAttribute(a, v); mask.append(c); }
     piece.setAttribute('mask', `url(#${id})`);
   }
 }
@@ -140,6 +151,7 @@ function deal(strokes, cells, board) {
 /** 보고 그릴 친구의 흐린 밑선. help는 2 진하게, 1 흐리게 */
 function dotted(g, k, help) {
   for (const n of leaves(g)) {
+    const b = n.getBBox(); if (Math.max(b.width, b.height) * k < 16) { n.setAttribute('visibility', 'hidden'); continue; } // 눈의 반짝임처럼 작은 것까지 점선으로 두르면 어지럽다
     const thin = n.getAttribute('fill') === 'none';
     n.setAttribute('fill', thin ? 'none' : PAPER);
     for (const [a, v] of Object.entries({ stroke: help === 2 ? '#8f8674' : '#b9b09d', 'stroke-width': n1((help === 2 ? 5 : 4) / k), 'stroke-dasharray': `.1 ${n1((help === 2 ? 11 : 13) / k)}`, 'stroke-linecap': 'round' })) n.setAttribute(a, v);
@@ -179,10 +191,10 @@ function live(n, u, shape) {
 const underlay = (strokes, more) => [...new Set(strokes.map((s) => s.w))].map((w) => line(strokes.filter((s) => s.w === w).map((s) => smooth(s.pts)).join(''), CUT, w + more)).join('');
 
 export async function start(root) {
-  const { crayons, doodle, models, places, scenes } = ART.draw;
+  const { crayons, doodle, models, places, scenes, kinds } = ART.draw;
   const sheet = (inner) => `<rect x="-126" y="-115" width="252" height="230" rx="28" fill="${PAPER}"/>${inner}`;
   const fox = models['여우'].art, faint = fox.replace(/fill="#[0-9a-f]{6}"/g, `fill="${PAPER}" stroke="#a99f8d" stroke-width="2.4" stroke-dasharray=".1 5" stroke-linecap="round"`);
-  const beach = (() => { const id = 'mini'; return `<clipPath id="${id}"><rect width="897" height="496" rx="60"/></clipPath><g transform="translate(-112 -62) scale(.25)" clip-path="url(#${id})">${scenes['바다'].map(({ wide: [x, y, k, art] }, i) => `<g transform="translate(${x} ${y}) scale(${k})">${(i < 2 || i === 13 ? art : art.replace(/fill="#(?!33413f)[0-9a-f]{6}"/g, `fill="${PAPER}" stroke="${INKED}" stroke-width="${n1(5 / k)}"`))}</g>`).join('')}</g>`; })();
+  const beach = (() => { const id = 'mini'; return `<clipPath id="${id}"><rect width="897" height="496" rx="60"/></clipPath><g transform="translate(-112 -62) scale(.25)" clip-path="url(#${id})">${scenes['바다'].map(({ move: how, wide: [x, y, k, art] }, i) => `<g transform="translate(${x} ${y}) scale(${k})">${(!i || how === 'hero' || how === 'spin' || how === 'sail' ? art : art.replace(/fill="#(?!33413f)[0-9a-f]{6}"/g, `fill="${PAPER}" stroke="${INKED}" stroke-width="${n1(5 / k)}"`))}</g>`).join('')}</g>`; })();
   // 그리던 그림: 원래 종이의 선을 그대로 줄여 보여 준다
   const saved = sketch.get(), known = { free: { '': 1 }, copy: models, paint: scenes }, kept = saved && saved.name in (known[saved.mode] ?? {}) ? saved : null; // 새 버전에서 없어진 그림이면 이어 그리지 않는다
   if (kept) kept.strokes = kept.strokes.map(({ pts, color, w, at: [x, y, k] = [0, 0, 1] }) => ({ pts: unpack(pts).map(([a, b]) => [x + a * k, y + b * k]), color, w: w * k })); // 전 버전은 칸마다 자리를 따로 적었다
@@ -192,6 +204,12 @@ export async function start(root) {
     ['copy', '보고 그리기', sheet(`<rect x="-114" y="-62" width="100" height="124" rx="14" fill="#e4ebe2"/><g transform="translate(-68 48) scale(.8)">${fox}</g><g transform="translate(42 56) scale(.95)">${faint}</g>`)],
     ['paint', '색칠하기', sheet(beach)]], 36, kept && ['again', '아까 그리던 그림', '이어서 그리기', mini]);
   const again = chosen === 'again' ? kept : null, mode = again ? again.mode : chosen;
+  // 공룡, 숫자, 글자, 동물 가운데 좋아하는 것을 고른다
+  const face = (art, x, y, k) => { const g = inkUp(put(root, art), 3.4), s = g.innerHTML; g.remove(); return sheet(`<g transform="translate(${x} ${y}) scale(${k})">${s}</g>`); };
+  const kind = mode === 'free' ? '' : again ? Object.keys(kinds).find((q) => kinds[q][mode].includes(again.name)) : await chooser(root, SAY.which, [
+    ['dino', '공룡', face(models['아기 공룡'].art, 6, 98, 0.92)], ['number', '숫자', face(models['숫자 이'].art, 0, 104, 0.84)],
+    ['letter', '글자', face(models['기역'].art, -6, 104, 0.9)], ['animal', mode === 'copy' ? '동물' : '동물과 마을', face(models['곰'].art, 0, 92, 1.45)]], 36);
+  const some = (all) => Object.fromEntries(kinds[kind][mode].map((n) => [n, all[n]]));
   playRounds(root, 2, (layer, round) => new Promise((finish) => page(layer, mode, finish, round ? null : again)), again ? null : stories.draw(mode));
 
   function page(layer, mode, finish, old) {
@@ -211,23 +229,40 @@ export async function start(root) {
     let parts = [], model = null, name = '';
 
     if (copy) {
-      name = old?.name ?? nextTheme('draw-model', models); model = { ...models[name] };
+      name = old?.name ?? nextTheme(`draw-model-${kind}`, some(models)); model = { ...models[name] };
       either(desk, '<rect x="118" y="112" width="316" height="496" rx="26" fill="#93ab90"/><rect x="118" y="104" width="316" height="496" rx="26" fill="#e4ebe2"/>', '<rect x="32" y="120" width="680" height="222" rx="26" fill="#93ab90"/><rect x="32" y="112" width="680" height="222" rx="26" fill="#e4ebe2"/>');
       const tag = put(desk, '<rect x="-50" y="-24" width="100" height="46" rx="20" fill="#5f7f6c"/>');
       text(tag, '보기', 0, 8, 25, '#fbf8ee'); seat(tag, (t) => (t ? [100, 156] : [186, 148]));
-      const sample = put(desk, model.art), b = sample.getBBox();
+      const sample = inkUp(put(desk, model.art), 3.4), b = sample.getBBox();
       const into = (x, y, aw, ah) => { const [px, py, k] = fitIn(b.width, b.height, [x, y, aw, ah]); return [px - b.x * k, py - b.y * k, k]; };
       seat(sample, (t) => (t ? into(180, 122, 384, 202) : into(138, 186, 276, 390)));
       [model.x, model.y, model.k] = into(46, 30, w - 92, h - 60); model.box = b;
       model.guide = put(under, model.art, model.x, model.y, model.k);
       if (settings.draw) dotted(model.guide, model.k, settings.draw); else model.guide.replaceChildren();
     } else if (mode === 'paint') {
-      name = old?.name ?? nextTheme('draw-scene', scenes);
+      name = old?.name ?? nextTheme(`draw-scene-${kind}`, some(scenes));
       parts = scenery(under, scenes[name], born);
       ink.style.mixBlendMode = 'darken'; // 칠은 어디로든 가고, 밑그림의 선은 칠보다 어두워 늘 위로 보인다
       onTop(above, board, parts);
     }
     const cells = parts.flatMap((p) => p.cells);
+
+    // 색칠할 때 보고 고를 완성 그림. 작은 카드를 누르면 크게 펼치고, 아무 데나 누르면 접는다
+    if (mode === 'paint') {
+      const paint = (to) => { const id = `peek${++clips}`, q = put(to, `<clipPath id="${id}"><rect width="${w}" height="${h}" rx="26"/></clipPath>`), body = el('g', { 'clip-path': `url(#${id})` }, q); for (const { [born ? 'tall' : 'wide']: [x, y, k, art] } of scenes[name]) inkUp(put(body, art, x, y, k), n1(4.6 / k)); return q; };
+      const card = seat(el('g', {}, desk), (t) => (t ? [516, 866] : [1074, 398]));
+      card.dataset.role = 'peek';
+      const [cw, ch] = born ? [82, 83] : [104, 57.5];
+      card.innerHTML = `<rect x="${-cw / 2 - 5}" y="${-ch / 2}" width="${cw + 10}" height="${ch + 10}" rx="12" fill="#93ab90"/><rect x="${-cw / 2 - 5}" y="${-ch / 2 - 5}" width="${cw + 10}" height="${ch + 10}" rx="12" fill="#fbf7ea"/>`;
+      paint(card).setAttribute('transform', `translate(${-cw / 2} ${-ch / 2}) scale(${cw / w})`);
+      onTap(card, () => {
+        sound.soft();
+        const veil = el('g', { 'data-role': 'big' }, layer); el('rect', { x: -400, y: -400, width: 2000, height: 2000, fill: '#33413f', opacity: 0.35 }, veil);
+        const big = seat(el('g', {}, veil), (t) => fitIn(w, h, t ? [32, 200, 680, 740] : [90, 110, 953, 540]));
+        el('rect', { x: -14, y: -14, width: w + 28, height: h + 28, rx: 38, fill: '#fbf7ea' }, big); paint(big);
+        fade(veil, 0, 1, 250); onTap(veil, () => { sound.soft(); veil.remove(); });
+      }, () => !over);
+    }
 
     // ---------- 도구 ----------
     let color = copy ? 1 : mode === 'paint' ? 5 : 3, size = mode === 'paint' ? 2 : 1, erasing = false, over = false;
@@ -237,9 +272,9 @@ export async function start(root) {
       b.dataset.role = role; onTap(b, () => { act(b); show(); }, enabled);
       return b;
     };
-    const dots = [7, 13, 21].map((r, i) => round(`size${i}`, `<circle r="${r}"/>`, (t) => (t ? [84 + i * 88, 866] : [60, 190 + i * 96]), () => { size = i; sound.soft(); }));
-    const rubber = round('eraser', '<g transform="rotate(-28)"><rect x="-21" y="-12" width="42" height="24" rx="6" fill="#dba0a4"/><rect x="-21" y="-12" width="16" height="24" rx="6" fill="#f7f1e2"/></g>', (t) => (t ? [384, 866] : [1073, 190]), () => { erasing = !erasing; sound.soft(); });
-    const back = round('undo', line('M-8 -16L-19 -5L-8 6M-18 -5H6a10 10 0 0 1 0 20H-7', '#40544c', 5), (t) => (t ? [486, 866] : [1073, 290]), () => { const was = history.pop(); if (was) { strokes = was; lay(); keep(); sound.soft(); } });
+    const dots = [7, 13, 21].map((r, i) => round(`size${i}`, `<circle r="${r}"/>`, (t) => (t ? (mode === 'paint' ? [68 + i * 82, 866] : [84 + i * 88, 866]) : [60, 190 + i * 96]), () => { size = i; sound.soft(); }));
+    const rubber = round('eraser', '<g transform="rotate(-28)"><rect x="-21" y="-12" width="42" height="24" rx="6" fill="#dba0a4"/><rect x="-21" y="-12" width="16" height="24" rx="6" fill="#f7f1e2"/></g>', (t) => (t ? [mode === 'paint' ? 322 : 384, 866] : [1073, 190]), () => { erasing = !erasing; sound.soft(); });
+    const back = round('undo', line('M-8 -16L-19 -5L-8 6M-18 -5H6a10 10 0 0 1 0 20H-7', '#40544c', 5), (t) => (t ? [mode === 'paint' ? 410 : 486, 866] : [1073, 290]), () => { const was = history.pop(); if (was) { strokes = was; lay(); keep(); sound.soft(); } });
     round('done', `<circle cy="5" r="46" fill="#4a6656"/><circle r="46" fill="#5f7f6c"/>${line('M-20 2L-6 16L21 -14', '#fbf8ee', 9)}`, (t) => (t ? [644, 866] : [1073, 520]), () => {
       if (strokes.length) wake(); else { say(SAY.first); wiggle(pens[color], 8); }
     }, 46);
@@ -371,16 +406,16 @@ export async function start(root) {
       const spot = seat(el('g', {}, world), (t) => { const s = Math.min((t ? 440 : 380) / bh, (t ? 560 : 520) / bw); return [t ? 372 : swim ? 566 : 470, swim ? (t ? 520 : 350) + (bh * s) / 2 : t ? 880 : 616, s]; });
       const shade = swim ? null : put(spot, `<ellipse rx="${bw * 0.36}" ry="13" fill="#40544c" opacity=".2"/>`);
       const fig = el('g', {}, spot), frame = put(fig, '', -cx, -foot), back = el('g', {}, frame), body = el('g', {}, frame);
-      const shapes = help ? leaves(put(el('g'), model.art)) : [], solid = shapes.filter((n) => n.getAttribute('fill') !== 'none');
-      const inTail = (n) => { if (!split) return false; body.append(n); const b = n.getBBox(); n.remove(); const a = [b.x + b.width / 2, b.y + b.height / 2]; return a[0] > tail[0] && a[1] > tail[1] && a[0] < tail[2] && a[1] < tail[3]; };
+      const shapes = help ? flat(body, model.art) : [], solid = shapes.filter(({ n }) => n.getAttribute('fill') !== 'none');
+      const inTail = ({ mid: a }) => split && a[0] > tail[0] && a[1] > tail[1] && a[0] < tail[2] && a[1] < tail[3];
       for (const [g, mine] of [[back, true], [body, false]]) {
-        const sil = put(g, '', x, y, k), own = strokes.filter((_, i) => (split && shares[i] > 0.75) === mine);
-        for (const n of solid) if (inTail(n) === mine) { const q = alone(n); for (const [a, v] of Object.entries({ fill: CUT, stroke: CUT, 'stroke-width': 16 / k, 'stroke-linejoin': 'round' })) q.setAttribute(a, v); sil.append(q); }
+        const sil = put(g, '', x, y, k); sil.dataset.role = 'paper'; const own = strokes.filter((_, i) => (split && shares[i] > 0.75) === mine);
+        for (const s of solid) if (inTail(s) === mine) { const q = alone(s.n); for (const [a, v] of Object.entries({ fill: CUT, stroke: CUT, 'stroke-width': 16 / k / s.size, 'stroke-linejoin': 'round' })) q.setAttribute(a, v); sil.append(q); }
         put(g, underlay(own, 14) + bake(own));
       }
       // 눈을 안 그렸으면 눈만 붙여 준다
       const face = put(body, '', x, y, k), seen = strokes.flatMap((s) => dense(s, 6).map(wide));
-      for (const n of shapes) if (n.getAttribute('fill') === DARK) { const a = [Number(n.getAttribute('cx')), Number(n.getAttribute('cy'))]; if (!seen.some((q) => Math.hypot(q[0] - a[0], q[1] - a[1]) < 9)) face.append(n); }
+      for (const { n, mid: a, r } of shapes) if (n.getAttribute('fill') === DARK && !seen.some((q) => Math.hypot(q[0] - a[0], q[1] - a[1]) < Math.max(9, r * 1.8))) face.append(n);
       const s0 = () => spot.pos.k;
       live(fig, 1.5, (t) => {
         const come = Math.min(1, t / 3), far = (1 - come) * 760 / s0();
