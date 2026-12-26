@@ -200,10 +200,10 @@ def trace(pg):
 
 
 def fishing(pg):
-    """바늘을 가장 가까운 친구에게 끌고 간다. 매달려 올라오는 동안은 기다린다"""
+    """바늘을 가장 가까운 친구에게 끌고 간다. 매달려 올라오는 동안과 아직 화면 밖에 있는 친구는 기다린다"""
     look = """const h=at(L.querySelector('[data-role=hook]'));const left=L.querySelectorAll('[data-wish]:not([data-met])').length;
       const any=testing.settings.fishing===1;
-      return {left, busy:Boolean(L.querySelector(':scope > [data-fish]:not([data-home])')), fish:[...L.querySelectorAll('[data-swim] > [data-fish]')].filter(n=>any||'asked' in n.dataset).map(n=>at(n)).sort((a,b)=>Math.hypot(a[0]-h[0],a[1]-h[1])-Math.hypot(b[0]-h[0],b[1]-h[1]))}"""
+      return {left, busy:Boolean(L.querySelector(':scope > [data-fish]:not([data-home])')), fish:[...L.querySelectorAll('[data-swim] > [data-fish]')].filter(n=>any||'asked' in n.dataset).map(n=>at(n)).filter(p=>p[0]>20&&p[0]<(innerHeight>innerWidth?724:1113)).sort((a,b)=>Math.hypot(a[0]-h[0],a[1]-h[1])-Math.hypot(b[0]-h[0],b[1]-h[1]))}"""
     pg.mouse.move(*((372, 600) if tall(pg) else (566, 400))); pg.mouse.down(); end = time.time() + 60
     while (s := ask(pg, look))['left']:
         assert time.time() < end, f'낚시가 끝나지 않음: {s}'
