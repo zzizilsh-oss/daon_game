@@ -26,7 +26,7 @@ SEEN = {'key': .66, 'candle': .66, 'glasses': .66, 'lock': .62, 'boat': .62, 'be
 DUSK = np.array([30, 44, 66], np.float32)  # 그림자의 갈색 (BGR)
 CLEAR = 4  # 보이는 정도의 아래 끝: 둘레와의 빛깔 차이를 보이는 넓이만큼 더해 크기로 나눈 값
 UPRIGHT = {'bird', 'candle', 'duck', 'can', 'mushroom'}  # 거꾸로 두면 어색한 물건
-def sprite(art, thick=1.2, strength=.3, size=54):
+def sprite(art, thick=1.3, strength=.62, size=46):
     """장면에 놓을 물건: 바깥에 가는 테두리(보통 크기에서 thick 칸, 진하기 strength)를 두른다. 색은 알파가 곱해지지 않은 값"""
     k = SPRITE / max(art.shape[:2]); t = thick / size * SPRITE / k; r = int(np.ceil(t)) + 2
     a = cv2.copyMakeBorder(art, r, r, r, r, cv2.BORDER_CONSTANT).astype(np.float32); al = a[..., 3] / 255
@@ -203,8 +203,11 @@ class Scene:
             if self.fits(name, X, Y, size, taken): tries.append((float(self.liking(name, X, Y)) * rng.uniform(.6, 1), int(X), int(Y), size, i))
         for _, X, Y, size, i in sorted(tries, reverse=True)[:140]:
             hole = np.zeros((H, W), bool); r = size
+            over = np.zeros((2 * (size // 2), 2 * (size // 2)), bool); q = size // 2
             for k in self.near(X, Y, r):  # 고른 것보다 앞(아래)에 있는 것은 모두 물건을 가린다
                 if k == i or self.fronts[k][3] >= self.fronts[i][3] - 4: self.put(hole[max(Y - r, 0):Y + r, max(X - r, 0):X + r], k, max(X - r, 0), max(Y - r, 0))
+                elif max(self.fronts[k][2].shape) < 170: self.put(over, k, X - q, Y - q)
+            if (over & ~hole[Y - q:Y + q, X - q:X + q]).mean() > .22: continue  # 뒤에 있는 작은 물건(병, 상자)을 덮으면 앞에 얹힌 것처럼 보인다
             rot, flip = self.tilt(name, rng), rng.random() < .5
             if self.check(name, X, Y, size, rot, flip, hole, SEEN.get(name, .52)): return [X, Y, size, rot, int(flip)], self.outline(hole, X, Y, size)
         return None
