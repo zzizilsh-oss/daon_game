@@ -4,7 +4,7 @@ import { put, el, move, text, onTap, tween, wait, fade, shuffle, calling, say, s
 import { app, sunTrack, lockButton } from './ui.js';
 import { SAY } from './lines.js';
 
-const drawn = (name, u, x, y) => { const { kinds, colors, base, shapes } = ART.tangram, q = shapes[name]; return q.slots.map(([a, b, turn, flip], i) => `<polygon transform="translate(${x + a * u} ${y + b * u}) rotate(${turn * 45}) scale(${flip ? -u : u} ${u})" points="${base[kinds[i]].join(' ')}" fill="${colors[i]}" stroke="#fbf7ea" stroke-width=".045" stroke-linejoin="round"/>`).join('') + q.eyes.map(([a, b]) => `<circle cx="${x + a * u}" cy="${y + b * u}" r="${u * 0.1}" fill="#33413f"/>`).join(''); };
+const drawn = (name, u, x, y) => { const { kinds, colors, base, shapes } = ART.tangram, q = shapes[name]; return q.slots.map(([i, a, b, turn, flip]) => `<polygon transform="translate(${x + a * u} ${y + b * u}) rotate(${turn * 45}) scale(${flip ? -u : u} ${u})" points="${base[kinds[i]].join(' ')}" fill="${colors[i]}" stroke="#fbf7ea" stroke-width=".045" stroke-linejoin="round"/>`).join('') + q.eyes.map(([a, b]) => `<circle cx="${x + a * u}" cy="${y + b * u}" r="${u * 0.1}" fill="#33413f"/>`).join(''); };
 const at = (svg, x, y, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})">${svg}</g>`;
 const face = (who, theme = 'forest') => ART.homes[theme].cast[who][0];
 // 이름, 조각 그림, 보여 줄 부분(x, y, 너비)

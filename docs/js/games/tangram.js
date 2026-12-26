@@ -1,11 +1,14 @@
-// 칠교 놀이: 일곱 조각을 손가락으로 옮기고, 톡 눌러 돌려서 그림을 맞춘다. 다 맞추면 그림이 살아 움직인다.
+// 칠교 놀이: 일곱 조각을 손가락으로 옮기고, 톡 눌러 돌려서 그림을 맞춘다. 다 맞추면 둥근 그림으로 바뀌어 움직인다.
+// 한 번에 세 판: 두 개에서 네 개로 만드는 작은 모양, 몇 조각만 채워 넣는 모양, 일곱 조각을 모두 쓰는 모양.
 import { ART } from '../art.js';
-import { put, el, move, wiggle, wait, tween, fade, everyFrame, settings, sound, say, line, nextTheme, touchable, adapt, seat, settle, view, rand, INK } from '../core.js';
+import { put, el, move, wiggle, wait, tween, fade, everyFrame, shuffle, settings, sound, say, line, nextTheme, touchable, adapt, seat, settle, view, rand, INK } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
 import { SAY, tangramStart, tangramDone } from '../lines.js';
 import { stories } from '../stories.js';
 
-const { kinds: KINDS, colors: COLORS, base: BASE, shapes: SHAPES } = ART.tangram;
+const { kinds: KINDS, colors: COLORS, base: BASE, shapes: SHAPES, few: FEW, pictures: PICTURES } = ART.tangram;
+/** 난이도마다 세 판의 차례. 숫자는 비워 두는 조각 수, 'few'는 작은 모양, 7은 처음부터 모두 */
+const PLAN = { 1: ['few', 'few', 3], 2: ['few', 4, 7], 3: ['few', 5, 7] };
 const NEAR = 46, STUCK = 25; // 이만큼 가까이 놓으면 자리에 붙고, 이만큼(초) 막히면 자리 하나를 알려 준다
 const WOOD = { mat: '#e3d3b0', grain: '#d8c69f', tray: '#cbb48a', board: '#f3ead3', shade: '#cdbc95', seam: '#fbf7ea' };
 
@@ -54,24 +57,37 @@ const HOMES = {
   wide: [[122, 218], [122, 408], [122, 610], [922, 232], [1046, 232], [984, 392], [984, 584]],
   tall: [[140, 880], [372, 880], [604, 880], [96, 1046], [238, 1046], [404, 1046], [606, 1046]],
 };
-const TRAY = { wide: 0.68, tall: 0.6 }; // 기다리는 조각은 조금 작게
 const BOARD = { wide: [540, 412, 600, 608], tall: [372, 446, 680, 640] };
+/** 다 맞춘 뒤 그림 뒤에 깔리는 곳. 가운데가 원점이고 x, y는 판의 반 너비와 반 높이다. */
+const oval = (x, y, rx, ry, q, o = 1) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${q}" opacity="${o}"/>`;
+const flat = (x, y, q) => `<rect x="${-x}" y="${-y}" width="${2 * x}" height="${2 * y}" fill="${q}"/>`;
+const cloud = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})">${oval(-26, 6, 26, 17, '#f4f3ea')}${oval(4, -4, 30, 24, '#f4f3ea')}${oval(32, 7, 24, 16, '#f4f3ea')}</g>`;
+const LANDS = {
+  meadow: (x, y) => flat(x, y, '#cfdfe0') + cloud(-x * 0.6, -y * 0.72, 1.1) + cloud(x * 0.62, -y * 0.8, 0.8) + `<path d="M${-x} ${y * 0.38}Q0 ${y * 0.2} ${x} ${y * 0.36}V${y}H${-x}Z" fill="#b7cbb0"/><path d="M${-x} ${y * 0.62}Q0 ${y * 0.46} ${x} ${y * 0.64}V${y}H${-x}Z" fill="#a5bc9a"/>`,
+  water: (x, y) => flat(x, y, '#d6e2e0') + cloud(x * 0.6, -y * 0.76, 1) + `<path d="M${-x} ${y * 0.24}Q${-x / 2} ${y * 0.18} 0 ${y * 0.24}T${x} ${y * 0.24}V${y}H${-x}Z" fill="#9fc0c6"/><path d="M${-x} ${y * 0.56}Q${-x / 2} ${y * 0.48} 0 ${y * 0.56}T${x} ${y * 0.56}V${y}H${-x}Z" fill="#8bb0b9"/>`,
+  deep: (x, y) => flat(x, y, '#a9cdd3') + `<path d="M${-x} ${y * 0.7}Q0 ${y * 0.58} ${x} ${y * 0.72}V${y}H${-x}Z" fill="#dccfa8"/>` + [[-0.7, -0.5, 9], [-0.62, -0.66, 6], [0.7, -0.3, 8], [0.76, -0.5, 12], [0.66, -0.64, 6]].map(([a, b, r]) => `<circle cx="${a * x}" cy="${b * y}" r="${r}" fill="#dcebec"/>`).join(''),
+  shore: (x, y) => flat(x, y, '#cfe0e2') + cloud(-x * 0.55, -y * 0.76, 1) + `<path d="M${-x} ${y * 0.1}H${x}V${y}H${-x}Z" fill="#9fc0c6"/><path d="M${-x} ${y * 0.4}Q0 ${y * 0.26} ${x} ${y * 0.42}V${y}H${-x}Z" fill="#e3d4ac"/>`,
+  night: (x, y) => flat(x, y, '#4a5f78') + Array.from({ length: 22 }, (_, i) => `<circle cx="${(((i * 0.618) % 1) * 2 - 1) * x * 0.94}" cy="${(((i * i * 0.137 + 0.1) % 1) * 2 - 1) * y * 0.92}" r="${2 + (i % 3)}" fill="#e6dcc0"/>`).join('') + oval(x * 0.66, -y * 0.66, 38, 38, '#e6dcc0'),
+  room: (x, y) => flat(x, y, '#efdfc9') + `<path d="M${-x} ${y * 0.42}H${x}V${y}H${-x}Z" fill="#d3b593"/>` + oval(0, y * 0.56, x * 0.72, y * 0.17, '#c5d2c0'),
+};
 const poly = (kind, extra) => `<polygon points="${BASE[kind].map((v) => v.map((n) => n * 100).join(' ')).join(' ')}" stroke-linejoin="round" ${extra}/>`;
 
 export function start(root) {
-  const first = nextTheme('tangram', SHAPES);
+  const pickShape = (part) => (part === 'few' ? nextTheme('tangramFew', FEW) : nextTheme('tangram', SHAPES)), first = pickShape('few');
   playRounds(root, 3, (layer, round) => new Promise((finish) => {
-    const name = round ? nextTheme('tangram', SHAPES) : first, shape = SHAPES[name], level = settings.tangram;
+    const level = settings.tangram, part = PLAN[level][round], name = round ? pickShape(part) : first, shape = (part === 'few' ? FEW : SHAPES)[name];
     layer.dataset.tangram = name;
-    const slots = shape.slots.map(([x, y, turn, flip], i) => ({ x, y, turn, flip, kind: KINDS[i], color: COLORS[i], by: null }));
+    const slots = shape.slots.map(([i, x, y, turn, flip]) => ({ x, y, turn, flip, kind: KINDS[i], color: COLORS[i], i, by: null }));
+    // 채워 넣는 판에서는 고른 몇 조각만 비우고 나머지는 미리 놓아 둔다
+    const open = typeof part === 'number' ? shuffle(slots).slice(0, part) : slots;
     const whole = slots.map((s) => solid(s.kind, s));
-    let unit = 90, cx = 0, cy = 0, over = false, clock = 0, since = 0;
+    let unit = 90, tray = 0.6, cx = 0, cy = 0, over = false, clock = 0, since = 0;
 
     // 나무 책상, 조각 쟁반, 그림판
     const desk = el('g', { 'pointer-events': 'none' }, layer);
     adapt(desk, (t) => {
       const [bx, by, bw, bh] = BOARD[t ? 'tall' : 'wide'];
-      cx = bx; cy = by; unit = Math.min((bw - 60) / shape.w, (bh - 60) / shape.h, t ? 108 : 100);
+      cx = bx; cy = by; unit = Math.min((bw - 60) / shape.w, (bh - 60) / shape.h, (t ? 108 : 100) * (part === 'few' ? 1.4 : 1)); tray = Math.min(unit * 0.68, t ? 60 : 66) / 100;
       desk.innerHTML = `<rect width="${view.W}" height="${view.H}" fill="${WOOD.mat}"/>` + line(Array.from({ length: 8 }, (_, i) => `M0 ${60 + i * 150}H${view.W}`).join(''), WOOD.grain, 4)
         + (t ? `<rect x="24" y="782" width="696" height="332" rx="34" fill="${WOOD.tray}"/>` : `<rect x="20" y="112" width="204" height="608" rx="34" fill="${WOOD.tray}"/><rect x="856" y="112" width="257" height="608" rx="34" fill="${WOOD.tray}"/>`)
         + `<rect x="${bx - bw / 2}" y="${by - bh / 2 + 7}" width="${bw}" height="${bh}" rx="34" fill="${WOOD.shade}"/><rect x="${bx - bw / 2}" y="${by - bh / 2}" width="${bw}" height="${bh}" rx="34" fill="${WOOD.board}"/>`;
@@ -85,9 +101,10 @@ export function start(root) {
     seat(target, () => [cx, cy, unit / 100]);
     const help = el('g', { 'pointer-events': 'none' }, layer), set = el('g', {}, layer), front = el('g', { 'pointer-events': 'none' }, layer);
 
-    const pieces = KINDS.map((kind, i) => {
+    const pieces = slots.map((slot) => {
+      const { kind, i } = slot, given = !open.includes(slot);
       const flips = kind === 'P' ? 2 : 1, piece = { kind, i, turn: 0, flip: 0, slot: null, spot: null, loose: false };
-      if (level === 1) Object.assign(piece, { turn: slots[i].turn, flip: slots[i].flip });
+      if (level === 1 || given) Object.assign(piece, { turn: slot.turn, flip: slot.flip });
       // 처음부터 맞는 방향으로 놓인 조각이 없게 한다
       else do { piece.turn = rand(8); piece.flip = rand(flips); } while (slots.some((s) => s.kind === kind && same(kind, s, piece)));
       const g = piece.g = put(set, '');
@@ -97,9 +114,9 @@ export function start(root) {
       // 기울기와 뒤집기는 안쪽 묶음이, 자리와 크기는 바깥 묶음이 맡는다
       const show = (deg, fx) => spin.setAttribute('transform', `rotate(${deg}) scale(${fx} 1)`);
       show(piece.turn * 45, piece.flip ? -1 : 1);
-      const home = (t) => { const [x, y] = HOMES[t ? 'tall' : 'wide'][i]; return [x, y, (unit / 100) * TRAY[t ? 'tall' : 'wide']]; };
+      const home = (t) => { const [x, y] = HOMES[t ? 'tall' : 'wide'][i]; return [x, y, tray]; };
       const onBoard = () => [cx + piece.spot.x * unit, cy + piece.spot.y * unit, unit / 100];
-      seat(g, home);
+      if (given) { piece.spot = { x: slot.x, y: slot.y, turn: slot.turn, flip: slot.flip }; piece.slot = slot; slot.by = piece; piece.given = true; seat(g, onBoard); } else seat(g, home);
 
       const others = () => pieces.filter((p) => p !== piece && p.spot).map((p) => solid(p.kind, p.spot));
       /** 놓인 자리가 맞으면 붙인다. 아이가 놓거나 돌렸을 때만 부른다. */
@@ -141,7 +158,7 @@ export function start(root) {
       let hold = { x: 0, y: 0 };
       piece.drop = check;
       touchable(g, {
-        enabled: () => !over,
+        enabled: () => !over && !given,
         tap: rotate,
         start: (p, from) => {
           lift(); sound.soft(); help.replaceChildren();
@@ -174,7 +191,7 @@ export function start(root) {
     function show() {
       help.replaceChildren();
       const done = (s) => pieces.some((p) => p.spot && p.kind === s.kind && Math.hypot(p.spot.x - s.x, p.spot.y - s.y) < 0.05 && same(s.kind, s, p));
-      const wrong = pieces.find((p) => p.spot && !slots.some((s) => s.kind === p.kind && Math.hypot(p.spot.x - s.x, p.spot.y - s.y) < 0.05));
+      const wrong = pieces.find((p) => p.spot && !p.given && !slots.some((s) => s.kind === p.kind && Math.hypot(p.spot.x - s.x, p.spot.y - s.y) < 0.05));
       if (wrong) { wiggle(wrong.g, 8); return; }
       const s = slots.find((q) => !done(q)), p = s && pieces.find((q) => !q.spot && q.kind === s.kind);
       if (!p) return;
@@ -185,33 +202,49 @@ export function start(root) {
     }
     everyFrame(help, (t) => { clock = t; if (!over && t - since > STUCK) { since = t; show(); } });
 
-    /** 일곱 조각이 한 덩어리가 되어 눈을 뜨고 움직인다. */
+    /** 조각이 한 번 반짝 모였다가 둥근 그림으로 바뀐다. 맞춘 칠교는 왼쪽 아래에 작게 남아, 무엇이 무엇이 되었는지 견주어 볼 수 있다. */
     async function alive() {
       help.remove();
-      const body = seat(el('g', {}, layer), () => [cx, cy, unit / 100]), bob = el('g', {}, body);
-      for (const p of pieces) { bob.append(p.g); seat(p.g, () => [p.spot.x * 100, p.spot.y * 100, 1]); }
-      for (const [x, y] of shape.eyes) el('circle', { cx: x * 100, cy: y * 100, r: 10, fill: INK }, bob);
+      const [art, land] = PICTURES[name], box = () => BOARD[view.tall ? 'tall' : 'wide'];
+      const scene = put(layer, ''), body = seat(el('g', {}, layer), () => [cx, cy, unit / 100]);
+      scene.setAttribute('opacity', 0);
+      adapt(scene, (t) => { const [bx, by, bw, bh] = BOARD[t ? 'tall' : 'wide']; scene.innerHTML = `<clipPath id="tg"><rect x="${bx - bw / 2}" y="${by - bh / 2}" width="${bw}" height="${bh}" rx="34"/></clipPath><g clip-path="url(#tg)"><g transform="translate(${bx} ${by})">${LANDS[land](bw / 2, bh / 2)}</g></g>`; });
+      for (const p of pieces) { body.append(p.g); seat(p.g, () => [p.spot.x * 100, p.spot.y * 100, 1]); }
       say(tangramDone(name));
-      const eyes = [...bob.querySelectorAll('circle')];
-      await fade(target, 1, 0, 300);
-      const h = shape.h * 50, act = {
-        nod: (t) => `translate(0 ${h}) scale(${1 + 0.03 * Math.sin(t * 5)} ${1 - 0.05 * Math.sin(t * 5)}) translate(0 ${-h})`,
-        swim: (t) => `translate(${-26 * Math.sin(t * 1.6)} ${7 * Math.sin(t * 3.2)}) rotate(${3 * Math.sin(t * 2.4)})`,
-        walk: (t) => `translate(${24 * Math.sin(t * 1.5)} ${-6 * Math.abs(Math.sin(t * 5))}) rotate(${2.5 * Math.sin(t * 5)})`,
-        hop: (t) => `translate(0 ${-34 * Math.abs(Math.sin(t * 3.4))})`,
-        fly: (t) => `translate(${20 * Math.sin(t * 1.4)} ${-16 * Math.sin(t * 2.6)}) scale(${0.9 + 0.1 * Math.cos(t * 7)} 1)`,
-        rise: (t) => `translate(${1.6 * Math.sin(t * 40)} ${-30 * (1 - Math.cos(t * 1.4))})`,
+      fade(target, 1, 0, 300);
+      const { x, y, k } = body.pos;
+      await tween(body, 520, (t) => move(body, x, y, k * (1 + 0.07 * Math.sin(Math.PI * t))));
+      // 그림은 크기가 제각각이라 재어서 판에 맞춘다
+      const holder = put(layer, ''), bob = el('g', {}, holder), pic = put(bob, art);
+      holder.setAttribute('opacity', 0);
+      const b = pic.getBBox(), big = () => { const [bx, by, bw, bh] = box(), q = Math.min((bw * 0.62) / b.width, (bh * 0.56) / b.height); return [bx, /nod|walk|hop/.test(shape.act) && land !== 'water' ? by + bh * 0.27 - (b.height * q) / 2 : by - bh * 0.05, q]; }; // 땅에 사는 것은 땅을 딛고 선다
+      move(pic, -(b.x + b.width / 2), -(b.y + b.height / 2), 1);
+      seat(holder, big);
+      const [hx, hy, hk] = big(), small = () => { const [bx, by, bw, bh] = box(), q = 104 / Math.max(shape.w, shape.h) / 100; return [bx - bw / 2 + 84, by + bh / 2 - 84, q]; };
+      sound.good();
+      fade(scene, 0, 1, 700);
+      const card = put(layer, '<rect x="-66" y="-66" width="132" height="132" rx="26" fill="#fbf7ea"/>');
+      card.setAttribute('opacity', 0); seat(card, small); layer.insertBefore(card, body);
+      seat(card, () => [...small().slice(0, 2), 1]);
+      settle(body, 800, small); fade(card, 0, 1, 800);
+      fade(holder, 0, 1, 500);
+      await tween(bob, 800, (t) => { move(holder, hx, hy, hk * (0.35 + 0.65 * t + 0.1 * Math.sin(Math.PI * t))); });
+      seat(holder, big);
+      const h = b.height / 2, act = {
+        nod: (t) => `translate(0 ${h}) scale(${1 + 0.02 * Math.sin(t * 4)} ${1 - 0.035 * Math.sin(t * 4)}) translate(0 ${-h})`,
+        swim: (t) => `translate(${-h * 0.18 * Math.sin(t * 1.6)} ${h * 0.05 * Math.sin(t * 3.2)}) rotate(${3 * Math.sin(t * 2.4)})`,
+        walk: (t) => `translate(${h * 0.2 * Math.sin(t * 1.5)} ${-h * 0.05 * Math.abs(Math.sin(t * 5))}) rotate(${2 * Math.sin(t * 5)})`,
+        hop: (t) => `translate(0 ${-h * 0.22 * Math.abs(Math.sin(t * 3.4))})`,
+        fly: (t) => `translate(${h * 0.2 * Math.sin(t * 1.4)} ${-h * 0.14 * Math.sin(t * 2.6)}) scale(${0.86 + 0.14 * Math.cos(t * 7)} 1)`,
+        rise: (t) => `translate(${h * 0.012 * Math.sin(t * 40)} ${-h * 0.12 * (1 - Math.cos(t * 1.4))})`,
       }[shape.act];
-      everyFrame(bob, (t) => {
-        bob.setAttribute('transform', act(t));
-        for (const e of eyes) e.setAttribute('r', t % 2.2 > 2.05 ? 3 : 10);
-      });
-      await wait(layer, 3600);
+      everyFrame(bob, (t) => bob.setAttribute('transform', act(t)));
+      await wait(layer, 3400);
       finish();
     }
     // 자동 점검에서 읽는 것
     layer.peek = () => pieces.map((p) => {
-      const s = p.slot ?? slots.find((q) => q.kind === p.kind && (level === 3 ? !pieces.some((o) => o.spot && Math.hypot(o.spot.x - q.x, o.spot.y - q.y) < 0.05) : !q.by));
+      const s = p.slot ?? open.find((q) => q.kind === p.kind && (level === 3 ? !pieces.some((o) => o.spot && Math.hypot(o.spot.x - q.x, o.spot.y - q.y) < 0.05) : !q.by));
       let taps = 0;
       if (s && !p.spot) for (const t = { turn: p.turn, flip: p.flip, n: p.taps ?? 0 }; !same(p.kind, s, t) && taps < 9; taps++) { t.turn += 1; t.n += 1; if (p.kind === 'P' && t.n % 4 === 0) t.flip = 1 - t.flip; }
       return { i: p.i, kind: p.kind, done: Boolean(p.spot), x: p.g.pos?.x, y: p.g.pos?.y, taps, to: s && [cx + s.x * unit, cy + s.y * unit] };
