@@ -16,8 +16,9 @@ from scenes import SCENES, ROUND
 SITE = pathlib.Path(__file__).resolve().parent.parent / 'docs'
 W, H, PER, KINDS, EACH = 2496, 1664, 25, 16, 3  # 장면 크기, 장면마다 판 수, 한 판의 물건 종류, 종류마다 개수
 DEEP = 1.5  # 그림 파일은 이만큼 더 촘촘하다. 크게 벌려 볼 때 또렷하게 보인다
-EDITION = 2  # 판의 판본. 물건 자리가 달라지면 올린다
+EDITION = 3  # 판의 판본. 물건 자리가 달라지면 올린다
 SPRITE, PAD = 132, 14
+COLS, CELL, CARD = 5, 172, 190  # 풍경마다 물건 스무 가지를 한 장에 모아 둔다: 한 줄의 수, 장면에 놓을 그림과 카드 그림의 칸 크기
 INK = np.array([38, 53, 74], np.float32)  # 둘레 그림의 갈색 윤곽선과 같은 빛
 DRAW = places.PLACES | indoors.PLACES | outdoors.PLACES
 NAMES = {n: [k for k, _ in v] for n, v in HIDES.items()}  # 풍경마다 숨는 물건 스무 가지의 이름. 판에는 이 차례의 번호로 적는다
@@ -242,8 +243,21 @@ class Scene:
 def dump(v): return json.dumps(v, ensure_ascii=False, separators=(',', ':'))
 
 
+def gather(pictures, cell):
+    """그림들을 한 칸씩 가운데에 놓아 한 장으로 모은다"""
+    out = np.zeros((-(-len(pictures) // COLS) * cell, COLS * cell, 4), np.uint8)
+    for i, a in enumerate(pictures):
+        h, w = a.shape[:2]; assert max(h, w) <= cell, (h, w); y, x = i // COLS * cell + (cell - h) // 2, i % COLS * cell + (cell - w) // 2; out[y:y + h, x:x + w] = a
+    return out
+
+
+def card(a):
+    k = CARD / max(a.shape[:2]); return cv2.resize(a, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
+
+
 def build(job):
-    name, sheet, sprites, art = job
+    name, sheet, art = job
+    arts = things(name); sprites = {n: sprite(a) for n, a in arts.items()}
     s = Scene(name, sprites, art); boards = [s.board(i) for i in range(PER)]
     if sheet:
         for i in (0, 12, 24):
@@ -253,6 +267,8 @@ def build(job):
     (SITE / f'boards/{name}.json').write_text('[\n' + ',\n'.join(dump(b['items']) for b in boards) + '\n]\n')
     cv2.imwrite(str(SITE / f'scenes/{name}.webp'), s.full, [cv2.IMWRITE_WEBP_QUALITY, 84])
     cv2.imwrite(str(SITE / f'scenes/{name}-small.webp'), cv2.resize(s.img, (1133, 755), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, 80])
+    cv2.imwrite(str(SITE / f'things/{name}.webp'), gather(list(sprites.values()), CELL), [cv2.IMWRITE_WEBP_QUALITY, 90])
+    cv2.imwrite(str(SITE / f'things/{name}-card.webp'), gather([card(a) for a in arts.values()], CARD), [cv2.IMWRITE_WEBP_QUALITY, 88])
     return name, sum(len(i[6]) > 0 for b in boards for i in b['items'])
 
 
@@ -262,19 +278,21 @@ def main():
     if not o.art: assert not [n for n in PAINTED if n in o.redo or 'all' in o.redo], '받은 그림은 --art로 원본폴더를 알려 주어야 한다'
     if o.sheet: o.sheet.mkdir(parents=True, exist_ok=True)
     for d in ('boards', 'scenes', 'things'): (SITE / d).mkdir(exist_ok=True)
-    arts = things(); sprites = {n: sprite(arts[n]) for n in NAMES}
     todo = [n for n in SCENES if n in o.redo or 'all' in o.redo or not (SITE / f'boards/{n}.json').exists() or not (SITE / f'scenes/{n}.webp').exists()]
     from concurrent.futures import ProcessPoolExecutor
     with ProcessPoolExecutor(4) as ex:
-        for name, tucked in ex.map(build, [(n, o.sheet, sprites, o.art) for n in todo]): print(name, '| 가려진 물건', tucked, '/', PER * KINDS * EACH, flush=True)
-    for n in NAMES:
-        cv2.imwrite(str(SITE / f'things/{n}.webp'), sprites[n], [cv2.IMWRITE_WEBP_QUALITY, 92])
-        a = arts[n]; k = 190 / max(a.shape[:2]); cv2.imwrite(str(SITE / f'things/{n}-card.webp'), cv2.resize(a, None, fx=k, fy=k, interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, 90])
+        for name, tucked in ex.map(build, [(n, o.sheet, o.art) for n in todo]): print(name, '| 가려진 물건', tucked, '/', PER * KINDS * EACH, flush=True)
     (SITE / 'js/boards.js').write_text(f'''// tools/dense.py가 만든 파일입니다. 직접 고치지 마세요.
-// 물건 자리는 그림마다 boards/이름.json에 {PER}판씩 있다: [번호, x, y, 크기, 기울기, 뒤집기, 앞 물건에 가려지는 곳(가운데에서 잰 반 칸 단위의 다각형들), 곱할 빛, 섞을 둘레 빛깔]
+// 물건 자리는 그림마다 boards/이름.json에 {PER}판씩 있다: [번호, x, y, 크기, 기울기, 뒤집기, 앞 물건에 가려지는 곳(가운데에서 잰 반 칸 단위의 다각형들), 곱할 빛, 섞을 둘레 빛깔(#을 뺀 여섯 자리)]
 export const SCENES = {dump(list(SCENES))};
 export const DEEP = {DEEP}, EDITION = {EDITION}; // 그림 파일이 칸보다 촘촘한 정도, 판의 판본(자리가 달라지면 오른다)
-export const THINGS = {dump([[n, NAMES[n]] for n in NAMES])}; // [파일 이름, 부르는 이름]
+export const THINGS = {dump({n: NAMES[n] for n in SCENES})}; // 그림마다 숨는 물건 스무 가지의 이름. 판의 번호는 이 차례다
+export const COLS = {COLS}, CELL = {CELL}; // things/이름.webp에 물건이 한 줄에 놓인 수와 칸 크기
+/** 물건 하나의 온전한 모습. things/이름-card.webp에서 그 칸만 보여 준다 */
+export const card = (scene, kind, x, y, w, h = w) => {{
+  const s = Math.min(w, h), at = (v) => v * {CARD}; // 네모꼴로 잘라야 옆 칸의 물건이 비치지 않는다
+  return `<svg x="${{x + (w - s) / 2}}" y="${{y + (h - s) / 2}}" width="${{s}}" height="${{s}}" viewBox="${{at(kind % COLS)}} ${{at(Math.floor(kind / COLS))}} {CARD} {CARD}"><image href="./things/${{scene}}-card.webp" width="{COLS * CARD}" height="{-(-20 // COLS) * CARD}"/></svg>`;
+}};
 const ROUND = {dump(ROUND)}, PER = {PER}, FIRST = 4; // 나오는 차례, 그림마다 판 수, 판 번호를 번갈아 매긴 처음 그림의 수
 const number = (s, i) => (s < FIRST ? i * FIRST + s : s * PER + i);
 /** 판 번호(진행 기록)가 어느 그림의 몇째 판인지. 그림이 늘어도 먼저 나간 번호는 바뀌지 않는다. */

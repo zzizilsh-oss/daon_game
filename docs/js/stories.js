@@ -1,6 +1,6 @@
 // 게임마다 왜 하는지 들려주는 짧은 시작 이야기. 장면을 그리고 [말, 움직임]의 목록을 돌려준다.
 import { ART } from './art.js';
-import { THINGS } from './boards.js';
+import { THINGS, card } from './boards.js';
 import { put, el, move, glide, wiggle, wait, fade, tween, shuffle, pick, line, text, everyFrame, view, W, H } from './core.js';
 import { josa } from './korean.js';
 import { letterFriend } from './trays.js';
@@ -127,7 +127,7 @@ export const stories = {
   },
   hidden: (name) => (layer) => {
     const scene = put(layer, `<image href="./scenes/${name}-small.webp" width="1133" height="755"/>`);
-    const things = shuffle(THINGS).slice(0, 7).map(([n], i) => put(layer, `<image href="./things/${n}-card.webp" x="-55" y="-55" width="110" height="110"/>`, 170 + i * 132, 330 + (i % 2) * 70, 0));
+    const things = shuffle(THINGS[name].map((_, k) => k)).slice(0, 7).map((k, i) => put(layer, card(name, k, -55, -55, 110), 170 + i * 132, 330 + (i % 2) * 70, 0));
     const tips = [-1, 1].map(() => put(layer, '<circle r="34" fill="#fffaf0" stroke="#54442f" stroke-width="5" opacity=".92"/><circle r="15" fill="#d9a85c"/>', 566, 330, 0));
     return [
       [PLACES[name], async () => {
@@ -331,11 +331,11 @@ const GARDENS = {
   garden: { guide: '나비', place: '꽃밭', thing: '꽃', verb: '심으면', gone: '바람이 불어서' }, beach: { guide: '꽃게', place: '모래밭', thing: '조개', verb: '놓으면', gone: '파도가 쳐서' }, veg: { guide: '무당벌레', place: '채소밭', thing: '채소', verb: '심으면', gone: '바람이 불어서' },
 };
 const PLACES = {
-  shop: '동물 마을 가게에 손님이 북적북적!\n그런데 물건들이 뒤죽박죽 섞여 버렸어.', toys: '장난감 공방은 오늘도 뚝딱뚝딱 바빠.\n그런데 물건들이 여기저기 숨어 버렸어.',
-  green: '꽃향기가 솔솔 나는 온실이야.\n그런데 물건들이 화분 사이로 숨어 버렸어.', harbor: '바닷가 시장에 배가 들어왔어.\n그런데 바람에 물건들이 날아가 버렸어.',
+  shop: '동물 마을 가게에 손님이 북적북적!\n그런데 물건들이 뒤죽박죽 섞여 버렸어.', toys: '장난감 방에서 친구들이 신나게 놀고 있어.\n그런데 물건들이 여기저기 숨어 버렸어.',
+  green: '채소가 쑥쑥 자라는 온실이야.\n그런데 물건들이 채소 사이로 숨어 버렸어.', harbor: '바닷가 시장에 배가 들어왔어.\n그런데 바람에 물건들이 날아가 버렸어.',
   winter: '눈 내리는 겨울 축제가 열렸어!\n그런데 물건들이 눈밭 사이로 숨어 버렸어.', glass: '햇살이 반짝이는 유리 온실이야.\n그런데 물건들이 꽃 사이로 숨어 버렸어.',
-  camp: '별이 총총한 밤, 숲속 나무집에서 야영을 해.\n그런데 물건들이 어둠 속에 숨어 버렸어.', market: '항구 시장에 맛있는 냄새가 솔솔 나.\n그런데 물건들이 데굴데굴 굴러가 버렸어.',
-  library: '비 오는 날에는 도서관이 참 포근해.\n그런데 물건들이 책 사이로 숨어 버렸어.', train: '칙칙폭폭, 가을 기차역에 기차가 들어왔어.\n그런데 물건들이 짐 사이로 숨어 버렸어.',
+  camp: '별이 총총한 밤, 숲속에서 야영을 해.\n그런데 물건들이 텐트 사이로 숨어 버렸어.', market: '항구 시장에 맛있는 냄새가 솔솔 나.\n그런데 물건들이 데굴데굴 굴러가 버렸어.',
+  library: '쉿! 책이 가득한 도서관이야.\n그런데 물건들이 책 사이로 숨어 버렸어.', train: '칙칙폭폭, 가을 기차역에 기차가 들어왔어.\n그런데 물건들이 짐 사이로 숨어 버렸어.',
   clock: '똑딱똑딱, 다락방 시계 공방이야.\n그런데 물건들이 시계 사이로 숨어 버렸어.',
   space: '우주선이 곧 하늘로 날아갈 거래!\n그런데 물건들이 연장 사이로 숨어 버렸어.',
   bakery: '고소한 냄새가 솔솔 나는 과자 부엌이야.\n그런데 물건들이 과자 사이로 숨어 버렸어.',
@@ -353,7 +353,7 @@ const PLACES = {
   toymaker: '친구들이 새 장난감을 만들고 있어.\n그런데 물건들이 장난감 사이로 숨어 버렸어.',
   canal: '비가 주룩주룩, 배가 다니는 마을이야.\n그런데 물건들이 물가 여기저기에 숨어 버렸어.',
   pottery: '흙으로 그릇을 빚는 공방이야.\n그런데 물건들이 그릇 사이로 숨어 버렸어.',
-  music: '악기 공방에서 고운 소리가 들려.\n그런데 물건들이 악기 사이로 숨어 버렸어.',
+  music: '음악 교실에서 고운 소리가 들려.\n그런데 물건들이 악기 사이로 숨어 버렸어.',
   museum: '커다란 공룡 뼈가 있는 박물관이야.\n그런데 물건들이 유리 상자 사이로 숨어 버렸어.',
   ship: '돛을 활짝 펴고 바다로 나가자!\n그런데 물건들이 갑판 여기저기에 숨어 버렸어.',
 };

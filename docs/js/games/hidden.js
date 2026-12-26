@@ -1,5 +1,5 @@
 // 숨은그림: 꼼꼼한 큰 그림을 두 손가락으로 벌려 가며 아래 쟁반의 물건을 찾는다. 판은 tools/dense.py가 만든다.
-import { THINGS, ORDER, DEEP, EDITION, board } from '../boards.js';
+import { THINGS, COLS, CELL, ORDER, DEEP, EDITION, board, card as picture } from '../boards.js';
 import { put, el, onTap, rand, settings, sound, say, tween, wait, fade, wiggle, seat, adapt, text, move, view, stage, line, quest } from '../core.js';
 import { app, chrome, playRounds } from '../ui.js';
 import { SAY } from '../lines.js';
@@ -13,23 +13,31 @@ const room = () => (view.tall ? 921 : 632); // 큰 그림이 보이는 높이
 const between = (v, a, b) => Math.min(Math.max(a, b), Math.max(Math.min(a, b), v));
 const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
 
-/** 물건 하나를 큰 그림에 그린다. 앞 물건에 가려지는 곳은 빼고 그린다. */
-function paint(ctx, art, [, x, y, size, rot, flip, front]) {
-  ctx.save(); ctx.translate(x, y);
-  if (front) {
-    ctx.beginPath(); ctx.rect(-150, -150, 300, 300);
-    for (const p of front) { for (let i = 0; i < p.length; i += 2) ctx[i ? 'lineTo' : 'moveTo'](p[i] / 2, p[i + 1] / 2); ctx.closePath(); }
-    ctx.clip('evenodd');
-  }
-  ctx.rotate((rot * Math.PI) / 180); ctx.scale((flip ? -size : size) / SPRITE, size / SPRITE);
-  ctx.drawImage(art, -art.width / 2, -art.height / 2);
-  ctx.restore();
+const HAZE = .16, TOUCH = .5, CAST = .24, DUSK = '66,44,30'; // 둘레 빛이 섞이는 정도, 앞 물건 그늘과 뒤 그림자의 진하기, 그늘의 갈색
+const spare = document.createElement('canvas');
+
+/** 물건 하나를 큰 그림에 그린다. 앞 물건에 가려지는 곳은 빼고, 그 자리의 빛에 맞춰 그늘지게 한다(tools/dense.py의 melt와 같은 셈). */
+function paint(ctx, art, [kind, x, y, size, rot, flip, front, light, haze]) {
+  const d = spare.width = spare.height = CUT * DEEP, s = spare.getContext('2d'); // 크기를 다시 넣으면 비워진다
+  const trace = (c, dx = 0) => { for (const p of front) { for (let i = 0; i < p.length; i += 2) c[i ? 'lineTo' : 'moveTo'](p[i] / 2 + dx, p[i + 1] / 2); c.closePath(); } };
+  const thing = (how) => { s.save(); s.globalCompositeOperation = how; s.rotate((rot * Math.PI) / 180); s.scale((flip ? -size : size) / SPRITE, size / SPRITE); s.drawImage(art, (kind % COLS) * CELL, Math.floor(kind / COLS) * CELL, CELL, CELL, -CELL / 2, -CELL / 2, CELL, CELL); s.restore(); };
+  const wash = (how, fill) => { s.globalCompositeOperation = how; s.fillStyle = fill; s.fillRect(-CUT, -CUT, 2 * CUT, 2 * CUT); };
+  s.translate(d / 2, d / 2); s.scale(DEEP, DEEP);
+  thing('source-over'); wash('multiply', `#${light}`); thing('destination-in');
+  s.globalAlpha = HAZE; wash('source-atop', `#${haze}`); s.globalAlpha = 1;
+  // 앞 물건에 닿은 쪽의 그늘: 화면 밖에 그린 모양의 번진 그림자만 물건 위에 떨어뜨린다
+  s.save(); s.shadowColor = `rgba(${DUSK},${TOUCH})`; s.shadowBlur = 10 * DEEP; s.shadowOffsetX = 1000 * DEEP; s.fillStyle = '#000';
+  s.beginPath(); trace(s, -1000); s.fill('nonzero'); s.restore();
+  ctx.save(); ctx.translate(x, y); ctx.beginPath(); ctx.rect(-150, -150, 300, 300); trace(ctx); ctx.clip('evenodd');
+  ctx.shadowColor = `rgba(${DUSK},${CAST})`; ctx.shadowBlur = 7 * DEEP; ctx.shadowOffsetX = 2 * DEEP; ctx.shadowOffsetY = 4 * DEEP;
+  ctx.drawImage(spare, -CUT / 2, -CUT / 2, CUT, CUT); ctx.restore();
 }
 
 export async function start(root) {
   const { no, done } = quest.get(ORDER.length, EDITION), [name, nth] = board(no);
-  const pictures = Promise.all([load(`./scenes/${name}.webp`), ...THINGS.map(([n]) => load(`./things/${n}.webp`))]);
+  const pictures = Promise.all([load(`./scenes/${name}.webp`), load(`./things/${name}.webp`), load(`./things/${name}-card.webp`)]);
   pictures.catch(() => {});
+  const names = THINGS[name];
   const all = await fetch(`./boards/${name}.json`).then((r) => r.json()).then((list) => list[nth], () => null);
   if (!root.isConnected) return;
   if (!all) { app.go('home'); return; } // 판을 못 받았으면 첫 화면으로 돌아간다
@@ -112,15 +120,15 @@ export async function start(root) {
       return { x: view.W / 2 + ((i % row) - (n - 1) / 2) * step, y: t ? 978 + 102 * Math.floor(i / row) : 688, w: Math.min(94, step - 7), h: t ? 94 : 96 };
     };
     for (let i = 0; i < kinds; i++) {
-      const kind = items[i * EACH][0], [file, label] = THINGS[kind];
+      const kind = items[i * EACH][0], label = names[kind];
       const card = seat(el('g', {}, hud), (t) => { const p = place(i, t); return [p.x, p.y]; });
       const face = el('g', {}, card), badge = put(card, '<circle r="15.5" fill="#54442f"/>'), number = text(badge, '', 0, 7.5, 22, '#fffaf0');
       adapt(face, (t) => {
         const { w, h } = place(i, t), a = w - 14, b = h - 24;
-        face.innerHTML = `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="16" fill="#fffaf0" stroke="#54442f" stroke-width="3.5"/><image href="./things/${file}-card.webp" x="${-a / 2}" y="${-h / 2 + 5}" width="${a}" height="${b}"/>`;
+        face.innerHTML = `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="16" fill="#fffaf0" stroke="#54442f" stroke-width="3.5"/>${picture(name, kind, -a / 2, -h / 2 + 5, a, b)}`;
         move(badge, -w / 2 + 14, h / 2 - 13);
       });
-      card.dataset.find = file;
+      card.dataset.find = label;
       const count = () => items.filter((it, j) => it[0] === kind && !found.has(j)).length;
       const show = () => { card.dataset.left = number.textContent = count(); };
       show();
@@ -143,11 +151,11 @@ export async function start(root) {
     let ctx = null, last = Date.now();
     /** 찾은 물건이 제자리에서 떠올라 온전한 모습과 이름을 보여 준 뒤 사라진다. 그림을 옮기면 따라간다. */
     const showFound = async (it) => {
-      const [file, label] = THINGS[it[0]], w = label.length * 30 + 56, g = el('g', { 'pointer-events': 'none' }, layer);
+      const label = names[it[0]], w = label.length * 30 + 56, g = el('g', { 'pointer-events': 'none' }, layer);
       g.dataset.name = label;
-      const halo = put(g, '<circle r="100" fill="#fffaf0"/>'), thing = put(g, `<image href="./things/${file}-card.webp" x="-50" y="-50" width="100" height="100"/>`);
-      const name = put(g, `<rect x="${-w / 2}" y="-24" width="${w}" height="56" rx="24" fill="#8a7462" opacity=".5"/><rect x="${-w / 2}" y="-28" width="${w}" height="56" rx="24" fill="#fbf7ea"/>`);
-      text(name, label, 0, 11, 33);
+      const halo = put(g, '<circle r="100" fill="#fffaf0"/>'), thing = put(g, picture(name, it[0], -50, -50, 100));
+      const tag = put(g, `<rect x="${-w / 2}" y="-24" width="${w}" height="56" rx="24" fill="#8a7462" opacity=".5"/><rect x="${-w / 2}" y="-28" width="${w}" height="56" rx="24" fill="#fbf7ea"/>`);
+      text(tag, label, 0, 11, 33);
       const turn = ((it[4] + 540) % 360) - 180, edge = Math.max(w / 2, 84) + 14, mix = (a, b, t) => a + (b - a) * t;
       let up = 0, away = 0;
       const follow = () => {
@@ -157,7 +165,7 @@ export async function start(root) {
         move(g, gx, mix(y, between(y, 190, room() - 96), up) - away * 14);
         thing.setAttribute('transform', `rotate(${turn * (1 - up)}) scale(${it[5] ? -k : k} ${k})`);
         halo.setAttribute('transform', `scale(${mix(0.3, 0.92, up)})`); halo.setAttribute('opacity', up * 0.86);
-        move(name, between(gx, edge, view.W - edge) - gx, low ? 122 : -122); name.setAttribute('opacity', up);
+        move(tag, between(gx, edge, view.W - edge) - gx, low ? 122 : -122); tag.setAttribute('opacity', up);
       };
       labels.add(follow); follow();
       await tween(g, 420, (t) => { up = t; follow(); });
@@ -173,7 +181,7 @@ export async function start(root) {
       let best = -1, near = Infinity;
       items.forEach((it, i) => { const d = Math.hypot(it[1] - x, it[2] - y); if (!found.has(i) && d < it[3] * 0.55 + 9 / at.s && d < near) { near = d; best = i; } });
       if (best < 0) return; // 틀려도 아무 일도 일어나지 않는다
-      const it = items[best], label = THINGS[it[0]][1];
+      const it = items[best], label = names[it[0]];
       found.add(best); last = Date.now();
       quest.keep(no, [...found], EDITION);
       erase(best); glow?.remove();
@@ -218,11 +226,11 @@ export async function start(root) {
     });
     labels.add(() => { eye = [...centre(), at.s / least()]; });
     keep();
-    pictures.then(([scene, ...art]) => {
+    pictures.then(([scene, art]) => {
       if (!layer.isConnected) return;
       const c = canvas.getContext('2d');
       c.drawImage(scene, 0, 0, canvas.width, canvas.height);
-      const set = (it) => { c.save(); c.scale(DEEP, DEEP); paint(c, art[it[0]], it); c.restore(); };
+      const set = (it) => { c.save(); c.scale(DEEP, DEEP); paint(c, art, it); c.restore(); };
       // 물건마다 놓일 자리의 배경을 한 장에 모아 둔다. 찾을 때마다 큰 그림을 다시 풀지 않아도 된다.
       const under = document.createElement('canvas'), row = 8, cut = CUT * DEEP, corner = (it) => [between(Math.round(it[1] * DEEP - cut / 2), 0, canvas.width - cut), between(Math.round(it[2] * DEEP - cut / 2), 0, canvas.height - cut)];
       under.width = cut * row; under.height = cut * Math.ceil(items.length / row);
@@ -239,6 +247,6 @@ export async function start(root) {
       ctx = c; last = Date.now();
       say(again ? SAY.resume : SAY.find);
     }, () => { if (layer.isConnected) app.go('home'); }); // 그림을 못 받았으면 첫 화면으로 돌아간다
-    layer.seek = () => ({ no, ready: Boolean(ctx), zoom: at.s / least(), left: items.flatMap((it, i) => (found.has(i) ? [] : [[THINGS[it[0]][0], ...spot(it), THINGS[it[0]][1]]])) }); // 자동 점검용
+    layer.seek = () => ({ no, ready: Boolean(ctx), zoom: at.s / least(), left: items.flatMap((it, i) => (found.has(i) ? [] : [[it[0], ...spot(it), names[it[0]]]])) }); // 자동 점검용
   }), again ? null : stories.hidden(name));
 }

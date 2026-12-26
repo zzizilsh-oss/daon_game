@@ -33,12 +33,13 @@ def test_there_are_many_different_boards(page):
                 assert all(math.dist((x, y), q[1:3]) > 90 for q in items[:j]), (scene, no, j)
                 assert all(math.dist((x, y), q) > 60 for q in used[kind]), (scene, no, j)  # 같은 그림에서 같은 물건이 전에 있던 자리에 다시 나오지 않는다
             for kind, x, y, *_ in items: used[kind].append((x, y))
-            assert sum(len(i) > 6 for i in items) >= 10  # 앞 물건에 일부가 가려진 물건
+            assert sum(len(i[6]) > 0 for i in items) >= 10  # 앞 물건에 일부가 가려진 물건
+    names = [w for s in scenes for w in things[s]]; assert set(things) == set(scenes) and len(names) == len(set(names)) == 600  # 그림마다 숨는 물건 스무 가지가 모두 다르다
 
 
 def test_every_picture_can_be_loaded(page):
-    bad = page.evaluate("""async () => { const { SCENES, THINGS } = await import('./js/boards.js'), bad = [];
-      for (const [src, w] of [...SCENES.flatMap(n => [[`scenes/${n}.webp`, 3744], [`scenes/${n}-small.webp`, 1133]]), ...THINGS.flatMap(([n]) => [[`things/${n}.webp`], [`things/${n}-card.webp`]])]) { const i = new Image(); i.src = src; try { await i.decode(); if (w && i.width !== w) bad.push(src); } catch { bad.push(src); } } return bad }""")
+    bad = page.evaluate("""async () => { const { SCENES } = await import('./js/boards.js'), bad = [];
+      for (const [src, w] of [...SCENES.flatMap(n => [[`scenes/${n}.webp`, 2496], [`scenes/${n}-small.webp`, 1133]]), ...SCENES.flatMap(n => [[`things/${n}.webp`, 860], [`things/${n}-card.webp`, 950]])]) { const i = new Image(); i.src = src; try { await i.decode(); if (w && i.width !== w) bad.push(src); } catch { bad.push(src); } } return bad }""")
     assert bad == []
 
 
@@ -109,7 +110,7 @@ def test_found_things_leave_the_picture(side):
     pg.evaluate(PIXELS); assert pg.evaluate(APART, [1, 2])[0] <= 4  # 지우고 남은 그림이 처음부터 그 물건 없이 그린 그림과 같다
     while len(left := ask(pg, "return L.seek().left")) > 1: find(pg, left[0])
     find(pg, left[0]); pg.evaluate(PIXELS)
-    pg.evaluate("""async () => { const { board } = await import('./js/boards.js'), i = new Image(), c = document.createElement('canvas'); i.src = `./scenes/${board(0)[0]}.webp`; await i.decode(); c.width = 3744; c.height = 2496; const x = c.getContext('2d'); x.drawImage(i, 0, 0); kept.push(x.getImageData(0, 0, 3744, 2496).data) }""")
+    pg.evaluate("""async () => { const { board } = await import('./js/boards.js'), i = new Image(), c = document.createElement('canvas'); i.src = `./scenes/${board(0)[0]}.webp`; await i.decode(); c.width = 3744; c.height = 2496; const x = c.getContext('2d'); x.drawImage(i, 0, 0, 3744, 2496); kept.push(x.getImageData(0, 0, 3744, 2496).data) }""")
     assert pg.evaluate(APART, [3, 4])[0] <= 4  # 다 찾으면 원래 그림만 남는다
 
 
