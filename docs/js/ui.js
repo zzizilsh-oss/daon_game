@@ -141,7 +141,7 @@ export function chooser(root, question, choices, size = 42, more = null) {
     const choose = (b, mode) => onTap(b, async () => { picked = true; sound.soft(); await fade(layer, 1, 0, 300); layer.remove(); go(mode); }, () => !picked);
     choices.forEach(([mode, label, art], i) => {
       const b = put(layer, `<rect x="-150" y="-131" width="300" height="346" rx="40" fill="#93ab90"/><rect x="-150" y="-139" width="300" height="346" rx="40" fill="#f1eadb"/>${art}`);
-      seat(b, (t) => (more ? (t ? [372, 262 + i * 250, 0.7] : [240 + i * 326.5, 322, 0.94]) : t ? [372, 306 + i * 290, 0.82] : [240 + i * 326.5, 345, 1]));
+      seat(b, (t) => (choices.length === 4 ? (t ? [200 + (i % 2) * 344, 390 + Math.floor(i / 2) * 380, 1.02] : [168 + i * 265.7, 355, 0.84]) : more ? (t ? [372, 262 + i * 250, 0.7] : [240 + i * 326.5, 322, 0.94]) : t ? [372, 306 + i * 290, 0.82] : [240 + i * 326.5, 345, 1]));
       text(b, label, 0, 175, size);
       b.dataset.mode = mode;
       choose(b, mode);

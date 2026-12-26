@@ -49,7 +49,9 @@ def body(ch):
     ring = lambda q: 'M' + 'L'.join(f'{a:g} {b:g}' for a, b in (at(*p) for p in list(q.simplify(.35).coords)[:-1])) + 'Z'
     def cut(y):  # 그 높이에서 몸의 왼쪽 끝과 오른쪽 끝
         b = fat.intersection(box(x1 - 1, y - 1, x2 + 1, y + 1)).bounds; return at(b[0], y), at(b[2], y)
-    mid, low, high = cut(y1 + (y2 - y1) * .56), cut(y2 - 7), cut(y1 + 6)
+    low, high = cut(y2 - 7), cut(y1 + 6)
+    rows = [cut(y1 + (y2 - y1) * t / 100) for t in range(38, 80, 3)]  # 팔은 몸이 바깥으로 가장 나온 높이에 붙인다
+    mid = min((r[0] for r in rows), key=lambda q: (round(q[0] / 6), abs(q[1] - rows[6][0][1]))), max((r[1] for r in rows), key=lambda q: (round(q[0] / 6), -abs(q[1] - rows[6][0][1])))
     return dict(d=ring(fat.exterior) + ''.join(ring(q) for q in fat.interiors if q.length > 30), arms=[mid[0], mid[1]], feet=[low[0][0], low[1][0]], top=[round(high[0][0] + (high[1][0] - high[0][0]) * (.5 if high[1][0] - high[0][0] < 70 else .84), 1), at(0, y1)[1]], face=at(FACES[ch][0] * sx, FACES[ch][1] * sy), k=.62 if ch in 'ㄹㅌㅑㅕㅂㅋㅛㅠㅍㅊㅎ345689' else .8, w=round((x2 - x1) * SIZE, 1), h=round((y2 - y1) * SIZE, 1))
 
 

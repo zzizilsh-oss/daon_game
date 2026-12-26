@@ -48,12 +48,18 @@ def finger(pg, kind, n, x, y):
 MODES = dict(trace=['picture', 'hangul', 'number'], draw=['free', 'copy', 'paint'])
 
 
-def enter(pg, game, story=False, mode=None):
+KINDS = ['dino', 'number', 'letter', 'animal']  # 보고 그리기와 색칠하기에서 고르는 묶음
+
+
+def enter(pg, game, story=False, mode=None, kind='animal'):
     """게임을 연다. 시작 이야기는 건너뛰기 단추로 넘긴다."""
     pg.evaluate("g => testing.app.go(g)", game)
     if game in MODES:
         until(pg, "document.querySelectorAll('#stage > g').length === 1 && Boolean(document.querySelector('[data-mode]'))")
         at = MODES[game].index(mode or MODES[game][0]); tap(pg, *((372, 306 + at * 290) if tall(pg) else (240 + at * 326.5, 345)))
+        if game == 'draw' and mode in ('copy', 'paint'):
+            until(pg, f"document.querySelectorAll('#stage > g').length === 1 && Boolean(document.querySelector('[data-mode={kind}]'))")
+            at = KINDS.index(kind); tap(pg, *((200 + at % 2 * 344, 390 + at // 2 * 380) if tall(pg) else (168 + at * 265.7, 355)))
     until(pg, "document.querySelectorAll('#stage > g').length === 1 && Boolean(document.querySelector('[data-role=skip]'))")
     if story: return
     tap(pg, *((372, 1030) if tall(pg) else (1030, 670)))

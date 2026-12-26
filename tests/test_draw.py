@@ -6,7 +6,7 @@ from PIL import Image
 from play import *
 
 
-def begin(pg, mode, **kw): configure(pg, **kw); fast(pg); enter(pg, 'draw', mode=mode); ready(pg)
+def begin(pg, mode, kind='animal', **kw): configure(pg, **kw); fast(pg); enter(pg, 'draw', mode=mode, kind=kind); ready(pg)
 def crayon(pg, i): tap(pg, *ask(pg, f"return at(L.querySelector('[data-crayon=\"{i}\"]'))"))
 def alive(pg): until(pg, '() => {' + LAYER + "return L && L.querySelectorAll('[data-alive]').length > 0}")
 
@@ -22,20 +22,42 @@ def test_every_way_of_drawing_to_the_end(page, mode, help, side):
     until(page, "document.getElementById('stage').dataset.scene === 'home'")
 
 
-def test_every_friend_and_scene_comes_alive(page):
+PAPER_FITS = '''async () => {
+  const { ART } = await import('./js/art.js'), { put } = await import('./js/core.js'), stage = document.getElementById('stage');
+  const all = Object.keys(ART.draw.models);
+  const box = (g) => { const q = [...g.querySelectorAll('path,rect,ellipse,circle')].map((n) => { const b = n.getBBox(), m = g.getScreenCTM().inverse().multiply(n.getScreenCTM()), p = [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]].map(([x, y]) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f]); return [Math.min(...p.map((c) => c[0])), Math.min(...p.map((c) => c[1])), Math.max(...p.map((c) => c[0])), Math.max(...p.map((c) => c[1]))]; }); return q.sort((a, b) => a[0] - b[0] || a[1] - b[1]); };
+  const papers = [...document.querySelectorAll('[data-role=paper]')].flatMap(box).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const gaps = all.map((n) => { const g = put(stage, ART.draw.models[n].art); g.querySelectorAll('[fill=none]').forEach((e) => e.remove()); const q = box(g); g.remove(); return q.length !== papers.length ? 999 : Math.max(...q.map((b, i) => Math.max(...b.map((v, j) => Math.abs(v - papers[i][j]))))); });
+  return Math.min(...gaps);
+}'''
+
+
+@pytest.mark.parametrize('side', ['wide', 'tall'])
+@pytest.mark.parametrize('mode', ['copy', 'paint'])
+@pytest.mark.parametrize('kind', KINDS)
+def test_every_friend_and_scene_comes_alive(page, kind, mode, side):
     """모든 보기 그림과 색칠 장면을 가로와 세로에서 깨워 본다"""
-    kinds = page.evaluate("async () => { const { draw } = (await import('./js/art.js')).ART; return [Object.keys(draw.models).length, Object.keys(draw.scenes).length] }")
-    assert kinds == [11, 6]
-    for side in range(2):
-        turn(page)
-        for mode, n in zip(('copy', 'paint'), kinds):
-            for _ in range(-(-n // 2)):
-                begin(page, mode)
-                for i in range(2):
-                    ready(page); mark_done(page); at = paper(page)
-                    stroke(page, [at(.1, .5), at(.5, .52), at(.9, .5)], 1); stroke(page, [at(.5, .1), at(.52, .9)], 1); tap(page, *role(page, 'done')); alive(page)
-                    assert ask(page, "return L.querySelectorAll('[data-alive]').length") >= (1 if mode == 'copy' else 6)
-                    if i == 0: until(page, '() => {' + LAYER + "return L && L.id !== 'done'}")
+    n = page.evaluate("async ([k, m]) => (await import('./js/art.js')).ART.draw.kinds[k][m].length", [kind, mode])
+    assert n == dict(copy=dict(dino=7, number=10, letter=24, animal=11), paint=dict(dino=6, number=10, letter=16, animal=12))[mode][kind]
+    if side == 'tall': turn(page)
+    for _ in range(-(-n // 2)):
+        begin(page, mode, kind)
+        for i in range(2):
+            ready(page); mark_done(page); at = paper(page)
+            stroke(page, [at(.1, .5), at(.5, .52), at(.9, .5)], 1); stroke(page, [at(.5, .1), at(.52, .9)], 1); tap(page, *role(page, 'done')); alive(page)
+            assert ask(page, "return L.querySelectorAll('[data-alive]').length") >= (1 if mode == 'copy' else 5)
+            if mode == 'copy': assert page.evaluate(PAPER_FITS) < 0.5  # 뒤에 깐 흰 종이가 그림과 꼭 맞는다
+            if i == 0: until(page, '() => {' + LAYER + "return L && L.id !== 'done'}")
+    assert page.evaluate("([k, m]) => JSON.parse(localStorage.getItem('calm-play-theme'))[`draw-${m === 'copy' ? 'model' : 'scene'}-${k}`].length", [kind, mode]) == n % 2 * (n - 1)  # 한 번씩 모두 나왔다
+
+
+@pytest.mark.parametrize('side', ['wide', 'tall'])
+def test_finished_picture_can_be_opened_while_painting(page, side):
+    if side == 'tall': turn(page)
+    begin(page, 'paint'); at = paper(page); stroke(page, [at(.3, .3), at(.6, .6)], 1)
+    tap(page, *role(page, 'peek')); assert ask(page, "return Boolean(L.querySelector('[data-role=big]'))")
+    page.wait_for_timeout(100); tap(page, *at(.5, .5)); assert ask(page, "return !L.querySelector('[data-role=big]')") and lines_drawn(page) == 1  # 접을 때 누른 것은 칠이 되지 않는다
+    stroke(page, [at(.2, .7), at(.6, .8)], 1); assert lines_drawn(page) == 2
 
 
 def test_empty_paper_is_not_finished(page):
