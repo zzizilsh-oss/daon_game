@@ -6,61 +6,34 @@
 이미 판이 있는 그림은 건너뛴다. 다시 만들려면 --redo에 이름을 적는다. 이미 나간 판을 바꾸면 하던 판의 물건 자리가 달라지니 조심한다.
 그림폴더에는 장면 원본(shop.png 등), 물건 모음판(things1.png, things2.png: 흰 바탕 4x3칸), 장면마다 앞 물건의 윤곽(shop.pkl: tools/dense_masks.py가 만듦)이 있어야 한다.
 원본은 커서 저장소에 넣지 않았다. 그림을 더할 때는 tools/scenes.py에 한 줄을 더하고 docs/js/stories.js의 PLACES에 이야기를 적는다."""
-import argparse, json, pathlib, pickle, random
+import argparse, json, os, pathlib, random
 import cv2
 import numpy as np
+import indoors, outdoors, places
+from scenery import HIDE
 from scenes import SCENES, ROUND
 
 SITE = pathlib.Path(__file__).resolve().parent.parent / 'docs'
 W, H, PER, KINDS, EACH = 2496, 1664, 25, 16, 3  # 장면 크기, 장면마다 판 수, 한 판의 물건 종류, 종류마다 개수
+DEEP = 1.5  # 그림 파일은 이만큼 더 촘촘하다. 크게 벌려 볼 때 또렷하게 보인다
+EDITION = 2  # 판의 판본. 물건 자리가 달라지면 올린다
 SPRITE, PAD = 132, 14
-LIGHT = np.array([.80, .90, .95])  # 장면의 따뜻한 빛에 맞춘다 (파랑, 초록, 빨강)
-INK = np.array([22, 34, 48], np.float32)
-SHEETS = [['bell', 'mushroom', 'duck', 'key', 'mitten', 'snail', 'boat', 'spoon', 'acorn', 'bird', 'glasses', 'candle'],
-          ['harmonica', 'top', 'feather', 'watch', 'yarn', 'can', 'pinecone', 'lock', 'ladybird', 'comb', 'scroll', 'shell']]
-HOLES = {'can', 'watch', 'lock', 'comb', 'key', 'candle', 'yarn'}  # 안쪽 구멍도 뚫어야 하는 물건
+INK = np.array([44, 54, 68], np.float32)
+DRAW = places.PLACES | indoors.PLACES | outdoors.PLACES
 NAMES = dict(bell='종', mushroom='버섯', duck='나무 오리', key='열쇠', mitten='장갑', snail='달팽이', boat='종이배', spoon='숟가락', acorn='도토리', bird='파랑새', glasses='안경', candle='촛불',
              harmonica='하모니카', top='팽이', feather='깃털', watch='시계', yarn='털실', can='물뿌리개', pinecone='솔방울', lock='자물쇠', ladybird='무당벌레', comb='머리빗', scroll='두루마리', shell='소라')
-SIZES = {'ladybird': (32, 38), 'acorn': (36, 44), 'key': (54, 62)}  # 나머지는 46~60
+SIZES = {'ladybird': (34, 46), 'acorn': (34, 46), 'key': (46, 58)}  # 나머지는 40~52
 WHOLE = {'key'}  # 가늘어서 일부를 가리면 알아볼 수 없는 물건
-CLEAR = 4.5  # 보이는 정도의 아래 끝: 둘레와의 빛깔 차이를 보이는 넓이만큼 더해 크기로 나눈 값
+CLEAR = 4  # 보이는 정도의 아래 끝: 둘레와의 빛깔 차이를 보이는 넓이만큼 더해 크기로 나눈 값
 UPRIGHT = {'bird', 'candle', 'duck', 'can', 'mushroom'}  # 거꾸로 두면 어색한 물건
-def cut(sheet, names):
-    """흰 바탕 모음판에서 물건을 하나씩 투명하게 오려 낸다"""
-    out, h, w = {}, sheet.shape[0] // 3, sheet.shape[1] // 4
-    for i, name in enumerate(names):
-        r, c = divmod(i, 4)
-        t = sheet[h * r:h * (r + 1), w * c:w * (c + 1)]
-        n, lab, st, _ = cv2.connectedComponentsWithStats((t.min(2) > 246).astype(np.uint8), connectivity=4)
-        edge = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
-        back = np.isin(lab, edge[edge > 0])
-        if name in HOLES: back |= np.isin(lab, [j for j in range(1, n) if st[j, 4] > 120])
-        n, lab, st, _ = cv2.connectedComponentsWithStats((~back).astype(np.uint8))
-        a = cv2.GaussianBlur(cv2.erode((lab == 1 + st[1:, 4].argmax()).astype(np.uint8), np.ones((3, 3))) * 255, (0, 0), .9)
-        ys, xs = np.where(a > 8)
-        out[name] = np.dstack([t, a])[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-    return out
-
-
-def brass(art):
-    """검은 쇠붙이를 놋쇠 빛으로 밝힌다. 어두운 구석에서도 알아볼 수 있어야 한다"""
-    g = cv2.cvtColor(art[..., :3], cv2.COLOR_BGR2GRAY).astype(np.float32); lo, hi = np.percentile(g[art[..., 3] > 250], (3, 97))
-    t = np.clip((g - lo) / (hi - lo), 0, 1)[..., None] ** .7
-    dark, mid, light = (np.array(v, np.float32) for v in ((28, 52, 78), (72, 150, 196), (168, 222, 246)))
-    rgb = np.where(t < .6, dark + (mid - dark) * t / .6, mid + (light - mid) * (t - .6) / .4)
-    return np.dstack([rgb, art[..., 3]]).clip(0, 255).astype(np.uint8)
-
-
-def sprite(art):
-    """장면에 놓을 물건: 빛을 맞추고 가는 테두리와 옅은 그림자를 함께 굽는다. 색은 알파가 곱해지지 않은 값"""
-    k = SPRITE / max(art.shape[:2]); pre = art.astype(np.float32); pre[..., :3] *= pre[..., 3:] / 255
-    pre = cv2.resize(pre, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
-    pre = cv2.copyMakeBorder(pre, PAD, PAD, PAD, PAD, cv2.BORDER_CONSTANT); a = pre[..., 3] / 255
-    rim = np.clip(cv2.dilate(a, np.ones((5, 5))) - a, 0, 1) * .6
-    under = 1 - (1 - rim) * (1 - cv2.GaussianBlur(a, (0, 0), 6) * .42)
-    alpha = a + under * (1 - a)
-    rgb = (pre[..., :3] * LIGHT + INK * .8 * (under * (1 - a))[..., None]) / np.maximum(alpha, 1e-3)[..., None]
-    return np.dstack([rgb, alpha * 255]).clip(0, 255).astype(np.uint8)
+def sprite(art, thick=1.3, strength=.62, size=46):
+    """장면에 놓을 물건: 바깥에 가는 테두리(보통 크기에서 thick 칸, 진하기 strength)를 두른다. 색은 알파가 곱해지지 않은 값"""
+    k = SPRITE / max(art.shape[:2]); t = thick / size * SPRITE / k; r = int(np.ceil(t)) + 2
+    a = cv2.copyMakeBorder(art, r, r, r, r, cv2.BORDER_CONSTANT).astype(np.float32); al = a[..., 3] / 255
+    rim = np.clip(t - cv2.distanceTransform((al < .5).astype(np.uint8), cv2.DIST_L2, 5) + .5, 0, 1) * strength * (1 - al)
+    pre = np.dstack([a[..., :3] * al[..., None] + INK * rim[..., None], (al + rim) * 255])
+    pre = cv2.copyMakeBorder(cv2.resize(pre, None, fx=k, fy=k, interpolation=cv2.INTER_AREA), PAD - 2, PAD - 2, PAD - 2, PAD - 2, cv2.BORDER_CONSTANT)
+    return np.dstack([pre[..., :3] / np.maximum(pre[..., 3:] / 255, 1e-3), pre[..., 3]]).clip(0, 255).astype(np.uint8)
 
 
 def stamp(art, size, rot, flip):
@@ -72,27 +45,57 @@ def stamp(art, size, rot, flip):
     return cv2.warpAffine(pre, m, (d, d), flags=cv2.INTER_AREA)
 
 
+def shoot(*svgs, clear=False):
+    """SVG를 크롬으로 찍는다. (그림, 배율)마다 배열 하나"""
+    from playwright.sync_api import sync_playwright
+    out = []
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path=os.environ.get('CHROME'))
+        for svg, k in svgs:
+            pg = b.new_page(viewport=dict(width=400 if clear else W, height=400 if clear else H), device_scale_factor=k); pg.set_content(f'<body style="margin:0">{svg}')
+            out.append(cv2.imdecode(np.frombuffer(pg.screenshot(omit_background=clear), np.uint8), cv2.IMREAD_UNCHANGED if clear else cv2.IMREAD_COLOR)); pg.close()
+        b.close()
+    return out
+
+
+def things():
+    """숨는 물건을 하나씩 투명한 바탕에 그려 딱 맞게 자른다"""
+    out = {}
+    for n, a in zip(HIDE, shoot(*[(f'<svg width="400" height="400" viewBox="-70 -70 140 140">{f()}</svg>', 1) for f in HIDE.values()], clear=True)):
+        ys, xs = np.where(a[..., 3] > 0); out[n] = a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    return out
+
+
 class Scene:
-    def __init__(self, name, art, sprites):
-        self.name, self.sprites = name, sprites
-        self.img = cv2.imread(str(art / f'{name}.png'))
+    def __init__(self, name, sprites):
+        self.name, self.sprites = name, sprites; page = DRAW[name](); self.full, marks = shoot((page.svg(), DEEP), (page.marks(), 1))
+        self.img = cv2.resize(self.full, (W, H), interpolation=cv2.INTER_AREA)
         lab = cv2.cvtColor(self.img.astype(np.float32) / 255, cv2.COLOR_BGR2LAB); self.lab = lab
         self.mean = cv2.blur(lab, (56, 56)); sq = cv2.blur(lab[..., 0] ** 2, (56, 56))
         self.busy = np.sqrt(np.maximum(sq - self.mean[..., 0] ** 2, 0))
         self.free = np.ones((H, W), bool)
-        for a, b, c, d in SCENES[name]['faces']: self.free[int(b * 1.248):int(d * 1.248), int(a * 1.248):int(c * 1.248)] = False
-        self.masks = pickle.load(open(art / f'{name}.pkl', 'rb'))
+        for a, b, c, d in page.faces: self.free[max(int(b), 0):max(int(d), 0), max(int(a), 0):max(int(c), 0)] = False
+        self.masks = []  # 앞 물건의 보이는 모양(가장 큰 덩어리). 뒤에 물건을 숨긴다
+        ids = marks[..., 2].astype(int) * 65536 + marks[..., 1].astype(int) * 256 + marks[..., 0]
+        order = np.argsort(ids, axis=None, kind='stable'); ends = np.searchsorted(ids.ravel()[order], np.arange(1, len(page.items) + 2))
+        for i, (p, q) in enumerate(zip(ends, ends[1:]), 1):
+            if q - p < 900: continue
+            ys, xs = np.divmod(order[p:q], W)
+            y, x = ys.min(), xs.min(); m = (ids[y:ys.max() + 1, x:xs.max() + 1] == i).astype(np.uint8)
+            _, part, st, _ = cv2.connectedComponentsWithStats(m); j = 1 + st[1:, 4].argmax(); a, b, w, h, area = st[j]
+            if area >= 900 and w <= 1500: self.masks.append((x + a, y + b, part[b:b + h, a:a + w] == j, i))
         self.spots = {n: [] for n in NAMES}  # 물건마다 지금까지 쓴 자리. 판이 달라지면 자리도 달라야 한다
+        self.far, self.looks = 16, {}
 
     def look(self, name):
         """물건의 평균 빛깔"""
-        s = self.sprites[name]; on = s[..., 3] > 250
-        return cv2.cvtColor(s[..., :3].astype(np.float32) / 255, cv2.COLOR_BGR2LAB)[on].mean(0)
+        if name not in self.looks: s = self.sprites[name]; self.looks[name] = cv2.cvtColor(s[..., :3].astype(np.float32) / 255, cv2.COLOR_BGR2LAB)[s[..., 3] > 250].mean(0)
+        return self.looks[name]
 
     def liking(self, name, x, y):
         """그 자리에 얼마나 잘 섞이는지. 빛깔이 비슷하고 둘레가 복잡할수록 높다"""
-        d = np.linalg.norm((self.mean[y, x] - self.look(name)) * (.7, 1.2, 1.2), axis=-1)
-        return np.exp(-((d - 11) / 11) ** 2) * np.clip((self.busy[y, x] - 6) / 12, 0, 1)
+        d = np.linalg.norm((self.mean[y, x] - self.look(name)) * (.6, 1.2, 1.2), axis=-1)
+        return np.exp(-((d - self.far) / 14) ** 2) * np.clip((self.busy[y, x] - 3) / 10, .02, 1)
 
     def fits(self, name, x, y, size, taken):
         m = size * .62 + 14
@@ -115,9 +118,16 @@ class Scene:
         return gap.mean() > 15 and gap.sum() / size ** 2 > CLEAR
 
     def tilt(self, name, rng): return rng.randint(-22, 22) if name in UPRIGHT else rng.randint(-180, 180)
-    def size(self, name, rng): return rng.randint(*SIZES.get(name, (46, 60)))
+    def size(self, name, rng): return rng.randint(*SIZES.get(name, (40, 52)))
 
     def open_spot(self, name, taken, rng, nrng):
+        """비슷한 빛깔의 자리부터, 없으면 조금씩 더 다른 자리에서 찾는다"""
+        for self.far in (16, 16, 26, 40, 55):
+            got = self.spot(name, taken, rng, nrng)
+            if got: break
+        self.far = 16; return got
+
+    def spot(self, name, taken, rng, nrng):
         x = nrng.integers(40, W - 40, 1400); y = nrng.integers(40, H - 40, 1400)
         good = self.liking(name, x, y) * nrng.uniform(.55, 1, 1400)
         for i in np.argsort(-good)[:260]:
@@ -157,7 +167,7 @@ class Scene:
 
     def board(self, no):
         rng, nrng = random.Random(f'{self.name}{no}'), np.random.default_rng(no * 31 + len(self.name) * 7 + ord(self.name[0]))
-        kinds = [n for n in NAMES if n not in SCENES[self.name]['skip']]
+        kinds = [n for n in NAMES if n not in SCENES[self.name]]
         kinds.sort(key=lambda n: (len(self.spots[n]) + rng.random() * 14)); kinds = kinds[:KINDS]; rng.shuffle(kinds)
         taken, out, new = [], [], []
         for name in kinds:
@@ -185,38 +195,36 @@ def dump(v): return json.dumps(v, ensure_ascii=False, separators=(',', ':'))
 
 
 def build(job):
-    name, art, sheet, sprites = job
-    s = Scene(name, art, sprites); boards = [s.board(i) for i in range(PER)]
+    name, sheet, sprites = job
+    s = Scene(name, sprites); boards = [s.board(i) for i in range(PER)]
     if sheet:
         for i in (0, 12, 24):
             img = s.paint(boards[i]); cv2.imwrite(str(sheet / f'{name}{i}.png'), img)
             t = [cv2.resize(cv2.copyMakeBorder(img, 80, 80, 80, 80, cv2.BORDER_CONSTANT)[y:y + 160, x:x + 160], (240, 240), interpolation=cv2.INTER_CUBIC) for _, x, y, *_ in boards[i]['items']]
             cv2.imwrite(str(sheet / f'{name}{i}_spots.jpg'), np.vstack([np.hstack(t[r:r + 8]) for r in range(0, 48, 8)]))
     (SITE / f'boards/{name}.json').write_text('[\n' + ',\n'.join(dump(b['items']) for b in boards) + '\n]\n')
-    cv2.imwrite(str(SITE / f'scenes/{name}.webp'), s.img, [cv2.IMWRITE_WEBP_QUALITY, 78])
-    cv2.imwrite(str(SITE / f'scenes/{name}-small.webp'), cv2.resize(s.img, (1133, 755), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, 70])
+    cv2.imwrite(str(SITE / f'scenes/{name}.webp'), s.full, [cv2.IMWRITE_WEBP_QUALITY, 84])
+    cv2.imwrite(str(SITE / f'scenes/{name}-small.webp'), cv2.resize(s.img, (1133, 755), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, 80])
     return name, sum(len(i) > 6 for b in boards for i in b['items'])
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0]); ap.add_argument('art', type=pathlib.Path); ap.add_argument('--sheet', type=pathlib.Path); ap.add_argument('--redo', nargs='*', default=[])
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0]); ap.add_argument('--sheet', type=pathlib.Path); ap.add_argument('--redo', nargs='*', default=[])
     o = ap.parse_args()
     if o.sheet: o.sheet.mkdir(parents=True, exist_ok=True)
     for d in ('boards', 'scenes', 'things'): (SITE / d).mkdir(exist_ok=True)
-    arts = {}
-    for i, names in enumerate(SHEETS): arts.update(cut(cv2.imread(str(o.art / f'things{i + 1}.png')), names))
-    arts['key'] = brass(arts['key'])
-    sprites = {n: sprite(arts[n]) for n in NAMES}
-    todo = [n for n in SCENES if n in o.redo or not (SITE / f'boards/{n}.json').exists() or not (SITE / f'scenes/{n}.webp').exists()]
+    arts = things(); sprites = {n: sprite(arts[n]) for n in NAMES}
+    todo = [n for n in SCENES if n in o.redo or 'all' in o.redo or not (SITE / f'boards/{n}.json').exists() or not (SITE / f'scenes/{n}.webp').exists()]
     from concurrent.futures import ProcessPoolExecutor
     with ProcessPoolExecutor(4) as ex:
-        for name, tucked in ex.map(build, [(n, o.art, o.sheet, sprites) for n in todo]): print(name, '| 가려진 물건', tucked, '/', PER * KINDS * EACH, flush=True)
+        for name, tucked in ex.map(build, [(n, o.sheet, sprites) for n in todo]): print(name, '| 가려진 물건', tucked, '/', PER * KINDS * EACH, flush=True)
     for n in NAMES:
         cv2.imwrite(str(SITE / f'things/{n}.webp'), sprites[n], [cv2.IMWRITE_WEBP_QUALITY, 92])
         a = arts[n]; k = 190 / max(a.shape[:2]); cv2.imwrite(str(SITE / f'things/{n}-card.webp'), cv2.resize(a, None, fx=k, fy=k, interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, 90])
     (SITE / 'js/boards.js').write_text(f'''// tools/dense.py가 만든 파일입니다. 직접 고치지 마세요.
 // 물건 자리는 그림마다 boards/이름.json에 {PER}판씩 있다: [번호, x, y, 크기, 기울기, 뒤집기, 앞 물건에 가려지는 곳(가운데에서 잰 반 칸 단위의 다각형들)]
 export const SCENES = {dump(list(SCENES))};
+export const DEEP = {DEEP}, EDITION = {EDITION}; // 그림 파일이 칸보다 촘촘한 정도, 판의 판본(자리가 달라지면 오른다)
 export const THINGS = {dump([[n, NAMES[n]] for n in NAMES])}; // [파일 이름, 부르는 이름]
 const ROUND = {dump(ROUND)}, PER = {PER}, FIRST = 4; // 나오는 차례, 그림마다 판 수, 판 번호를 번갈아 매긴 처음 그림의 수
 const number = (s, i) => (s < FIRST ? i * FIRST + s : s * PER + i);

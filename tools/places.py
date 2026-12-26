@@ -9,7 +9,10 @@ class Page:
     """한 장의 그림. 놓은 물건마다 차례 번호가 있어 무엇이 무엇을 가리는지 알 수 있다"""
     def __init__(self, bg): self.back, self.items, self.faces, self.rooms, self.bg = [], [], [], [], bg
     def under(self, s): self.back.append(s)
-    def put(self, s, x, y, k=1, rot=0): self.items.append(g(s, round(x, 1), round(y, 1), round(k, 3), rot))
+    heads = {}  # 친구가 아닌 동물 그림의 얼굴 자리 [왼쪽, 위, 오른쪽, 아래]
+    def put(self, s, x, y, k=1, rot=0):
+        if s in self.heads: a, b, q, d = self.heads[s]; self.faces.append((x + a * k, y + b * k, x + q * k, y + d * k))
+        self.items.append(g(s, round(x, 1), round(y, 1), round(k, 3), rot))
     def friend(self, s, x, y, k=1.15, at=0, high=-72, wide=34):
         """친구. 얼굴(원점에서 at, high)을 적어 두어 물건이 가리지 않게 한다"""
         self.put(s, x, y, k); self.faces.append((x + at * k - wide * k, y + (high - 32) * k, x + at * k + wide * k, y + (high + 28) * k))
@@ -112,6 +115,7 @@ class Yard:
     """앞뒤가 깊은 바닥: 아래에 있는 것일수록 앞에 온다"""
     def __init__(self, pg): self.pg, self.all, self.pals = pg, [], []; pg.floor = []
     def put(self, s, x, y, k=1.2, rot=0): self.all.append((y, len(self.all), lambda: self.pg.put(s, x, y, k, rot), (x, y)))
+    def flat(self, s, x, y, k=1.2, up=60): self.all.append((y - up, len(self.all), lambda: self.pg.put(s, x, y, k), (x, y)))  # 바닥에 깔린 것: 위에 앉은 친구보다 먼저 그린다
     def on(self, s, x, y, up, k=1): self.all.append((y + .5, len(self.all), lambda: self.pg.put(s, x, y - up, k), None))
     def who(self, s, x, y, k=1.2, up=0, **o): self.pals.append((x, y - up, k)); self.all.append((y, len(self.all), lambda: self.pg.friend(s, x, y - up, k, **o), (x, y)))
     def more(self, seed, n, arts, box, gap=92, k=(.9, 1.15), off=None):
@@ -184,7 +188,7 @@ def bench_(Y, cast, x, y, w, holds, arts, col=WOOD, cloth=None, k=1.2, dy=56, st
         if min((abs(q - a) for a in at), default=99) > 52: s, kk = arts[j % len(arts)]; Y.on(s, q, y, 80 * k, kk); j += 1
 def stall(Y, cast, x, y, col, row, sign, k=1.25, kind=None, top=''):
     """줄무늬 지붕 가게: 뒤에는 주인, 앞에는 물건"""
-    Y.put(booth(col, [], sign), x, y, k); Y.who(cast(kind=kind, wear='apron', hat=''), x, y + .2, .84 * k, up=50 * k); [Y.on(s, x + dx * k, y, 61 * k, kk * k) for s, dx, kk in row]
+    Y.put(booth(col, [], sign), x, y, k); Y.who(cast(kind=kind, wear='apron', hat=''), x, y + .2, .84 * k, up=56 * k); [Y.on(s, x + dx * k * 1.08, y, 61 * k, kk * k * .86) for s, dx, kk in row]
     front = rr(-90, -60, 180, 60, 5, WOOD) + ln('M-88 -40H88M-88 -20H88', deep(WOOD), 3) + rr(-94, -65, 188, 10, 3, PALE) + rr(-34, -44, 68, 30, 5, WHITE) + sign; Y.all.append((y + .3, len(Y.all), lambda: Y.pg.put(front + top, x, y, k), None))
 class Stream:
     """구불구불한 물길. near로 물 위인지 안다"""
