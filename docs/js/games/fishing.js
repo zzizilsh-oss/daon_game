@@ -21,6 +21,8 @@ async function splash(layer, x, y, k = 1.6) {
   g.remove();
 }
 
+const CALM = 1.5; // 판이 열리고 이만큼(초)은 아무도 물지 않는다. 그 사이 친구들이 바다로 헤엄쳐 들어온다
+
 export function start(root) {
   const { cast, seas, hook: HOOK, tub: TUB } = ART.fishing;
   const opening = nextTheme('fishing', seas);
@@ -51,6 +53,12 @@ export function start(root) {
       inner.append(dusk); dusk.insertAdjacentHTML('beforeend', '<rect x="-1500" y="-1500" width="3000" height="3000" fill="url(#lamp)"/>');
       layer.insertBefore(inner, lights);
     }
+    /** 처음에는 바다가 비어 있고, 가까운 쪽 화면 밖에서 제자리까지 헤엄쳐 들어온다. */
+    const enter = (f, t) => {
+      const u = between((t - f.late) / 1.9, 0, 1), from = f.side < 0 ? -60 - 110 * f.size : box.W + 60 + 110 * f.size;
+      f.x = from + (f.to.x - from) * (1 - (1 - u) ** 2); f.y = f.lane;
+      if (u === 1) f.state = 'free';
+    };
     const make = (kind, i, asked) => {
       const { art, move: way, glow, size } = cast[kind], n = put(swimmers, `<g>${art}</g>`), den = dens[kind];
       const f = { kind, asked, way: level.any && way === 'hide' ? 'swim' : way, n, light: glow ? put(lights, glow) : null, dir: rand(2) ? 1 : -1, turn: 0, x: 0, y: 0, k: size, size, rot: 0, seed: Math.random() * 9, v: (26 + rand(20)) * level.pace, state: 'free', sniff: 0, clock: Math.random() * 3, scare: 0, den };
@@ -58,7 +66,8 @@ export function start(root) {
       f.x = box.l + (box.r - box.l) * spread[i]; f.lane = box.y + (box.end - box.y) * ((i * 0.618 + 0.13) % 1); f.y = f.lane;
       if (f.way === 'floor') f.y = f.lane = box.bed - 14 + rand(20);
       if (f.way === 'slow') f.v *= 0.8;
-      if (f.way === 'hide') { f.x = box.l + (box.r - box.l) * den.u; f.y = f.lane = box.bed - 26; }
+      if (f.way === 'hide') { f.x = box.l + (box.r - box.l) * den.u; f.y = f.lane = box.bed - 26; f.hidden = true; f.seed = -Math.PI / 2 - Math.random() * 0.8; return f; } // 집에 숨은 채로 시작한다
+      f.state = 'come'; f.to = { x: f.x, y: 0 }; f.side = f.x < (box.l + box.r) / 2 ? -1 : 1; f.dir = f.turn = -f.side; f.late = 0.2 + Math.random() * 1.1; enter(f, 0);
       return f;
     };
     const fish = crowd.map((kind, i) => make(kind, i, i < level.ask));
@@ -87,19 +96,19 @@ export function start(root) {
 
     // ---- 손가락과 바늘 ----
     const hook = { x: 0, y: 0, vx: 0, vy: 0 }, goal = { x: 0, y: 0 };
-    let held = false, load = null, idle = 0, lag = 0;
+    let held = false, touched = false, load = null, idle = 0, lag = 0;
     const rest = () => { const [x] = spots.tip(view.tall); goal.x = x + 40; goal.y = box.top + (view.tall ? 190 : 130); };
     const aim = (p, up = LIFT) => { goal.x = between(p.x, 30, box.W - 30); goal.y = between(p.y - up, box.top + 6, box.bed - 24); };
     rest(); hook.x = goal.x; hook.y = box.top - 30;
     const water = el('rect', { fill: 'transparent' }, layer);
     water.dataset.role = 'water';
     adapt(water, (t) => { const a = area(t); for (const [k, v] of Object.entries({ y: a.top - 40, width: a.W, height: a.bed + 40 - a.top + 40 })) water.setAttribute(k, v); });
-    touchable(water, { down: (p) => { held = true; aim(p); }, start: (p) => { held = true; aim(p); }, move: aim, end: () => { held = false; }, tap: (p) => { held = false; aim(p, 0); }, enabled: () => !over });
+    touchable(water, { down: (p) => { held = touched = true; aim(p); }, start: (p) => { held = touched = true; aim(p); }, move: aim, end: () => { held = false; }, tap: (p) => { held = false; touched = true; aim(p, 0); }, enabled: () => !over });
     adapt(water, (t) => { // 돌리면 바다 안의 자리를 새 바다의 같은 비율 자리로 옮긴다
       const b = area(t), old = box;
       if (b.W === old.W) return;
       const fit = (q) => { q.x = b.l + ((q.x - old.l) / (old.r - old.l)) * (b.r - b.l); q.y = b.y + ((q.y - old.y) / (old.end - old.y)) * (b.end - b.y); };
-      for (const f of fish) { const gap = old.bed - f.lane; fit(f); f.lane = f.way === 'floor' || f.way === 'hide' ? b.bed - gap : between(f.y, b.y, b.end); f.goal = null; if (f.way === 'floor' || f.way === 'hide') f.y = f.lane; }
+      for (const f of fish) { const gap = old.bed - f.lane; fit(f); if (f.to) fit(f.to); f.lane = f.way === 'floor' || f.way === 'hide' ? b.bed - gap : between(f.y, b.y, b.end); f.goal = null; if (f.way === 'floor' || f.way === 'hide') f.y = f.lane; }
       box = b; fit(hook); held = false; rest(); hook.vx = hook.vy = 0;
     });
 
@@ -133,7 +142,7 @@ export function start(root) {
       const k = f.k * (view.tall ? 0.92 : 1);
       move(f.n, f.x, f.y, k, f.rot, upright ? 1 : -flat);
       if (!upright) f.n.firstChild.setAttribute('transform', `scale(${1 + wag * 0.035} 1)`); // 꼬리를 치듯 몸이 살짝 늘었다 준다
-      if (f.light) { f.light.setAttribute('transform', f.n.getAttribute('transform')); f.light.setAttribute('opacity', f.state === 'free' && !f.hidden ? 1 : 0); }
+      if (f.light) { f.light.setAttribute('transform', f.n.getAttribute('transform')); f.light.setAttribute('opacity', (f.state === 'free' || f.state === 'come') && !f.hidden ? 1 : 0); }
     };
 
     // ---- 물기, 끌어올리기 ----
@@ -212,13 +221,13 @@ export function start(root) {
       bubbles.forEach(({ n, u, v, at }, i) => { const span = box.bed - box.top - 20, y = (at * span + v * t) % span; n.setAttribute('transform', `translate(${(u * box.W + Math.sin(t + i) * 9).toFixed(1)} ${(box.bed - y).toFixed(1)}) scale(${0.6 + (i % 3) * 0.3})`); });
 
       for (const f of [...fish]) {
-        if (f.state === 'free') { swim(f, t, dt); pose(f, Math.sin(t * 8 + f.seed)); } else if (f.state === 'up') { hang(f, t); pose(f, Math.sin(t * 16)); if (hook.y < box.top + 14) land(f); }
+        if (f.state === 'come') { enter(f, t); pose(f, Math.sin(t * 11 + f.seed)); } else if (f.state === 'free') { swim(f, t, dt); pose(f, Math.sin(t * 8 + f.seed)); } else if (f.state === 'up') { hang(f, t); pose(f, Math.sin(t * 16)); if (hook.y < box.top + 14) land(f); }
       }
       if (load || over) { halo.setAttribute('opacity', 0); return; }
       // 바늘 끝에서 가까운 친구가 문다. 부탁한 친구는 닿자마자, 다른 친구는 잠깐 머물러야 매달린다
       const ex = hook.x + 12, ey = hook.y + 34, reach = (f) => { const [mx, my] = cast[f.kind].mouth.map((v) => v * f.size); return Math.min(Math.hypot(f.x + (mx ? -mx * Math.sign(f.turn || 1) : 0) - ex, f.y + my - ey), Math.hypot(f.x - ex, f.y - ey) + 6 - Math.max(0, f.size - 1) * 40); };
-      if (hook.y > box.top + 24) {
-        const open = fish.filter((f) => f.state === 'free' && !f.hidden && f.scare <= 0).map((f) => [reach(f), f]).sort((a, b) => a[0] - b[0]);
+      if (t > CALM && touched && hook.y > box.top + 24) { // 바늘을 한 번이라도 움직여야 잡힌다
+        const open = fish.filter((f) => (f.state === 'free' || (f.state === 'come' && f.x > box.l && f.x < box.r)) && !f.hidden && f.scare <= 0).map((f) => [reach(f), f]).sort((a, b) => a[0] - b[0]);
         const hit = open.find(([d, f]) => (level.any || f.asked) && d < level.bite);
         if (hit) bite(hit[1]);
         else for (const [d, f] of open) { f.sniff = d < 44 ? f.sniff + dt : Math.min(f.sniff + dt, 0); if (f.sniff > SNIFF) { f.sniff = 0; bite(f); break; } }
