@@ -6,7 +6,7 @@ from parts import *  # noqa: F403 (그림 부품)
 from friends import *  # noqa: F403
 from village import *  # noqa: F403
 from learning import LEARN, butterfly
-import dinos, drawing, fishing, themes, traces
+import dinos, drawing, fishing, tangram, themes, traces
 
 SITE = pathlib.Path(__file__).resolve().parent.parent / 'docs'
 FOOT = '#7b6653'
@@ -120,7 +120,7 @@ def tones(svg):
 
 
 ART = dict(
-    learn=LEARN, trace=traces.trace(), draw=drawing.DRAW, fishing=fishing.FISHING, dig=dinos.DIG,
+    learn=LEARN, trace=traces.trace(), draw=drawing.DRAW, fishing=fishing.FISHING, dig=dinos.DIG, tangram=tangram.TANGRAM,
     village=village(),  # 첫 화면의 숨은그림 칸
     stars=stars(),
     sign=sign(), petals=petals(), flag=ln('M0 0V-54', '#8a7462', 6) + p('M2 -54Q18 -64 32 -54T56 -54V-28Q42 -20 30 -28T2 -28Z', '#c96f5f'),
