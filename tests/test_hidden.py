@@ -38,7 +38,7 @@ def test_there_are_many_different_boards(page):
 
 def test_every_picture_can_be_loaded(page):
     bad = page.evaluate("""async () => { const { SCENES, THINGS } = await import('./js/boards.js'), bad = [];
-      for (const [src, w] of [...SCENES.flatMap(n => [[`scenes/${n}.webp`, 2496], [`scenes/${n}-small.webp`, 1133]]), ...THINGS.flatMap(([n]) => [[`things/${n}.webp`], [`things/${n}-card.webp`]])]) { const i = new Image(); i.src = src; try { await i.decode(); if (w && i.width !== w) bad.push(src); } catch { bad.push(src); } } return bad }""")
+      for (const [src, w] of [...SCENES.flatMap(n => [[`scenes/${n}.webp`, 3744], [`scenes/${n}-small.webp`, 1133]]), ...THINGS.flatMap(([n]) => [[`things/${n}.webp`], [`things/${n}-card.webp`]])]) { const i = new Image(); i.src = src; try { await i.decode(); if (w && i.width !== w) bad.push(src); } catch { bad.push(src); } } return bad }""")
     assert bad == []
 
 
@@ -102,14 +102,14 @@ def test_found_things_leave_the_picture(side):
     assert ask(pg, "return L.querySelectorAll('[data-name]').length") >= 1
     until(pg, '() => {' + LAYER + "return !L.querySelector('[data-name]')}"); pg.evaluate(PIXELS)
     changed = pg.evaluate("""async () => { const { board } = await import('./js/boards.js'), [n, k] = board(0), items = (await (await fetch(`./boards/${n}.json`)).json())[k], q = JSON.parse(localStorage.getItem('calm-play-quest')), [a, b] = kept;
-      return items.map(([, x, y], i) => { let n = 0; for (let v = y - 20; v < y + 20; v++) for (let u = x - 20; u < x + 20; u++) { const p = (v * 2496 + u) * 4; if (Math.abs(a[p] - b[p]) + Math.abs(a[p + 1] - b[p + 1]) + Math.abs(a[p + 2] - b[p + 2]) > 30) n++; } return [q.done.includes(i), n]; }) }""")
+      return items.map(([, x, y], i) => { let n = 0; [x, y] = [x, y].map((v) => Math.round(v * 1.5)); for (let v = y - 20; v < y + 20; v++) for (let u = x - 20; u < x + 20; u++) { const p = (v * 3744 + u) * 4; if (Math.abs(a[p] - b[p]) + Math.abs(a[p + 1] - b[p + 1]) + Math.abs(a[p + 2] - b[p + 2]) > 30) n++; } return [q.done.includes(i), n]; }) }""")
     assert sum(f for f, _ in changed) == 9 and all(n > 150 if f else n == 0 for f, n in changed), changed  # 찾은 자리만 바뀐다
     pg.evaluate("testing.app.go('home')"); until(pg, "!document.querySelector('.field')")
     pg.evaluate("testing.app.go('hidden')"); ready(pg); seek_ready(pg); assert state(pg)[2] == 39
     pg.evaluate(PIXELS); assert pg.evaluate(APART, [1, 2])[0] <= 4  # 지우고 남은 그림이 처음부터 그 물건 없이 그린 그림과 같다
     while len(left := ask(pg, "return L.seek().left")) > 1: find(pg, left[0])
     find(pg, left[0]); pg.evaluate(PIXELS)
-    pg.evaluate("""async () => { const { board } = await import('./js/boards.js'), i = new Image(), c = document.createElement('canvas'); i.src = `./scenes/${board(0)[0]}.webp`; await i.decode(); c.width = 2496; c.height = 1664; const x = c.getContext('2d'); x.drawImage(i, 0, 0); kept.push(x.getImageData(0, 0, 2496, 1664).data) }""")
+    pg.evaluate("""async () => { const { board } = await import('./js/boards.js'), i = new Image(), c = document.createElement('canvas'); i.src = `./scenes/${board(0)[0]}.webp`; await i.decode(); c.width = 3744; c.height = 2496; const x = c.getContext('2d'); x.drawImage(i, 0, 0); kept.push(x.getImageData(0, 0, 3744, 2496).data) }""")
     assert pg.evaluate(APART, [3, 4])[0] <= 4  # 다 찾으면 원래 그림만 남는다
 
 
@@ -119,8 +119,8 @@ def test_after_the_last_board_comes_the_first(page):
 
 
 def test_progress_from_the_first_hundred_goes_on(page):
-    """그림이 넷이던 때에 하던 판을 그대로 이어 하고, 그다음부터 모든 그림이 돌아가며 나온다"""
-    page.evaluate("localStorage.setItem('calm-play-quest', JSON.stringify({ no: 41, done: [0, 5] }))"); page.evaluate("testing.app.go('hidden')"); ready(page); seek_ready(page); assert state(page)[0] == 41 and state(page)[2] == 34
+    """그림이 넷이던 때에 하던 판은 그 판에서 이어진다. 물건 자리가 달라졌으니 찾은 것은 처음부터 세고, 그다음부터 모든 그림이 돌아가며 나온다"""
+    page.evaluate("localStorage.setItem('calm-play-quest', JSON.stringify({ no: 41, done: [0, 5] }))"); page.evaluate("testing.app.go('hidden')"); ready(page); seek_ready(page); assert state(page)[0] == 41 and state(page)[2] == 36
     fast(page); hidden(page); until(page, "document.getElementById('stage').dataset.scene === 'home'"); play(page)
     assert place(page, state(page)[0]) == ['undersea', 10] and after(page, 41) == state(page)[0]
 

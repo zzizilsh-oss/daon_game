@@ -256,11 +256,12 @@ export const sketch = {
 
 /** 숨은그림이 몇째 판이고 무엇을 찾았는지. 며칠에 나눠 해도 이어지게 이 기기에 둔다. */
 export const quest = {
-  get(total) {
+  /** edition: 판의 판본. 물건 자리가 달라진 판이면 찾은 것은 잊고 그 판을 처음부터 한다. */
+  get(total, edition) {
     const q = read(`${KEY}-quest`, {});
-    return { no: Number.isInteger(q.no) && q.no >= 0 ? q.no % total : 0, done: Array.isArray(q.done) ? q.done.filter(Number.isInteger) : [] };
+    return { no: Number.isInteger(q.no) && q.no >= 0 ? q.no % total : 0, done: Array.isArray(q.done) && (q.edition ?? 1) === (edition ?? q.edition ?? 1) ? q.done.filter(Number.isInteger) : [] };
   },
-  keep(no, done) { write(`${KEY}-quest`, { no, done }); },
+  keep(no, done, edition) { write(`${KEY}-quest`, { no, done, edition }); },
 };
 
 // ---------- 소리 ----------

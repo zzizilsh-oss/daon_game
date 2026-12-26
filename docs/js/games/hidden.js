@@ -1,5 +1,5 @@
-// 숨은그림: 세밀한 큰 그림을 두 손가락으로 벌려 가며 아래 쟁반의 물건을 찾는다. 판은 tools/dense.py가 만든다.
-import { THINGS, ORDER, board } from '../boards.js';
+// 숨은그림: 꼼꼼한 큰 그림을 두 손가락으로 벌려 가며 아래 쟁반의 물건을 찾는다. 판은 tools/dense.py가 만든다.
+import { THINGS, ORDER, DEEP, EDITION, board } from '../boards.js';
 import { put, el, onTap, rand, settings, sound, say, tween, wait, fade, wiggle, seat, adapt, text, move, view, stage, line, quest } from '../core.js';
 import { app, chrome, playRounds } from '../ui.js';
 import { SAY } from '../lines.js';
@@ -27,7 +27,7 @@ function paint(ctx, art, [, x, y, size, rot, flip, front]) {
 }
 
 export async function start(root) {
-  const { no, done } = quest.get(ORDER.length), [name, nth] = board(no);
+  const { no, done } = quest.get(ORDER.length, EDITION), [name, nth] = board(no);
   const pictures = Promise.all([load(`./scenes/${name}.webp`), ...THINGS.map(([n]) => load(`./things/${n}.webp`))]);
   pictures.catch(() => {});
   const all = await fetch(`./boards/${name}.json`).then((r) => r.json()).then((list) => list[nth], () => null);
@@ -40,7 +40,7 @@ export async function start(root) {
   playRounds(root, 1, (layer) => new Promise((finish) => {
     // 큰 그림은 무대 뒤의 캔버스에 한 번만 그리고, 옮기고 벌릴 때는 그 판만 움직인다
     const field = document.createElement('div'), world = document.createElement('div'), canvas = document.createElement('canvas');
-    field.className = 'field'; world.className = 'world'; canvas.width = W; canvas.height = H;
+    field.className = 'field'; world.className = 'world'; canvas.width = W * DEEP; canvas.height = H * DEEP; // 칸보다 촘촘히 그려 두어 크게 벌려도 또렷하다
     world.append(canvas); field.append(world); field.style.opacity = 0; stage.before(field);
     const at = { x: 0, y: 0, s: 1 }, labels = new Set();
     const least = () => Math.max(view.W / W, room() / H);
@@ -175,11 +175,11 @@ export async function start(root) {
       if (best < 0) return; // 틀려도 아무 일도 일어나지 않는다
       const it = items[best], label = THINGS[it[0]][1];
       found.add(best); last = Date.now();
-      quest.keep(no, [...found]);
+      quest.keep(no, [...found], EDITION);
       erase(best); glow?.remove();
       sound.good(); say(label); showFound(it); cards.get(it[0])();
       if (found.size === items.length) {
-        quest.keep(ORDER[(ORDER.indexOf(no) + 1) % ORDER.length], []);
+        quest.keep(ORDER[(ORDER.indexOf(no) + 1) % ORDER.length], [], EDITION);
         pad.setAttribute('pointer-events', 'none');
         wait(layer, 900).then(() => glideTo(W / 2, H / 2, least(), 900)).then(finish);
       }
@@ -221,18 +221,19 @@ export async function start(root) {
     pictures.then(([scene, ...art]) => {
       if (!layer.isConnected) return;
       const c = canvas.getContext('2d');
-      c.drawImage(scene, 0, 0, W, H);
+      c.drawImage(scene, 0, 0, canvas.width, canvas.height);
+      const set = (it) => { c.save(); c.scale(DEEP, DEEP); paint(c, art[it[0]], it); c.restore(); };
       // 물건마다 놓일 자리의 배경을 한 장에 모아 둔다. 찾을 때마다 큰 그림을 다시 풀지 않아도 된다.
-      const under = document.createElement('canvas'), row = 8, corner = (it) => [between(it[1] - CUT / 2, 0, W - CUT), between(it[2] - CUT / 2, 0, H - CUT)];
-      under.width = CUT * row; under.height = CUT * Math.ceil(items.length / row);
-      const u = under.getContext('2d'), cell = (i) => [(i % row) * CUT, Math.floor(i / row) * CUT];
-      items.forEach((it, i) => u.drawImage(canvas, ...corner(it), CUT, CUT, ...cell(i), CUT, CUT));
-      items.forEach((it, i) => { if (!found.has(i)) paint(c, art[it[0]], it); });
+      const under = document.createElement('canvas'), row = 8, cut = CUT * DEEP, corner = (it) => [between(Math.round(it[1] * DEEP - cut / 2), 0, canvas.width - cut), between(Math.round(it[2] * DEEP - cut / 2), 0, canvas.height - cut)];
+      under.width = cut * row; under.height = cut * Math.ceil(items.length / row);
+      const u = under.getContext('2d'), cell = (i) => [(i % row) * cut, Math.floor(i / row) * cut];
+      items.forEach((it, i) => u.drawImage(canvas, ...corner(it), cut, cut, ...cell(i), cut, cut));
+      items.forEach((it, i) => { if (!found.has(i)) set(it); });
       erase = (i) => {
         const [x, y] = corner(items[i]);
-        c.save(); c.beginPath(); c.rect(x, y, CUT, CUT); c.clip();
-        c.drawImage(under, ...cell(i), CUT, CUT, x, y, CUT, CUT);
-        items.forEach((it, j) => { if (!found.has(j) && Math.abs(it[1] - items[i][1]) < CUT && Math.abs(it[2] - items[i][2]) < CUT) paint(c, art[it[0]], it); });
+        c.save(); c.beginPath(); c.rect(x, y, cut, cut); c.clip();
+        c.drawImage(under, ...cell(i), cut, cut, x, y, cut, cut);
+        items.forEach((it, j) => { if (!found.has(j) && Math.abs(it[1] - items[i][1]) < CUT && Math.abs(it[2] - items[i][2]) < CUT) set(it); });
         c.restore();
       };
       ctx = c; last = Date.now();

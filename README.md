@@ -36,8 +36,8 @@
 - `docs/`: 실제로 배포되는 앱. 사파리가 파이썬을 바로 실행하지 못해 게임은 자바스크립트로 만들었습니다. 외부 라이브러리는 없습니다.
 - `tools/`: 그림과 오프라인 목록을 만드는 파이썬 코드. 그림이나 `docs/`의 파일을 고친 뒤에는 `python3 tools/build.py`를 꼭 다시 실행해야 새 버전이 배포됩니다. 아이콘까지 다시 만들려면 `--icons`를 붙입니다.
 - 가로와 세로: 창의 모양을 보고 바뀝니다. 무대는 가로 1133x744, 세로 744x1133이고, 돌려도 그림을 새로 만들지 않고 자리만 옮겨 하던 놀이가 이어집니다. 새 그림을 놓을 때는 `docs/js/core.js`의 `seat`(방향마다 제자리), `settle`(제자리로 돌아가기), `either`(방향마다 다른 그림), `backdrop`(배경)을 씁니다. `tests/test_portrait.py`가 세로와 도중에 돌리기를 점검합니다.
-- 숨은그림의 750판: `tools/dense.py`가 큰 그림마다 25판씩 물건 자리를 정해 `docs/boards/`에 넣고, 그림은 `docs/scenes/`, `docs/things/`에 넣습니다. 얼굴은 가리지 않고, 빛깔이 비슷하고 복잡한 곳을 고르며, 물건의 3분의 1은 앞 물건 뒤에 일부를 숨깁니다. 원본 그림은 커서 저장소에 넣지 않았습니다.
-- 큰 그림을 더하려면: 2496x1664 그림을 준비해 `tools/dense_masks.py`로 윤곽을 만들고, `tools/scenes.py`에 한 줄(그림에 이미 있는 물건, 얼굴 자리)과 나오는 차례를, `docs/js/stories.js`의 `PLACES`에 이야기를 적은 뒤 `tools/dense.py`, `tools/voice.py`, `tools/build.py`를 차례로 실행합니다. 이미 있는 그림은 건너뜁니다. 판 번호는 진행 기록이므로 `SCENES`의 순서는 바꾸지 않습니다.
+- 숨은그림의 750판: `tools/dense.py`가 큰 그림마다 25판씩 물건 자리를 정해 `docs/boards/`에 넣고, 그림은 `docs/scenes/`, `docs/things/`에 넣습니다. 얼굴은 가리지 않고, 빛깔이 비슷하고 복잡한 곳을 고르며, 물건의 3분의 1은 앞 물건 뒤에 일부를 숨깁니다. 큰 그림과 숨는 물건은 모두 파이썬 코드로 그린 것입니다(`tools/indoors.py`, `tools/outdoors.py`, `tools/places.py`, 부품은 `tools/props.py`, `tools/scenery.py`).
+- 큰 그림을 더하려면: `tools/indoors.py`나 `tools/outdoors.py`에 그리고, `tools/scenes.py`에 한 줄(그림에 이미 있는 물건)과 나오는 차례를, `docs/js/stories.js`의 `PLACES`에 이야기를 적은 뒤 `tools/dense.py`, `tools/voice.py`, `tools/build.py`를 차례로 실행합니다. 이미 있는 그림은 건너뜁니다. 판 번호는 진행 기록이므로 `SCENES`의 순서는 바꾸지 않습니다. 이미 나간 판의 물건 자리를 바꾸면 `tools/dense.py`의 `EDITION`을 올립니다.
 - 오프라인 저장: `docs/sw.js`에 파일마다 지문이 있어, 받다가 끊기면 남은 것만 이어서 받고 새 버전에서는 바뀐 파일만 받습니다.
 - `docs/js/lines.js`, `docs/js/stories.js`: 게임이 들려주는 말. 말을 고치거나 더하면 `python3 tools/voice.py`(새 말만 음성으로 만듦) → `python3 tools/voice_check.py`(받아쓰기로 발음 확인) → `python3 tools/build.py` 차례로 실행합니다. 말투의 빠르기와 쉼은 `tools/voice.py`의 `MOODS`에서 바꿉니다.
 - `tests/`: 모든 난이도를 끝까지 해 보는 자동 점검. `pip install playwright pytest pytest-xdist` 뒤 `python3 -m pytest tests -n 4`
@@ -53,7 +53,7 @@
 
 ## 숨은그림의 그림
 
-숨은그림의 큰 그림과 숨은 물건은 사람이 그린 것이 아니라 Canva와 Google Gemini의 AI 그림 만들기로 만들었습니다(동물 마을 가게, 첫 장난감 공방, 온실, 바닷가 시장과 숨은 물건은 Canva, 나머지 큰 그림은 Gemini). 물건을 숨기는 자리는 이 저장소의 파이썬 코드가 정합니다. 앞 물건의 윤곽은 [MobileSAM](https://github.com/ChaoningZhang/MobileSAM)으로 찾았습니다.
+숨은그림의 큰 그림과 숨은 물건은 사람이 그린 것이 아니라 Claude가 쓴 파이썬 코드로 그린 것입니다.
 
 ## 공룡
 
