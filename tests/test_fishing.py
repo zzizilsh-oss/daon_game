@@ -12,6 +12,16 @@ def test_every_sea_has_enough_friends(page):
     assert len(seas) == 3 and all(all(s) for s in seas)
 
 
+
+def test_big_friends_are_big_and_small_ones_still_easy_to_see(page):
+    """종류마다 크기가 다르되, 가장 작은 친구도 손끝(44)만큼은 되고 가장 큰 친구도 화면을 막지 않는다"""
+    wide = page.evaluate("""async () => { const { ART } = await import('./js/art.js'); document.body.insertAdjacentHTML('beforeend', '<svg id=ruler><g></g></svg>'); const g = document.querySelector('#ruler g');
+      return Object.fromEntries(Object.entries(ART.fishing.cast).map(([k, c]) => { g.innerHTML = c.art; const b = g.getBBox(); return [k, Math.max(b.width, b.height) * c.size]; })); }""")
+    assert min(wide.values()) >= 44 and max(wide.values()) <= 280
+    assert wide['whaleshark'] > wide['seabream'] * 1.8 and wide['seabream'] > wide['clown'] * 1.5
+    print(sorted(wide.items(), key=lambda v: v[1]))
+
+
 def test_hook_follows_even_a_still_finger(page):
     enter(page, 'fishing'); ready(page); before = role(page, 'hook')
     page.mouse.move(before[0] + 260, before[1] + 60); page.mouse.down(); page.wait_for_timeout(250)

@@ -83,6 +83,11 @@ CAST = {
     'whaleshark': ('고래상어', whaleshark(), 'slow', [-66, 2]), 'hatchet': ('도끼고기', hatchet(), 'swim', [-42, 0], ''.join(glow(x, y, 2.8, '#bfe6f2') for x, y in ((-30, 24), (-18, 32), (-5, 31)))), 'gulper': ('펠리컨장어', gulper(), 'slow', [-60, -14], glow(86, 0, 4.5, '#f0b9c4')), 'barreleye': ('통안어', barreleye(), 'slow', [-50, 8]),
 }
 
+# 크기: 실제 비율 그대로가 아니라 큰 종류와 작은 종류가 눈에 띄게 다른 만큼. 가장 작아도 아이가 알아보고 잡을 수 있게 44px은 넘긴다
+SIZE = dict(whaleshark=1.75, shark=1.5, beluga=1.5, oarfish=1.5, narwhal=1.45, hammerhead=1.4, sunfish=1.35, marlin=1.35, ray=1.3, coelacanth=1.25, turtle=1.2, eel=1.15, cod=1.1, salmon=1.05,
+            octopus=1.05, gulper=1, squid=1, seabream=1, ratfish=1, parrotfish=1, pollock=.95, jelly=.9, lampjelly=.9, angler=.9, flatfish=.9, lionfish=.85, crab=.8, puffer=.8, moorish=.8, mackerel=.8, lumpfish=.8, flyingfish=.8, redfish=.8,
+            tang=.72, boxfish=.7, dumbo=.7, butterfly=.66, seahorse=.65, seastar=.65, barreleye=.65, smelt=.75, lantern=.62, hatchet=.62, clown=.6, shrimp=.6)
+
 
 # ---------- 바다 속 물건: 원점은 바닥 ----------
 def fan(col, dark): return ln('M0 6V-40M0 -18Q-26 -26 -34 -62M0 -30Q28 -36 34 -74M0 -40Q-8 -66 -12 -92M0 -40Q10 -60 14 -98M-24 -40Q-40 -44 -48 -58M24 -46Q42 -46 50 -60', col, 13) + ln('M0 4V-40M0 -40Q-8 -66 -12 -90', dark, 4)
@@ -133,6 +138,6 @@ TUB = [el(0, -14, 150, 21, '#7fb3bd') + el(0, -14, 150, 21, 'none', 'stroke="#c9
 SPLASH = ''.join(p('M0 0Q-7 -12 0 -24Q7 -12 0 0Z', '#eaf5f6', f'transform="rotate({a}) translate(0 -14)"') for a in (-70, -38, -12, 14, 40, 72))
 
 FISHING = dict(
-    cast={k: dict(name=v[0], art=v[1], move=v[2], mouth=v[3], glow=v[4] if len(v) > 4 else '') for k, v in CAST.items()},
+    cast={k: dict(name=v[0], art=v[1], move=v[2], mouth=v[3], size=SIZE[k], glow=v[4] if len(v) > 4 else '') for k, v in CAST.items()},
     seas={k: dict(wide=sea(k, W, H, 176, 612), tall=sea(k, H, W, 292, 962), captain=d['captain'], boat=boat_big(d), den=d['den'], reef=d['reef'], kelp=d['kelp'], cast=d['cast'], water=d['water'][0]) for k, d in SEAS.items()},
     hook=HOOK, tub=TUB, splash=SPLASH)
