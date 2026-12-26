@@ -212,8 +212,18 @@ def fishing(pg):
     pg.mouse.up()
 
 
-PLAY = dict(friends=friends, maze=maze, mirror=mirror, cards=cards, hidden=hidden, draw=draw, market=market, blend=blend, sounds=sounds, trace=trace, fishing=fishing)
-ROUNDS = dict(friends=3, maze=3, mirror=3, cards=2, hidden=1, draw=2, market=3, blend=4, sounds=3, trace=3, fishing=3)
+def dig(pg):
+    """땅을 깨고, 흙을 문질러 털고, 알을 두드린다. 뼈와 알을 다 찾아 마무리 장면이 나오면 멈춘다"""
+    end = time.time() + 60; ask(pg, "L.dataset.now = ''")
+    while (left := [q for q in ask(pg, "return L && 'now' in L.dataset && !L.querySelector('[data-role=show]') ? L.peek() : []") if not q['done'] or q['type'] == 'egg']):
+        assert time.time() < end, f'발굴이 끝나지 않음: {left}'
+        q = left[0]; x, y, w, h = q['x'], q['y'], q['w'], q['h']
+        if q['slab'] or q['done']: tap(pg, x, y); pg.wait_for_timeout(110)
+        else: stroke(pg, [(x + side * w * .55, y + (r / 6 - .5) * h * 1.1) for r in range(7) for side in ((-1, -.5, 0, .5, 1) if r % 2 else (1, .5, 0, -.5, -1))], 1)
+
+
+PLAY = dict(friends=friends, maze=maze, mirror=mirror, cards=cards, hidden=hidden, draw=draw, market=market, blend=blend, sounds=sounds, trace=trace, fishing=fishing, dig=dig)
+ROUNDS = dict(friends=3, maze=3, mirror=3, cards=2, hidden=1, draw=2, market=3, blend=4, sounds=3, trace=3, fishing=3, dig=3)
 
 
 def solve_quiz(pg):

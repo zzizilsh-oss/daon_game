@@ -3,7 +3,7 @@
 import { ART } from './art.js';
 import { SCENES, THINGS } from './boards.js';
 import { COUNT, BEFORE, LETTER_NAMES, josa, sino, isVowel } from './korean.js';
-import { stories, CROSSERS, SAILORS } from './stories.js';
+import { stories, CROSSERS, SAILORS, DIGGERS } from './stories.js';
 
 export const SAY = {
   who: '누구 집일까? 살짝 보이는 조각이랑 문 옆 그림을 잘 봐.',
@@ -16,11 +16,14 @@ export const SAY = {
   how: '오늘은 어떻게 그려 볼까?', free: '무엇이든 마음대로 그려 봐.', first: '크레용으로 먼저 그려 볼까?', wake: '이제 그림을 깨워 보자!', again: '아까 그리던 그림이야. 이어서 그려 보자.', awake: '우와! 네가 그린 그림이 모두 살아났어!',
   train: '빈칸에는 어떤 숫자가 탈까?', leave: '숫자가 모두 탔어. 기차가 출발한다!',
   fish: '그림에 있는 친구들을 찾아서 데려오자.', fishAny: '바다 친구들을 데려오자. 누구든지 좋아!', fishBack: '이 친구는 바다로 돌아가고 싶대.', fishDone: '우와, 다 모였다! 신나게 놀았으니까 이제 바다로 돌아가자. 안녕!',
-  dig: '땅을 톡톡 두드려서 공룡 뼈를 찾아보자.', digEgg: '어, 알이다! 톡톡 두드려 볼까?', digEggs: '뼈를 다 찾았어! 이제 공룡 알도 찾아보자.', digBaby: (n) => `아기 ${n}!`,
-  digFind: { clam: '조개 화석이야.', leaf: '나뭇잎 화석이야.', cone: '솔방울 화석이야.' }, digDone: (n) => `우와, ${n}!`, digLive: '아주 먼 옛날에는 이런 모습이었을 거야.', digBye: '만나서 반가웠어. 안녕!',
+  dig: '땅을 톡톡 두드려서 뼈를 찾아보자.', digEgg: '어, 알이다! 톡톡 두드려 볼까?', digEggs: '뼈를 다 찾았어! 이제 알도 찾아보자.', digLive: '아주 먼 옛날 땅에 살던 공룡이야.', digSea: '아주 먼 옛날 바다를 헤엄치던 친구야.', digSky: '아주 먼 옛날 하늘을 날던 친구야.', digBye: '만나서 반가웠어. 안녕!',
   last: '이번 판이 마지막이야.',
   sleep: '해가 졌네. 친구들이 이제 자러 갈 시간이야. 우리도 이제 쉬자. 잘 자.',
 };
+/** 공룡과 함께 묻혀 있던 다른 화석 */
+export const FOSSILS = { clam: '조개 화석이야.', leaf: '나뭇잎 화석이야.', cone: '솔방울 화석이야.' };
+export const dinoFound = (name) => `우와, ${name}!`;
+export const babyBorn = (name) => `아기 ${name}!`;
 const range = (n, f) => Array.from({ length: n }, (_, i) => f(i + 1));
 /** from 다음부터 n개를 센다. */
 export const counting = (n, from = 0) => range(n, (i) => COUNT[from + i]);
@@ -65,14 +68,16 @@ export function everyLine(layer) {
   each(learn.letters, (n) => tell(stories.sounds(n)));
   each(trace.skies, (n) => ['picture', 'hangul', 'number'].forEach((m) => { tell(stories.trace(n, m, false)); tell(stories.trace(n, m, true)); }));
   each(SAILORS, (n) => tell(stories.fishing(n)));
+  each(DIGGERS, (n) => tell(stories.dig(n)));
   const skies = Object.values(trace.skies), words = [learn.words, learn.longWords, learn.blendWords, learn.blendLong].flatMap(Object.keys);
-  const story = [...told, ...Object.values(SAY), ...Object.values(CROSSERS).flatMap((c) => [mazeStart(c), mazeDone(c)]), ...skies.map(dotsStart),
+  const dinos = Object.values(ART.dig.dinos).map((d) => d.name);
+  const story = [...told, ...Object.values(SAY), ...Object.values(FOSSILS), ...dinos.map(dinoFound), ...Object.values(ART.dig.dinos).filter((d) => d.baby).map((d) => babyBorn(d.name)), ...Object.values(CROSSERS).flatMap((c) => [mazeStart(c), mazeDone(c)]), ...skies.map(dotsStart),
     ...Object.keys(trace.pictures).flatMap((p) => skies.map((s) => dotsDone(p, s))), ...Object.keys(trace.shapes).map(forksDone),
     ...Object.entries(draw.models).flatMap(([n, m]) => [copyStart(n), copyDone(n, m.place)]), ...Object.keys(draw.scenes).flatMap((n) => [paintStart(n), paintDone(n)])];
   const clear = [...COUNT.slice(1), ...range(20, sino), ...range(20, dotsMore), ...Object.values(LETTER_NAMES), ...THINGS.map((t) => t[1]),
     ...Object.values(learn.goods).map((g) => g[0]), ...words, ...words.flatMap((w) => [...w]), ...WAYS,
     ...Object.entries(trace.strokes).flatMap(([ch, s]) => [...s.map((_, i) => stroke(ch, i, s.length)), ...glyphDone(ch)]),
-    ...TEENS.flatMap((ch) => [...teenStart(ch), ...glyphDone(ch)]), ...draw.crayons.map((q) => q[0]), ...Object.values(ART.fishing.cast).map((f) => f.name),
+    ...TEENS.flatMap((ch) => [...teenStart(ch), ...glyphDone(ch)]), ...draw.crayons.map((q) => q[0]), ...Object.values(ART.fishing.cast).map((f) => f.name), ...dinos,
     ...Object.keys(learn.goods).flatMap((id) => range(5, (n) => order([[id, n], [id, n]])).flat())];
   return { story: [...new Set(story)], clear: [...new Set(clear)].filter((s) => !story.includes(s)) };
 }

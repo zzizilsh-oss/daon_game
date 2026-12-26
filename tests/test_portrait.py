@@ -120,9 +120,11 @@ def test_bedtime_and_settings_work_after_turning(page):
     page.wait_for_selector('.rows'); turn(page); assert page.locator('.rows').is_visible()
     boxes = page.evaluate("[...document.querySelectorAll('#adult button, #adult input')].map(b => { const r = b.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] })")
     assert all(a >= 0 and b >= 0 and c <= 1133 and d <= 744 for a, b, c, d in boxes)
+    assert page.evaluate("document.querySelector('.rows').getBoundingClientRect().bottom < document.querySelector('.note').getBoundingClientRect().top")  # 아래 글이 표를 덮지 않는다
     turn(page)
     boxes = page.evaluate("[...document.querySelectorAll('#adult button, #adult input')].map(b => { const r = b.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] })")
     assert all(a >= 0 and b >= 0 and c <= 744 and d <= 1133 for a, b, c, d in boxes)
+    assert page.evaluate("document.querySelector('.rows').getBoundingClientRect().bottom < document.querySelector('.note').getBoundingClientRect().top")  # 아래 글이 표를 덮지 않는다
 
 
 @pytest.mark.parametrize('game', list(PLAY))

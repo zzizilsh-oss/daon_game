@@ -1,6 +1,8 @@
-"""공룡 발굴: 여섯 공룡의 뼈 조각, 살아 있는 모습, 아기 공룡, 알, 발굴터. 모두 왼쪽을 보고, 발밑 가운데가 원점이며 길이는 약 400이다.
+"""공룡 발굴: 땅에 살던 공룡, 바다와 하늘에 살던 친구들의 뼈 조각, 살아 있는 모습, 아기 공룡, 알, 발굴터. 모두 왼쪽을 보고, 발밑 가운데가 원점이며 길이는 약 400이다.
 생김새의 근거: 영국 자연사박물관 Dino Directory(트리케라톱스 뿔 셋과 프릴, 스테고사우루스 작은 머리와 등판과 꼬리 가시, 브라키오사우루스 긴 앞다리,
-안킬로사우루스 갑옷과 꼬리 곤봉, 파라사우롤로푸스 긴 볏), 미국 자연사박물관(티라노사우루스 두 손가락)."""
+안킬로사우루스 갑옷과 꼬리 곤봉, 파라사우롤로푸스 긴 볏, 스피노사우루스 돛과 악어 같은 주둥이),
+같은 박물관의 플레시오사우루스류(지느러미발 넷), 모사사우루스류, 어룡(돌고래 같은 몸), 익룡(넷째 손가락이 날개를 받친다) 설명, 미국 자연사박물관(티라노사우루스 두 손가락).
+바다의 파충류와 익룡은 공룡이 아니라 그 시대의 다른 무리여서 게임에서도 공룡이라고 부르지 않는다. 바다 친구들은 새끼를 낳았으므로 알에서 나오지 않는다."""
 import random
 from parts import *  # noqa: F403 (그림 부품)
 
@@ -87,14 +89,39 @@ def hd_anky(a, d, m): return p('M12 -26Q28 -44 36 -32Q32 -10 18 0Z', d) + p('M18
 def hd_para(a, d, m): return p('M-26 -32Q12 -64 68 -70Q90 -66 86 -48Q78 -34 58 -32Q26 -26 6 -2Z', d) + p('M18 -6Q4 -38 -26 -36Q-52 -20 -76 -4Q-104 4 -102 18Q-98 32 -70 34Q-20 42 18 30Z', a) + p('M-76 -4Q-104 4 -102 18Q-98 32 -74 33Q-64 14 -76 -4Z', m) + look(-20, -10, 6.4) + grin(-46, 18, 18) + ln('M-4 -26Q26 -50 66 -56', m, 5) + blush(-14, 11)
 
 
-# ---------- 여섯 공룡 ----------
+TOOTH = lambda xs, y, down=1, h=11: ''.join(p(f'M{x} {y}l4 {h * down}l4 {-h * down}Z', '#fbf6e6', f'stroke="{EDGE}" stroke-width="1.6"') for x in xs)
+def sk_spino(): return TOOTH(range(-116, -30, 13), 11) + TOOTH(range(-108, -34, 14), 30, -1, 10) + rim('M4 20Q-40 34 -104 26Q-118 28 -110 38Q-50 46 10 34Z') + rim('M8 -18Q-4 -36 -30 -34Q-40 -46 -50 -32Q-80 -20 -112 -14Q-126 -4 -120 12Q-108 18 -96 11Q-80 8 -66 13Q-36 18 -10 24L14 18Q18 0 8 -18Z') + el(-26, -14, 8, 9, HOLE) + p('M-46 -14Q-62 -10 -66 -2Q-54 2 -42 -2Z', HOLE) + el(-82, -8, 6, 3.6, HOLE)
+def sk_raptor(): return TOOTH(range(-70, -20, 10), 8, 1, 9) + rim('M4 16Q-36 28 -72 18Q-80 24 -70 31Q-30 36 8 28Z') + rim('M8 -16Q-4 -34 -28 -31Q-54 -20 -80 -8Q-90 4 -78 10Q-40 12 -12 20L12 14Q14 -2 8 -16Z') + el(-24, -13, 8, 8.5, HOLE) + p('M-40 -12Q-54 -6 -58 0Q-48 4 -36 0Z', HOLE) + el(-74, -1, 4, 3, HOLE)
+def sk_elasmo(): return TOOTH(range(-50, -14, 8), 9, 1, 10) + TOOTH(range(-46, -14, 8), 20, -1, 9) + rim('M6 12Q-22 24 -50 17Q-58 22 -48 27Q-14 30 8 22Z') + rim('M10 -10Q-4 -24 -24 -20Q-48 -10 -58 3Q-56 12 -42 11Q-18 12 8 14Z') + el(-20, -5, 6.5, 6.5, HOLE) + el(-42, 1, 3.4, 2.6, HOLE)
+def sk_lio(): return TOOTH(range(-128, -30, 14), 12, 1, 14) + TOOTH(range(-120, -36, 14), 34, -1, 13) + rim('M10 18Q-50 38 -124 28Q-138 32 -126 42Q-50 50 14 38Z') + rim('M16 -24Q-6 -42 -40 -34Q-92 -16 -134 -4Q-146 8 -132 16Q-60 18 14 22Z') + el(-40, -14, 9, 8.5, HOLE) + p('M-10 -22Q6 -20 4 -4Q-8 4 -18 -6Z', HOLE) + el(-66, -8, 5, 3.4, HOLE)
+def sk_mosa(): return TOOTH(range(-104, -24, 12), 10, 1, 12) + TOOTH(range(-98, -30, 12), 30, -1, 11) + rim('M8 16Q-40 34 -102 24Q-114 28 -104 36Q-40 44 12 32Z') + rim('M12 -18Q-8 -34 -34 -28Q-76 -14 -110 -4Q-120 6 -108 13Q-50 16 12 20Z') + el(-32, -10, 8, 8, HOLE) + p('M-8 -18Q6 -16 4 -3Q-6 4 -14 -5Z', HOLE) + el(-60, -4, 6, 3, HOLE)
+def sk_ich(): return TOOTH(range(-136, -50, 10), 9, 1, 7) + rim('M8 16Q-24 28 -66 18L-140 14Q-146 18 -138 21L-66 30Q-20 38 12 28Z') + rim('M14 -24Q-8 -42 -36 -34Q-56 -18 -78 -8L-148 3Q-154 8 -146 11L-60 11Q-20 20 14 18Z') + el(-32, -9, 17, 17, EDGE) + el(-32, -9, 14.5, 14.5, '#d8caa6') + el(-32, -9, 8, 8, HOLE) + el(-66, -2, 6, 2.8, HOLE)
+def sk_ptera(): return rim('M4 12Q-50 24 -128 18Q-60 34 8 24Z') + rim('M-8 -20Q24 -50 84 -72Q68 -36 10 -2Z') + rim('M12 -6Q-4 -28 -28 -24Q-56 -10 -146 12Q-60 18 8 16Z') + el(-20, -8, 7.5, 7.5, HOLE) + p('M-38 -10Q-60 -2 -70 6Q-50 8 -34 2Z', HOLE)
+def sk_quetz(): return rim('M4 12Q-60 22 -146 22Q-60 34 8 24Z') + rim('M-22 -20Q-14 -48 14 -46Q18 -24 8 -6Z') + rim('M12 -6Q-4 -28 -28 -24Q-60 -12 -166 16Q-60 20 8 16Z') + el(-20, -7, 7, 7, HOLE) + p('M-38 -10Q-68 0 -80 7Q-54 9 -34 2Z', HOLE)
+def sk_rham(): return ''.join(p(f'M{x} {y}l-12 {h}l{10} {-h + 5}Z', '#fbf6e6', f'stroke="{EDGE}" stroke-width="1.6"') for x, y, h in ((-92, 9, 10), (-76, 10, 11), (-60, 11, 11), (-84, 22, -8), (-68, 24, -9))) + rim('M4 12Q-40 28 -98 20Q-40 38 8 24Z') + rim('M12 -8Q-6 -28 -30 -23Q-56 -12 -106 10Q-50 16 8 16Z') + el(-24, -7, 8, 8, HOLE) + p('M-42 -9Q-56 -2 -62 5Q-50 7 -40 2Z', HOLE)
+
+
+def hd_spino(a, d, m): return p('M14 -22Q-2 -44 -34 -42Q-44 -54 -56 -40Q-86 -28 -118 -22Q-136 -8 -128 14Q-126 34 -108 40Q-44 54 16 40Q24 8 14 -22Z', a) + p('M-122 16Q-60 26 -18 18Q4 24 12 40Q-44 54 -108 40Q-124 34 -122 16Z', m) + ln('M-126 14Q-62 26 -20 15', INK, 3) + ''.join(p(f'M{x} {y}l4 9l5 -9Z', '#fbf6e6') for x, y in ((-114, 16), (-96, 19), (-78, 21), (-60, 21))) + look(-30, -18, 6.6) + c(-106, -8, 3.2, d) + blush(-16, 2)
+def hd_raptor(a, d, m): return p('M10 -26Q20 -44 34 -42Q26 -30 30 -26Q22 -20 24 -12Z', d) + p('M18 -18Q-2 -42 -32 -39Q-62 -28 -88 -12Q-98 6 -86 22Q-60 36 -20 34L18 26Z', a) + p('M-88 12Q-46 20 -16 14Q4 20 6 32Q-50 38 -80 26Q-92 20 -88 12Z', m) + ln('M-90 11Q-46 20 -18 12', INK, 3) + look(-26, -14, 6.6) + ln('M-40 -28Q-28 -34 -16 -26', d, 4) + c(-78, -4, 2.8, d) + blush(-12, 4)
+def hd_elasmo(a, d, m): return p('M14 -16Q-2 -32 -26 -28Q-54 -16 -66 2Q-70 22 -50 30Q-14 36 14 24Z', a) + p('M-66 8Q-68 24 -50 30Q-22 34 0 29Q-34 22 -66 8Z', m) + look(-20, -7, 6) + grin(-42, 13, 17) + c(-54, 0, 2.6, d) + blush(-14, 9)
+def hd_lio(a, d, m): return p('M20 -32Q-4 -52 -42 -43Q-96 -24 -140 -12Q-156 6 -142 32Q-60 58 20 44Z', a) + p('M-144 18Q-80 32 -26 22Q0 28 14 44Q-60 58 -142 34Z', m) + ln('M-146 16Q-80 32 -26 19', INK, 3.2) + ''.join(p(f'M{x} {y}l5 11l6 -11Z', '#fbf6e6') for x, y in ((-132, 19), (-110, 23), (-88, 26), (-66, 26))) + look(-42, -17, 7) + c(-112, -8, 3.4, d) + blush(-26, 2)
+def hd_mosa(a, d, m): return p('M18 -26Q-6 -42 -36 -37Q-80 -22 -116 -12Q-130 6 -116 30Q-50 48 18 38Z', a) + p('M-120 16Q-66 28 -22 18Q2 24 12 38Q-50 48 -116 32Z', m) + ln('M-122 14Q-66 28 -22 15', INK, 3) + ''.join(p(f'M{x} {y}l4 9l5 -9Z', '#fbf6e6') for x, y in ((-106, 17), (-88, 21), (-70, 23))) + look(-34, -14, 6.6) + c(-94, -7, 3, d) + blush(-18, 3)
+def hd_ich(a, d, m): return p('M20 -32Q-8 -50 -40 -42Q-60 -24 -82 -14L-152 -2Q-164 8 -152 18L-70 32Q-20 46 20 40Z', a) + p('M-158 10L-66 16Q-20 20 14 40Q-20 46 -70 32L-152 18Q-160 14 -158 10Z', m) + ln('M-154 9L-70 15Q-52 18 -38 10', INK, 3) + look(-34, -13, 9) + blush(-14, 6)
+def hd_ptera(a, d, m): return p('M-10 -26Q26 -58 92 -80Q76 -38 14 0Z', d) + p('M16 -8Q0 -36 -30 -32Q-60 -16 -152 12Q-156 18 -146 19Q-60 32 -6 32L16 24Z', '#e2c27a') + p('M16 -10Q0 -36 -30 -32Q-46 -24 -56 -14Q-48 14 -20 30L16 26Z', a) + ln('M-144 16L-60 17Q-46 18 -38 10', INK, 3) + look(-22, -11, 6.4) + blush(-16, 6)
+def hd_quetz(a, d, m): return p('M-26 -26Q-18 -58 18 -56Q24 -28 12 -6Z', d) + p('M16 -8Q0 -36 -30 -32Q-64 -18 -172 17Q-176 23 -166 23Q-60 34 -6 32L16 24Z', '#dcb574') + p('M16 -10Q0 -36 -30 -32Q-46 -24 -56 -14Q-48 14 -20 30L16 26Z', a) + ln('M-162 20L-60 18Q-46 18 -38 10', INK, 3) + look(-22, -11, 6.2) + blush(-16, 6)
+def hd_rham(a, d, m): return p('M16 -12Q-2 -38 -34 -33Q-62 -20 -110 8Q-114 18 -102 22Q-44 38 -6 34L16 26Z', a) + p('M-110 12Q-60 18 -30 14Q-4 20 2 33Q-44 38 -102 22Q-112 18 -110 12Z', m) + ln('M-110 11Q-60 19 -34 9', INK, 3) + ''.join(p(f'M{x} {y}l-3 9l9 -8Z', '#fbf6e6') for x, y in ((-100, 13), (-84, 15), (-68, 16))) + look(-26, -11, 7.4) + blush(-14, 5)
+
+
+# ---------- 땅에 살던 공룡 ----------
 # spine: (x, y, 살의 반지름), 앞의 neck개 구간이 목, hip까지가 몸통. fore/hind: 다리가 시작하는 (x, y), 굵기
 D = dict(
     trike=dict(name='트리케라톱스', col=['#8fa58a', '#6f8a70', '#dfd9b4'], skull=sk_trike, head=hd_trike, at=(-104, -118, 1.0), spine=[(-104, -116, 30), (-62, -130, 44), (0, -140, 56), (62, -130, 47), (122, -92, 21), (186, -44, 4)], cut=(.15, .53, .77), rib=74, fore=(-56, -104, 15), hind=(62, -112, 18)),
     stego=dict(name='스테고사우루스', col=['#b59a6d', '#c9785b', '#e6d8b2'], skull=sk_stego, head=hd_stego, at=(-158, -66, .86), spine=[(-156, -64, 19), (-112, -92, 27), (-72, -118, 40), (-6, -152, 54), (58, -144, 48), (120, -112, 24), (204, -84, 5)], cut=(.23, .58, .79), rib=72, fore=(-74, -96, 13), hind=(56, -126, 17)),
-    trex=dict(name='티라노사우루스', col=['#9d8a63', '#7b6b4d', '#e4d6ae'], skull=sk_trex, head=hd_trex, at=(-104, -204, 1.0), spine=[(-104, -198, 27), (-64, -168, 36), (0, -158, 45), (48, -154, 40), (118, -152, 21), (206, -160, 4)], cut=(.17, .47, .73), rib=62, fore=None, hind=(42, -140, 21)),
+    trex=dict(name='티라노사우루스', biped=1, arm=(-58, -130, 1, 2), col=['#9d8a63', '#7b6b4d', '#e4d6ae'], skull=sk_trex, head=hd_trex, at=(-104, -204, 1.0), spine=[(-104, -198, 27), (-64, -168, 36), (0, -158, 45), (48, -154, 40), (118, -152, 21), (206, -160, 4)], cut=(.17, .47, .73), rib=62, fore=None, hind=(42, -140, 21)),
     brachio=dict(name='브라키오사우루스', col=['#8ba3ad', '#6b8794', '#dbe0d2'], skull=sk_brachio, head=hd_brachio, at=(-146, -296, .84), spine=[(-140, -292, 12), (-122, -232, 15), (-92, -178, 24), (-50, -148, 43), (6, -134, 50), (58, -116, 40), (120, -76, 17), (196, -36, 4)], cut=(.33, .61, .8), rib=66, fore=(-56, -128, 15), hind=(58, -100, 16)),
     anky=dict(name='안킬로사우루스', col=['#a98770', '#7e6353', '#e2cdb0'], skull=sk_anky, head=hd_anky, at=(-118, -72, .94), spine=[(-114, -70, 24), (-72, -84, 40), (0, -98, 52), (66, -88, 43), (126, -66, 16), (188, -52, 8)], cut=(.16, .56, .79), rib=50, fore=(-66, -64, 14), hind=(66, -72, 16)),
+    spino=dict(name='스피노사우루스', biped=1, arm=(-60, -118, 1.25, 3), col=['#7f97a0', '#c07a58', '#dcd8bd'], skull=sk_spino, head=hd_spino, at=(-118, -196, .96), spine=[(-116, -190, 20), (-72, -160, 32), (-4, -146, 45), (52, -144, 38), (120, -146, 21), (212, -154, 5)], cut=(.18, .5, .74), rib=62, fore=None, hind=(48, -126, 19)),
+    raptor=dict(name='벨로키랍토르', biped=1, arm=(-58, -112, 1.15, 3), col=['#c08a5a', '#7c5a48', '#ecdcb8'], skull=sk_raptor, head=hd_raptor, at=(-112, -196, 1.0), spine=[(-108, -188, 16), (-72, -150, 24), (-8, -134, 34), (42, -132, 29), (110, -142, 13), (214, -164, 5)], cut=(.2, .5, .7), rib=48, fore=None, hind=(38, -122, 15)),
     para=dict(name='파라사우롤로푸스', col=['#7fa39a', '#c98663', '#e3dfbd'], skull=sk_para, head=hd_para, at=(-134, -196, .86), spine=[(-130, -194, 14), (-104, -164, 21), (-62, -146, 38), (0, -152, 47), (54, -144, 42), (120, -122, 25), (208, -96, 5)], cut=(.21, .54, .77), rib=66, fore=(-62, -122, 11), hind=(52, -124, 18)),
 )
 
@@ -125,9 +152,19 @@ def plates(k, fill, edge, tip):
     return ''.join(g(edge(kite(s)) + (p(kite(s * .55), tip) if tip else ''), x, y, 1, r) for x, y, s, r in body)
 
 
+def arm_bones(n, f):
+    """두 발 공룡의 앞발. 티라노사우루스는 손가락이 둘"""
+    return rim('M26 -38Q12 -36 -6 0Q2 8 10 2Z', f) + stick((0, 0), (14, 26), 10, f) + stick((14, 26), (-8, 38), 8, f) + ''.join(stick((-10, 38 + i), (-26 + i * 2, 33 + i * 9), 4.6, f) for i in range(n))
+def arm_flesh(n, f, nail): return limb([(0, 0, 13), (12, 24, 9), (-12, 36, 7)], f) + ''.join(ln(f'M-13 {34 + i * 4}l{-13 + i * 2} {-3 + i * 7}', nail, 4.6) for i in range(n))
+def sail(edge):
+    """스피노사우루스의 돛"""
+    pts = [(-62, -186, 16), (-40, -192, 44), (-14, -194, 66), (14, -190, 76), (42, -184, 68), (68, -176, 46), (92, -168, 20)]
+    return pts if edge else 'M-84 -176Q-62 -236 -14 -262Q20 -276 48 -254Q88 -222 112 -156Z'
+
+
 def skeleton(k):
     """조각 이름 -> 그림. 완성된 뼈대의 제자리에 그려져 있다"""
-    q = D[k]; s = [(x, y - 8 if k != 'trex' else y - 6, max(4, r * .2 + 3)) for x, y, r in q['spine']]; a, b, d = q['cut']; o = {}
+    q = D[k]; s = [(x, y - 8 if not q.get('biped') else y - 6, max(4, r * .2 + 3)) for x, y, r in q['spine']]; a, b, d = q['cut']; o = {}
     line = smooth(q['spine'], 24); run = [0]
     for i in range(1, len(line)): run.append(run[-1] + math.dist(line[i][:2], line[i - 1][:2]))
     ribs = ''; n = 7
@@ -142,11 +179,10 @@ def skeleton(k):
     o['hips'] = pelvis
     if q['fore']:
         x, y, w = q['fore']; o['armF'] = leg_bones('fore', x, y, w); o['armB'] = leg_bones('fore', x + 30, y, w, FAR)
-    else:  # 티라노사우루스의 작은 앞발에는 손가락이 둘
-        arm = lambda x, y, f: rim(f'M{x + 26} {y - 38}Q{x + 12} {y - 36} {x - 6} {y}Q{x + 2} {y + 8} {x + 10} {y + 2}Z', f) + stick((x, y), (x + 14, y + 26), 10, f) + stick((x + 14, y + 26), (x - 8, y + 38), 8, f) + stick((x - 10, y + 38), (x - 26, y + 34), 5, f) + stick((x - 10, y + 40), (x - 24, y + 48), 5, f)
-        o['armF'] = arm(-58, -130, BONE); o['armB'] = arm(-38, -134, FAR)
+    else: x, y, z, n = q['arm']; o['armF'] = g(arm_bones(n, BONE), x, y, z); o['armB'] = g(arm_bones(n, FAR), x + 20 * z, y - 4, z)
     o['legF'] = leg_bones('hind', hx, hy, hw); o['legB'] = leg_bones('hind', hx + 34, hy, hw, FAR)
     o['tail'] = beads(s, b + .02, d, 1.5); o['tip'] = beads(s, d + .02, 1, 1.5, spine=.6)
+    if k == 'spino': o['plates'] = ''.join(stick((x, y + 22), (x + h * .12, y - h), 7, BONE) for x, y, h in sail(1))
     if k == 'stego': o['plates'] = plates('back', BONE, lambda z: rim(z), '#dccfab'); o['tip'] += plates('spikes', BONE, lambda z: rim(z), None)
     if k == 'anky':
         o['tip'] += rim('M178 -66Q196 -86 218 -72Q230 -54 218 -38Q198 -24 180 -42Z') + ln('M196 -72Q190 -54 198 -38', '#d8caa6', 4)
@@ -161,34 +197,40 @@ GROUPS = {1: [['skull', 'neck'], ['plates', 'ribs', 'hips'], ['armB', 'armF'], [
           3: [['skull'], ['neck'], ['plates', 'ribs', 'hips'], ['armB'], ['armF'], ['legB'], ['legF'], ['tail'], ['tip']]}
 
 
+DARKER = dict(stego='#937c56', para='#648a81', spino='#647c86', raptor='#9c6d45', quetz='#9a7f63')
 def flesh(k):
     """살아 있는 모습. 다리는 따로 움직이게 나눈다: [뒤쪽 다리들], 몸, [앞쪽 다리들], 머리"""
-    q = D[k]; a, d, m = q['col']; dark = d if k not in ('stego', 'para') else {'stego': '#937c56', 'para': '#648a81'}[k]; nail = '#f1e8d2'; hx, hy, hw = q['hind']; body = q['spine']
+    q = D[k]; a, d, m = q['col']; dark = DARKER.get(k, d); nail = '#f1e8d2'; hx, hy, hw = q['hind']; body = q['spine']
     legs_far, legs_near = [(hx + 34, hy, leg_flesh('hind', hx + 34, hy, hw, dark, nail))], [(hx, hy, leg_flesh('hind', hx, hy, hw, a, nail))]
     if q['fore']:
         x, y, w = q['fore']; legs_far.append((x + 30, y, leg_flesh('fore', x + 30, y, w * 1.05, dark, nail))); legs_near.append((x, y, leg_flesh('fore', x, y, w * 1.05, a, nail)))
     else:
-        hand = lambda x, y, f: limb([(x, y, 13), (x + 12, y + 24, 9), (x - 12, y + 36, 7)], f) + ln(f'M{x - 14} {y + 34}l-13 -3M{x - 13} {y + 38}l-11 8', nail, 5)
-        legs_far.append((-38, -134, hand(-38, -134, dark))); legs_near.append((-58, -130, hand(-58, -130, a)))
+        x, y, z, n = q['arm']; plume = p('M4 -8Q34 14 26 54Q8 50 -6 34Z', d) if k == 'raptor' else ''
+        legs_far.append((x + 20 * z, y - 4, g(plume + arm_flesh(n, dark, nail), x + 20 * z, y - 4, z))); legs_near.append((x, y, g(plume + arm_flesh(n, a, nail), x, y, z)))
     s = ''
     if k == 'stego': s += plates('back', d, lambda z: p(z, d), '#dc9a78') + plates('spikes', '', lambda z: p(z, nail), None)
     if k == 'anky': s += p('M178 -68Q196 -90 220 -74Q234 -54 220 -36Q198 -20 178 -42Z', dark)
+    if k == 'spino': s += p(sail(0), d) + ''.join(ln(f'M{x} {y + 10}L{x + h * .12:.0f} {y - h + 14}', '#d99a78', 5) for x, y, h in sail(1))
+    if k == 'raptor': s += ''.join(p(f'M{x} {y - 6}Q{x + 26} {y - 22} {x + 44} {y - 6}Q{x + 24} {y + 14} {x - 4} {y + 8}Z', d) for x, y in ((150, -152), (170, -156), (190, -160)))
     s += limb(body, a)
     i, j = (1, 5) if k in ('brachio', 'para', 'stego') else (0, 4)
     s += limb([(x, y + r * .52, r * (.1 if z in (0, j - i) else .44)) for z, (x, y, r) in enumerate(body[i:j + 1])], m)
     if k == 'anky': s += ''.join(p(f'M{x - 14} {y + 9}Q{x - 6} {y - 15} {x + 5} {y - 16}Q{x + 13} {y - 4} {x + 14} {y + 9}Z', dark) for x, y in ((-92, -120), (-62, -132), (-30, -144), (4, -148), (38, -142), (70, -130), (100, -108))) + ''.join(el(x, y, 9, 6, dark, 'opacity=".7"') for x, y in ((-60, -100), (-28, -112), (6, -116), (40, -108), (72, -98)))
     elif k == 'trex': s += ''.join(ln(f'M{x} {y}q7 14 2 26', d, 7) for x, y in ((-36, -200), (-10, -201), (18, -199), (46, -193), (76, -184), (106, -174), (134, -170)))
+    elif k == 'raptor': s += ''.join(ln(f'M{x} {y}q12 4 20 -3', d, 6) for x, y in ((-60, -166), (-34, -162), (-6, -161), (22, -156), (50, -153), (80, -149), (108, -147)))
     elif k == 'para': s += ''.join(el(x, y, 11, 7, d, 'opacity=".75"') for x, y in ((-50, -170), (-22, -184), (8, -186), (40, -178), (72, -165), (104, -148), (136, -132)))
-    elif k != 'stego': s += ''.join(el(x, y, r, r * .75, d, 'opacity=".45"') for x, y, r in ((-34, -166, 11), (0, -172, 14), (34, -164, 11), (66, -146, 9), (-14, -146, 7), (22, -142, 8)))
+    elif k not in ('stego', 'spino'): s += ''.join(el(x, y, r, r * .75, d, 'opacity=".45"') for x, y, r in ((-34, -166, 11), (0, -172, 14), (34, -164, 11), (66, -146, 9), (-14, -146, 7), (22, -142, 8)))
     return dict(far=legs_far, body=s, near=legs_near, head=g(q['head'](a, d, m), *q['at']), neck=q['at'][:2])
 
 
 def baby(k):
     """알에서 나온 아기. 머리가 크고 다리가 짧다. 높이 약 110"""
-    q = D[k]; a, d, m = q['col']; dark = {'stego': '#937c56', 'para': '#648a81'}.get(k, d); nail = '#f1e8d2'; s = ''
+    q = D[k]; a, d, m = q['col']; dark = DARKER.get(k, d); nail = '#f1e8d2'; s = ''
     foot = lambda x, f: rr(x - 9, -24, 18, 24, 8, f) + el(x - 2, -4, 12, 5, f)
-    if k == 'trex':
-        s += limb([(4, -34, 24), (34, -28, 14), (60, -34, 3)], a) + foot(18, dark) + foot(2, a) + el(-4, -30, 15, 17, m) + ln('M-16 -40l-10 6', a, 7); neck = (-2, -66, .56)
+    if q.get('biped'):
+        if k == 'spino': s += p('M-14 -52Q0 -92 26 -84Q44 -70 48 -36Z', d)
+        if k == 'raptor': s += p('M48 -34Q70 -52 86 -40Q72 -22 50 -24Z', d)
+        s += limb([(4, -34, 24), (34, -28, 14), (60, -34, 3)], a) + foot(18, dark) + foot(2, a) + el(-4, -30, 15, 17, m) + ln('M-16 -40l-10 6', a, 7); neck = (-2, -66, {'raptor': .68}.get(k, .56))
     else:
         s += foot(26, dark) + foot(-10, dark)
         if k == 'stego': s += ''.join(g(p('M0 6L-9 -8L0 -22L9 -8Z', d), x, y, 1, r) for x, y, r in ((-14, -50, -16), (4, -56, 0), (22, -52, 14), (38, -42, 26)))
@@ -201,6 +243,99 @@ def baby(k):
         if k == 'para': neck = (-22, -56, .62)
         if k == 'trike': neck = (-14, -48, .52)
     return s + g(q['head'](a, d, m), *neck)
+
+
+# ---------- 바다에 살던 친구 ----------
+# fins: 앞과 뒤 지느러미발 (x, y, 기울기, 길이). tail: 꼬리지느러미
+SEA = dict(
+    elasmo=dict(name='엘라스모사우루스', col=['#7d9cab', '#5f7f90', '#dde3d2'], skull=sk_elasmo, head=hd_elasmo, at=(-182, -240, .9), spine=[(-178, -236, 10), (-158, -196, 12), (-120, -156, 15), (-74, -134, 28), (-18, -128, 46), (44, -122, 42), (102, -112, 20), (172, -98, 5)], cut=(.41, .74, .87), rib=56, fins=[(-52, -100, 118, 92, 17), (62, -96, 62, 82, 15)]),
+    lio=dict(name='리오플레우로돈', col=['#6f8794', '#566c79', '#e2ded0'], skull=sk_lio, head=hd_lio, at=(-76, -138, .94), spine=[(-78, -132, 33), (-46, -132, 44), (6, -128, 54), (64, -120, 42), (120, -110, 20), (186, -100, 5)], cut=(.12, .62, .8), rib=66, fins=[(-34, -90, 118, 88, 19), (74, -90, 60, 92, 19)]),
+    mosa=dict(name='모사사우루스', col=['#7f9c8c', '#5d7c70', '#e4e0c0'], skull=sk_mosa, head=hd_mosa, at=(-106, -126, .96), spine=[(-106, -122, 25), (-66, -124, 33), (-10, -126, 40), (46, -120, 32), (104, -110, 20), (158, -102, 12), (206, -62, 5)], cut=(.13, .5, .72), rib=52, fins=[(-48, -98, 116, 62, 14), (58, -98, 66, 50, 12)]),
+    ich=dict(name='이크티오사우루스', col=['#7a90b0', '#5c7296', '#e3e2dc'], skull=sk_ich, head=hd_ich, at=(-66, -130, .9), spine=[(-70, -128, 33), (-30, -132, 48), (24, -128, 42), (82, -118, 24), (134, -106, 12), (178, -58, 5)], cut=(.12, .56, .78), rib=60, fins=[(-34, -92, 114, 66, 16), (62, -94, 66, 42, 11)]),
+)
+def fin_bones(x, y, deg, n, w, f=BONE):
+    """지느러미발: 짧은 팔뼈 하나와 조약돌 같은 손가락뼈"""
+    rows = ''.join(rr(round(n * .34 + i * n * .135, 1), round(j * w * .52 * (1 - i * .1) - 4, 1), round(n * .11, 1), 8, 3.6, f, f'stroke="{EDGE}" stroke-width="2.2"') for i in range(5) for j in (-1, 0, 1) if not (i == 4 and j))
+    return g(rows + stick((0, 0), (n * .28, 0), w * .72, f), x, y, 1, deg)
+def fin_flesh(x, y, deg, n, w, f): return g(p(f'M{-w * .7:.1f} {-w * .9:.1f}Q{n * .5:.1f} {-w * 1.5:.1f} {n} {w * .1:.1f}Q{n * .62:.1f} {w * 1.5:.1f} {-w * .7:.1f} {w * .9:.1f}Z', f), x, y, 1, deg)
+FLUKE = dict(mosa='M176 -106Q214 -132 238 -126Q222 -104 226 -84Q236 -62 222 -44Q206 -70 176 -92Z', ich='M126 -122Q162 -128 186 -170Q200 -140 182 -104Q190 -66 172 -36Q156 -76 124 -102Z')  # 등뼈는 아래 갈래로만 이어진다
+
+
+def spine_ribs(s, a, b, deep, n=8, lean=16, w=6):
+    line = smooth(s, 24); run = [0]; out = ''
+    for i in range(1, len(line)): run.append(run[-1] + math.dist(line[i][:2], line[i - 1][:2]))
+    for i in range(n):
+        t = a + (b - a) * (.06 + .86 * i / (n - 1)); j = min(range(len(run)), key=lambda z: abs(run[z] - t * run[-1])); x, y, _ = line[j]; h = deep * (.55 + .5 * math.sin(math.pi * (i + .7) / n))
+        out += rib(f'M{x:.1f} {y - 3:.1f}q{lean} {h * .45:.1f} -6 {h:.1f}', w)
+    return out
+
+
+def sea_bones(k):
+    q = SEA[k]; s = [(x, y - 10, max(4, r * .18 + 3)) for x, y, r in q['spine']]; a, b, d = q['cut']; o = {}; (x1, y1, r1, n1, w1), (x2, y2, r2, n2, w2) = q['fins']
+    o['skull'] = g(q['skull'](), *q['at']); o['neck'] = beads(s, .0, a, 1.6, spine=.5); o['ribs'] = beads(s, a, b, 1.5) + spine_ribs(s, a, b, q['rib'])
+    o['hips'] = rim(f'M{x2 - 18} {y2 - 28}Q{x2 + 4} {y2 - 36} {x2 + 20} {y2 - 24}L{x2 + 10} {y2 + 6}Q{x2} {y2 + 12} {x2 - 8} {y2 + 4}Z')
+    girdle = rim(f'M{x1 + 18} {y1 - 32}Q{x1 + 2} {y1 - 30} {x1 - 10} {y1 + 2}Q{x1} {y1 + 12} {x1 + 10} {y1 + 4}Z')
+    o['armF'] = girdle + fin_bones(x1, y1, r1, n1, w1); o['armB'] = fin_bones(x1 + 34, y1 - 4, r1 - 16, n1 * .9, w1, FAR); o['legF'] = fin_bones(x2, y2, r2, n2, w2); o['legB'] = fin_bones(x2 + 26, y2 - 6, r2 - 18, n2 * .9, w2, FAR)
+    o['tail'] = beads(s, b + .02, d, 1.5); o['tip'] = beads(s, d + .02, 1, 1.5, spine=.6)
+    return o
+
+
+def sea_flesh(k):
+    q = SEA[k]; a, d, m = q['col']; body = q['spine']; (x1, y1, r1, n1, w1), (x2, y2, r2, n2, w2) = q['fins']; s = ''
+    if k in FLUKE: s += p(FLUKE[k], d)
+    if k == 'ich': s += p('M-6 -170Q24 -214 50 -216Q42 -184 56 -158Z', d)
+    s += limb(body, a); i, j = dict(elasmo=(2, 6)).get(k, (0, 4)); s += limb([(x, y + r * .5, r * (.12 if z == j - i or (z == 0 and k == 'elasmo') else .46)) for z, (x, y, r) in enumerate(body[i:j + 1])], m)
+    spots = dict(elasmo=[(-40, -158, 10), (-10, -162, 13), (22, -157, 11), (52, -148, 9), (80, -136, 7)], lio=[(-30, -164, 12), (4, -170, 14), (38, -162, 12), (70, -148, 9)], ich=[(-6, -166, 9), (68, -134, 8), (92, -128, 6)])
+    if k == 'mosa': s += ''.join(ln(f'M{x} {y}q7 12 3 24', d, 7) for x, y in ((-50, -154), (-24, -161), (2, -162), (28, -157), (54, -149), (80, -140), (106, -129), (132, -120)))
+    else: s += ''.join(el(x, y, r, r * .7, d, 'opacity=".55"') for x, y, r in spots[k])
+    return dict(far=[(x1 + 34, y1 - 4, fin_flesh(x1 + 34, y1 - 4, r1 - 16, n1 * .9, w1, d)), (x2 + 26, y2 - 6, fin_flesh(x2 + 26, y2 - 6, r2 - 18, n2 * .9, w2, d))], body=s,
+                near=[(x1, y1, fin_flesh(x1, y1, r1, n1, w1, DARKER.get(k, a)) + ln(f'M{x1 - 14} {y1 + 8}Q{x1 - 4} {y1 - 14} {x1 + 14} {y1 - 6}', d, 3)), (x2, y2, fin_flesh(x2, y2, r2, n2, w2, a) + ln(f'M{x2 - 12} {y2 - 4}Q{x2 + 4} {y2 - 14} {x2 + 14} {y2 + 4}', d, 3))], head=g(q['head'](a, d, m), *q['at']), neck=q['at'][:2])
+
+
+# ---------- 하늘을 날던 친구 (익룡) ----------
+# near와 far: 어깨, 팔꿈치, 손목, 그리고 날개를 받치는 넷째 손가락의 마디들
+SKY = dict(
+    ptera=dict(name='프테라노돈', col=['#b98d74', '#c96f55', '#ead8bd'], web=['#d8ab8b', '#c2937a'], skull=sk_ptera, head=hd_ptera, at=(-88, -182, .84), spine=[(-86, -176, 12), (-48, -154, 24), (2, -138, 28), (42, -124, 17), (68, -114, 6)], cut=(.3, .78, .9), rib=36, near=[(-14, -156), (20, -192), (0, -240), (66, -292), (134, -308), (196, -294)], far=[(-34, -158), (-64, -188), (-48, -238), (-104, -288), (-162, -300), (-218, -284)]),
+    quetz=dict(name='케찰코아틀루스', col=['#b9a083', '#8d5f52', '#ece0c6'], web=['#cdb899', '#b39c7e'], skull=sk_quetz, head=hd_quetz, at=(-126, -214, .84), spine=[(-122, -208, 11), (-92, -182, 13), (-52, -156, 22), (0, -138, 28), (42, -122, 17), (66, -112, 6)], cut=(.43, .82, .92), rib=36, near=[(-14, -156), (22, -196), (2, -250), (64, -296), (128, -306), (184, -290)], far=[(-34, -158), (-62, -192), (-44, -248), (-96, -302), (-150, -316), (-204, -302)]),
+    rham=dict(name='람포린쿠스', col=['#a98a5c', '#7a6242', '#eadcb4'], web=['#cdb083', '#b3966a'], skull=sk_rham, head=hd_rham, at=(-86, -168, .88), spine=[(-84, -162, 13), (-46, -148, 22), (0, -136, 25), (40, -124, 15), (110, -104, 7), (182, -82, 4)], cut=(.18, .46, .7), rib=32, near=[(-14, -150), (18, -186), (0, -230), (64, -282), (132, -300), (198, -290)], far=[(-34, -152), (-62, -182), (-46, -230), (-100, -280), (-160, -294), (-218, -280)]),
+)
+WING = dict(groups={'1': [['skull', 'neck'], ['ribs', 'hips', 'tail'], ['armF', 'handF'], ['armB', 'handB'], ['legF', 'legB']],
+                    '2': [['skull'], ['neck'], ['ribs', 'hips', 'tail'], ['armF', 'handF'], ['armB', 'handB'], ['legF'], ['legB']],
+                    '3': [['skull'], ['neck'], ['ribs', 'hips', 'tail'], ['armF'], ['handF'], ['armB'], ['handB'], ['legF'], ['legB']]})
+
+
+def sky_bones(k):
+    q = SKY[k]; s = [(x, y - 5, max(3.6, r * .2 + 2.6)) for x, y, r in q['spine']]; a, b, d = q['cut']; o = {}
+    def wing(pts, f):
+        S, E, R, A, B, C = pts; claws = ''.join(stick(R, (R[0] + (-14 if pts is q['near'] else 14) * z, R[1] - 12 + i * 9), 4, f) for i, z in ((0, .7), (1, 1)))
+        return stick(S, E, 12, f) + stick(E, R, 10, f) + claws, stick(R, A, 8, f) + stick(A, B, 6.4, f) + stick(B, C, 5, f)
+    o['armF'], o['handF'] = wing(q['near'], BONE); o['armB'], o['handB'] = wing(q['far'], FAR)
+    o['skull'] = g(q['skull'](), *q['at']); o['neck'] = beads(s, 0, a, 1.5, spine=.3); o['ribs'] = beads(s, a, b, 1.5, spine=.5) + spine_ribs(s, a, b, q['rib'], 6, 11, 5) + rim('M-44 -136Q-30 -112 8 -106Q-10 -98 -30 -108Q-46 -120 -44 -136Z')
+    leg = lambda x, y, f: stick((x, y), (x + 26, y + 26), 9, f) + stick((x + 26, y + 26), (x + 60, y + 34), 7, f) + ''.join(stick((x + 62, y + 34), (x + 78, y + 30 + i * 7), 4, f) for i in range(3))
+    o['hips'] = rim('M22 -140Q42 -148 60 -130Q54 -116 40 -112Q28 -120 22 -140Z'); o['legF'] = leg(38, -116, BONE); o['legB'] = leg(54, -122, FAR); o['tail'] = beads(s, b + .02, 1, 1.4, spine=.3)
+    return o
+
+
+def sky_flesh(k):
+    q = SKY[k]; a, d, m = q['col']; w1, w2 = q['web']; line = lambda pts: 'M' + 'L'.join(f'{x} {y}' for x, y in pts)
+    def wing(pts, web, skin, back):
+        S, E, R, A, B, C = pts; X, Y = back; mid = ((C[0] + X) / 2, (C[1] + Y) / 2 - 6); n = -1 if C[0] < 0 else 1
+        s = p(line(pts) + f'Q{C[0] - 26 * n:.0f} {C[1] + 34} {mid[0]:.0f} {mid[1]:.0f}T{X} {Y}Z', web, f'stroke="{web}" stroke-width="5" stroke-linejoin="round"')
+        s += ''.join(ln(f'M{A[0] + (B[0] - A[0]) * t:.0f} {A[1] + (B[1] - A[1]) * t:.0f}Q{(A[0] + X) / 2 + 16 * n * t:.0f} {(A[1] + Y) / 2:.0f} {X + 14 * n:.0f} {Y - 22}', skin, 3, 'opacity=".35"') for t in (0, .55))
+        return s + ln(line(pts[2:]), skin, 9) + ln(line(pts[:3]), skin, 17) + ''.join(ln(f'M{R[0]} {R[1]}l{-13 * n} {-9 + i * 9}', '#f1e8d2', 5) for i in (0, 1))
+    leg = lambda x, y, f: limb([(x, y, 11), (x + 26, y + 24, 8), (x + 58, y + 33, 5)], f) + ''.join(ln(f'M{x + 60} {y + 33}l13 {-5 + i * 6}', '#f1e8d2', 4) for i in range(3))
+    s = limb(q['spine'], a) + limb([(x, y + r * .5, r * (.12 if i in (0, 3) else .45)) for i, (x, y, r) in enumerate(q['spine'][-5 if k != 'rham' else 0:][:4])], m)
+    if k == 'rham': s += p('M176 -86Q198 -110 228 -88Q208 -60 180 -72Z', d)
+    dark = DARKER.get(k, {'ptera': '#9a7560', 'rham': '#8b7049'}.get(k, d))
+    return dict(far=[(*q['far'][0], wing(q['far'], w2, dark, (0, -128))), (54, -122, leg(54, -122, dark))], body=s, near=[(*q['near'][0], wing(q['near'], w1, a, (52, -118))), (38, -116, leg(38, -116, a))], head=g(q['head'](a, d, m), *q['at']), neck=q['at'][:2])
+
+
+def sky_baby(k):
+    """날개를 접고 선 아기 익룡"""
+    q = SKY[k]; a, d, m = q['col']; w1, w2 = q['web']
+    feet = ''.join(ln(f'M{x} -10V-3M{x - 7} -2H{x + 6}', '#e2c27a', 6) for x in (-6, 16))
+    tail = p('M26 -22Q48 -26 58 -16Q44 -4 24 -12Z', d) if k == 'rham' else ''
+    return p('M20 -58Q58 -52 60 -14Q38 -20 18 -20Z', w2) + tail + feet + limb([(-10, -58, 15), (2, -36, 25), (10, -24, 18)], a) + el(-8, -32, 14, 19, m) + p('M8 -62Q44 -52 44 -10Q22 -14 4 -30Q-4 -52 8 -62Z', w1) + ln('M8 -60Q40 -50 43 -12', a, 7) + g(q['head'](a, d, m), -6, -70, .56)
 
 
 # ---------- 알 ----------
@@ -254,8 +389,25 @@ def stage(k, w, h, y):
     return s + p(f'M0 {y}Q{w * .27:.0f} {y - 26} {w * .55:.0f} {y - 6}T{w} {y - 14}V{h}H0Z', q['crust'][2]) + ''.join(tuft(random.randint(10, w - 10), random.randint(y + 30, h - 12), q['plant'], 1.2) for _ in range(9))
 
 
+def scene(kind, w, h, y):
+    """바다와 하늘. 맨 아래에는 아기들이 서서 배웅하는 땅이 있다"""
+    random.seed(kind); i = f'dig-{kind}{w}'
+    if kind == 'sea':
+        s = f'<linearGradient id="{i}" x2="0" y2="1"><stop stop-color="#a5d2d4"/><stop offset=".5" stop-color="#74b0bd"/><stop offset="1" stop-color="#4f8fa4"/></linearGradient>' + rr(0, 0, w, 140, 0, '#d3e4e2') + p(f'M-10 118' + 'q22 -9 44 0t44 0' * (w // 88 + 2) + f'V{h}H-10Z', f'url(#{i})')
+        s += ''.join(p(f'M{x} 128h56L{x + 250} {y}h-130Z', '#fff', 'opacity=".12"') for x in range(60, w, 300)) + p(f'M0 {y - 50}Q{w * .16:.0f} {y - 130} {w * .32:.0f} {y - 66}T{w * .68:.0f} {y - 56}T{w} {y - 90}V{h}H0Z', '#5b9aa8', 'opacity=".7"')
+        s += ''.join(ln(f'M{x} {y + 10}q-16 -34 0 -62t0 -62', '#5f8a62', 12) + ln(f'M{x + 22} {y + 10}q14 -26 0 -46t2 -44', '#7fa878', 10) for x in (40, w - 70)) + ''.join(c(random.randint(30, w - 30), random.randint(170, y - 40), random.randint(4, 9), '#fff', 'opacity=".35"') for _ in range(12))
+        return s + p(f'M0 {y}Q{w * .27:.0f} {y - 22} {w * .55:.0f} {y - 4}T{w} {y - 10}V{h}H0Z', '#dccaa0') + ''.join(el(random.randint(10, w - 10), random.randint(y + 18, h - 8), 7, 4, '#c6b184') for _ in range(16))
+    cloud = lambda x, y, k: g(el(0, 0, 70, 20, '#f6f7f1') + c(-26, -12, 22, '#f6f7f1') + c(8, -20, 28, '#f6f7f1') + c(38, -8, 18, '#f6f7f1'), x, y, k)
+    s = f'<linearGradient id="{i}" x2="0" y2="1"><stop stop-color="#a9cad8"/><stop offset="1" stop-color="#e3e8da"/></linearGradient>' + rr(0, 0, w, h, 0, f'url(#{i})') + cloud(w * .14, 200, 1) + cloud(w * .84, 170, 1.15) + cloud(w * .7, y * .74, .8) + cloud(w * .1, y * .66, .9)
+    return s + p(f'M0 {y - 40}L{w * .12:.0f} {y - 120}L{w * .22:.0f} {y - 64}L{w * .36:.0f} {y - 150}L{w * .5:.0f} {y - 60}L{w * .66:.0f} {y - 128}L{w * .8:.0f} {y - 66}L{w * .92:.0f} {y - 112}L{w} {y - 70}V{h}H0Z', '#a9bfb4', 'stroke="#a9bfb4" stroke-width="14" stroke-linejoin="round"') + ''.join(fir(x, y + 12, z, '#7f9d80') for x, z in ((26, .8), (w - 34, .9), (w - 92, .6))) + p(f'M0 {y}Q{w * .27:.0f} {y - 22} {w * .55:.0f} {y - 4}T{w} {y - 10}V{h}H0Z', '#b9c28f') + ''.join(tuft(random.randint(10, w - 10), random.randint(y + 26, h - 8), '#7f9d60', 1.1) for _ in range(8))
+
+
 def pose(k):
-    bones = skeleton(k)
-    return dict(name=D[k]['name'], bones={n: bones[n] for n in ORDER if n in bones}, live=flesh(k), baby=baby(k))
-DIG = dict(dinos={k: pose(k) for k in D}, order=ORDER, groups=GROUPS, eggs={n: egg(n) for n in SHELLS}, finds=dict(clam=clam(), leaf=leaf(), cone=cone()), worm=worm(), pick=PICK, brush=BRUSH,
+    if k in SEA: bones, live, young, home, q = sea_bones(k), sea_flesh(k), '', 'sea', SEA[k]  # 바다 친구들은 알을 낳지 않았다
+    elif k in SKY: bones, live, young, home, q = sky_bones(k), sky_flesh(k), sky_baby(k), 'sky', SKY[k]
+    else: bones, live, young, home, q = skeleton(k), flesh(k), baby(k), 'land', D[k]
+    return dict(name=q['name'], home=home, bones={n: bones[n] for n in ORDER if n in bones}, live=live, baby=young, **(WING if home == 'sky' else {}))
+ORDER[1:1] = ['handB']; ORDER.insert(ORDER.index('armF') + 1, 'handF')
+DIG = dict(dinos={k: pose(k) for k in [*D, *SEA, *SKY]}, order=ORDER, groups=GROUPS, eggs={n: egg(n) for n in SHELLS}, finds=dict(clam=clam(), leaf=leaf(), cone=cone()), worm=worm(), pick=PICK, brush=BRUSH,
+           scenes={k: [scene(k, W, H, 672), scene(k, H, W, 960)] for k in ('sea', 'sky')},
            sites={k: dict(wide=site(k, W, H), tall=site(k, H, W), stage=[stage(k, W, H, 520), stage(k, H, W, 760)], **{n: v for n, v in q.items()}) for k, q in SITES.items()})

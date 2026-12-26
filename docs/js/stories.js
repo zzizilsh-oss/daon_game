@@ -256,7 +256,42 @@ export const stories = {
       }],
     ];
   },
+  dig: (name) => (layer) => {
+    const { sites, dinos, eggs, pick: PICK, brush } = ART.dig, site = sites[name], [who, came] = DIGGERS[name], q = site.dust;
+    put(layer, site.stage[0]);
+    const pal = put(layer, ART.homes.forest.cast[who][0], 210, 590, 1.35);
+    const hole = (x, w) => put(layer, `<path d="M${-w} 0Q${-w * 0.9} -56 ${-w * 0.3} -62T${w * 0.7} -54Q${w * 1.1} -30 ${w} 14Q${w * 0.8} 56 ${w * 0.1} 58T${-w} 0Z" fill="${site.soil}" stroke="${site.line}" stroke-width="8"/>`, x, 536);
+    hole(560, 150);
+    const skull = put(layer, dinos.trike.bones.skull, 0, 0, 0.86), b = skull.getBBox(); move(skull, 560 - (b.x + b.width / 2) * 0.86, 532 - (b.y + b.height / 2) * 0.86, 0.86);
+    const dust = Array.from({ length: 40 }, (_, i) => put(layer, `<circle r="25" fill="${q}"/>`, 462 + (i % 10) * 22, 500 + Math.floor(i / 10) * 24)), cap = put(layer, `<path d="M-168 4Q-150 -74 -50 -78T124 -68Q182 -30 168 20Q138 74 14 72T-168 4Z" fill="${site.crust[0]}" stroke="${site.line}" stroke-width="6"/>`, 560, 536), cracks = put(layer, line('M-20 -6L-52 -26L-88 -14M-20 -6L14 -30L62 -22M-20 -6L-8 30L36 44', site.deep, 6), 560, 536);
+    cracks.setAttribute('opacity', 0);
+    const shell = put(layer, '', 890, 536, 1.35), inside = put(shell, dinos.stego.baby, 6, 46, 0.62), cup = put(shell, eggs.mint.cup), lid = put(shell, eggs.mint.lid), mark = put(shell, ''); shell.setAttribute('opacity', 0);
+    const axe = put(layer, PICK, 700, 560, 1.3, 20), sweep = put(layer, brush, 480, 520, 1.5), tip = put(layer, '<circle r="34" fill="#fffaf0" stroke="#54442f" stroke-width="5" opacity=".92"/><circle r="15" fill="#d9785f"/>', 640, 700);
+    [axe, sweep, tip].forEach((n) => n.setAttribute('opacity', 0));
+    const hop = async (n, times) => { const { x, y, k } = n.pos; for (let i = 0; i < times; i++) await tween(n, 420, (t) => move(n, x, y - Math.sin(Math.PI * t) * 26, k)); };
+    return [
+      [`${came}\n땅속에 공룡 뼈가 잠자고 있대!`, async () => { await wait(layer, 500); await hop(pal, 3); }],
+      ['땅을 톡톡 두드린 다음\n쓱쓱 문질러서 흙을 털어 줘.', async () => {
+        fade(axe, 0, 1, 250); await Promise.all([fade(tip, 0, 1, 250), glide(tip, 540, 530, 1, 500)]);
+        for (let i = 0; i < 2; i++) { await tween(axe, 330, (t) => move(axe, 596 + 40 * (1 - t), 640 - 26 * (1 - t), 1.3, -34 + 62 * (1 - t))); if (i) { fade(cap, 1, 0, 300); fade(cracks, 1, 0, 300); } else cracks.setAttribute('opacity', 1); await wait(layer, 260); }
+        fade(axe, 1, 0, 250); await fade(sweep, 0, 1, 250);
+        await tween(sweep, 2300, (t) => {
+          const x = 560 + Math.sin(t * Math.PI * 5 - Math.PI / 2) * 112, y = 492 + t * 92; move(sweep, x, y, 1.5, Math.cos(t * Math.PI * 5) * 12); move(tip, x, y, 1);
+          dust.forEach((n) => { if (n.isConnected && Math.hypot(n.pos.x - x, n.pos.y - y) < 46) n.remove(); });
+        });
+        dust.forEach((n) => n.remove()); fade(sweep, 1, 0, 250); await fade(tip, 1, 0, 250);
+      }],
+      ['알이 나오면 톡톡 깨서\n귀여운 아기를 만나 보자!', async () => {
+        await fade(shell, 0, 1, 400); move(tip, 900, 600); await fade(tip, 0, 1, 200);
+        for (let i = 1; i < 4; i++) { await glide(tip, 900, 546, 1, 220); mark.innerHTML = eggs.mint.crack[i]; await glide(tip, 900, 580, 1, 200); }
+        fade(tip, 1, 0, 300); mark.innerHTML = '';
+        await Promise.all([glide(lid, 34, -92, 0.9, 520, 50).then(() => fade(lid, 1, 0, 250)), glide(inside, 4, 20, 0.8, 620)]);
+        await hop(inside, 3);
+      }],
+    ];
+  },
 };
+export const DIGGERS = { desert: ['fox', '여우가 붉은 사막에 왔어.'], valley: ['bear', '곰이 깊은 골짜기에 왔어.'], coast: ['rabbit', '토끼가 바닷가 절벽에 왔어.'] };
 export const SAILORS = { coral: '고양이가 배를 타고 바다에 나왔어.\n바다 친구들이랑 같이 놀고 싶대!', ice: '펭귄이 배를 타고 얼음 바다에 나왔어.\n바다 친구들이랑 같이 놀고 싶대!', deep: '곰이 배를 타고 깊은 바다에 나왔어.\n어머, 캄캄해! 바늘에 달린 등불로 비춰 보자.' };
 export const CROSSERS = { pond: { who: '오리', home: '둥지' }, winter: { who: '펭귄', home: '얼음집' }, autumn: { who: '개구리', home: '나무 집' } };
 const GARDENS = {

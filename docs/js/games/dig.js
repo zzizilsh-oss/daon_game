@@ -2,11 +2,14 @@
 import { ART } from '../art.js';
 import { put, el, move, line, text, wait, tween, glide, fade, wiggle, everyFrame, settings, sound, say, note, nextTheme, touchable, onTap, adapt, either, seat, view, rand, pick, shuffle } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
-import { SAY } from '../lines.js';
+import { SAY, FOSSILS, dinoFound, babyBorn } from '../lines.js';
+import { stories } from '../stories.js';
 
 // 땅의 칸 수, 땅을 깨는 곡괭이질 수, 알과 다른 화석의 수, 솔질 한 번에 털리는 정도
 export const LEVELS = { 1: { cols: 4, rows: 3, hits: 1, eggs: 1, finds: 1, rub: 0.035 }, 2: { cols: 4, rows: 4, hits: 2, eggs: 2, finds: 2, rub: 0.022 }, 3: { cols: 5, rows: 4, hits: 3, eggs: 2, finds: 2, rub: 0.015 } };
 const STUCK = 14, SWING = 0.4, REACH = 40, CLEAN = 0.88, TAPS = 3; // 이만큼(초) 막히면 알려 주기, 누르고 있을 때 곡괭이질 간격, 솔의 크기, 이만큼 털면 다 턴 것, 알을 깨는 횟수
+// 바닷속에서 배웅하는 아기들은 공기 방울 안에 있다
+const BUBBLE = '<circle cx="4" cy="-52" r="72" fill="#fff" opacity=".22"/><circle cx="4" cy="-52" r="72" fill="none" stroke="#fff" stroke-width="4" opacity=".75"/>' + line('M-46 -78Q-36 -102 -14 -110', '#fff', 7, 'opacity=".85"');
 const LAND = (t) => (t ? { x: 26, y: 118, w: 692, h: 644 } : { x: 36, y: 118, w: 690, h: 604 });
 const BOARD = (t) => (t ? { x: 24, y: 788, w: 416, h: 322 } : { x: 750, y: 112, w: 362, h: 306 });
 const NEST = (t) => (t ? { x: 456, y: 788, w: 264, h: 322 } : { x: 750, y: 434, w: 362, h: 290 });
@@ -15,12 +18,15 @@ const turned = (x, y, deg) => { const a = (deg * Math.PI) / 180; return [x * Mat
 const between = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function start(root) {
-  const { dinos, order, groups, eggs, finds, worm, pick: PICK, brush: BRUSH, sites } = ART.dig;
-  playRounds(root, 3, (layer) => new Promise((finish) => {
-    const level = LEVELS[settings.dig], kind = nextTheme('dig', dinos), dino = dinos[kind], site = sites[nextTheme('digsite', sites)];
+  const { dinos, order, groups, eggs, finds, worm, pick: PICK, brush: BRUSH, sites, scenes } = ART.dig;
+  const opening = nextTheme('digsite', sites);
+  // 한 번 할 때 땅, 바다, 하늘에 살던 친구를 하나씩 만난다
+  const homes = shuffle(['land', 'sea', 'sky']), living = (home) => Object.fromEntries(Object.entries(dinos).filter(([, d]) => d.home === home));
+  playRounds(root, 3, (layer, round) => new Promise((finish) => {
+    const level = LEVELS[settings.dig], home = homes[round % 3], kind = nextTheme(`dig-${home}`, living(home)), dino = dinos[kind], site = sites[round ? nextTheme('digsite', sites) : opening];
     layer.dataset.dino = kind;
     either(layer, site.wide, site.tall);
-    const { cols, rows } = level, parts = groups[settings.dig].map((g) => g.filter((n) => dino.bones[n]));
+    const { cols, rows } = level, parts = (dino.groups ?? groups)[settings.dig].map((g) => g.filter((n) => dino.bones[n]));
     const drawn = (names) => order.filter((n) => names.includes(n)).map((n) => dino.bones[n]).join('');
 
     // ---- 뼈가 모이는 판. 아직 못 찾은 자리는 흐리게 보인다 ----
@@ -65,7 +71,7 @@ export function start(root) {
     }
 
     // ---- 땅속에 묻기 ----
-    const nestling = shuffle(Object.keys(dinos).filter((n) => n !== kind)), shell = shuffle(Object.keys(eggs)), odd = shuffle(Object.keys(finds));
+    const nestling = shuffle(Object.keys(dinos).filter((n) => n !== kind && dinos[n].baby)), shell = shuffle(Object.keys(eggs)), odd = shuffle(Object.keys(finds));
     const buried = [...parts.map((names) => ({ type: 'bone', names, art: drawn(names) })), ...Array.from({ length: level.eggs }, (_, i) => ({ type: 'egg', baby: nestling[i], shell: eggs[shell[i]], art: eggs[shell[i]].whole })), ...Array.from({ length: level.finds }, (_, i) => ({ type: 'find', name: odd[i], art: finds[odd[i]] }))];
     const beds = shuffle(cells);
     const bury = (item, cell) => {
@@ -160,7 +166,7 @@ export function start(root) {
       const flier = put(air, it.art, it.n.pos.x + from.x * k, it.n.pos.y + from.y * k, from.k * k, from.rot);
       it.n.remove(); it.cell.item = null;
       if (it.type === 'find') {
-        const at = shelfAt(kept++); say(SAY.digFind[it.name]);
+        const at = shelfAt(kept++); say(FOSSILS[it.name]);
         await glide(flier, flier.pos.x, flier.pos.y - 24, flier.pos.k * 1.2, 380); await glide(flier, ...at(view.tall), 800, 0);
         flier.remove(); seat(put(babies, it.art), at); return;
       }
@@ -175,13 +181,13 @@ export function start(root) {
 
     // ---- 알 ----
     const knock = async (it) => {
-      if (it.taps >= TAPS || now - lift < 0.18) return;
+      if (it.taps >= TAPS || now - lift < 0.1) return;
       lift = now; it.taps += 1; idle = 0; note(330 + it.taps * 60, 0, 0.12, 0.08); note(880, 0, 0.05, 0.03);
       if (it.taps < TAPS) { it.look.querySelector('[data-crack]')?.remove(); it.look.insertAdjacentHTML('beforeend', `<g data-crack="">${it.shell.crack[it.taps]}</g>`); wiggle(it.look, 8); return; }
       const { x, y, k } = it.n.pos, size = it.look.pos.k * k, all = put(air, '', x, y, size);
       it.n.remove(); it.cell.item = null;
       const inside = put(all, dinos[it.baby].baby, 6, 46, 0.62), cup = put(all, it.shell.cup), lid = put(all, it.shell.lid + it.shell.crack[3]);
-      sound.good(); say(SAY.digBaby(dinos[it.baby].name));
+      sound.good(); say(babyBorn(dinos[it.baby].name));
       crumbs(x, y - 20, 7, '#f4ead4', 70);
       await Promise.all([glide(lid, 34, -92, 0.9, 520, 50).then(() => fade(lid, 1, 0, 260)), glide(inside, 4, 20, 0.8, 620)]);
       for (let i = 0; i < 2; i++) await tween(inside, 380, (t) => move(inside, 4, 20 - Math.sin(Math.PI * t) * 20, 0.8));
@@ -201,37 +207,39 @@ export function start(root) {
     const finale = async () => {
       await wait(layer, 700);
       const show = el('g', { opacity: 0 }, layer); show.dataset.role = 'show';
-      either(show, site.stage[0], site.stage[1]);
-      const centre = (t) => (t ? [372 - (whole.x + whole.width / 2) * 1.55, 860, 1.55] : [566 - (whole.x + whole.width / 2) * 1.5, 640, Math.min(1.5, 470 / whole.height)]);
+      either(show, ...(home === 'land' ? site.stage : scenes[home]));
+      const sink = home === 'land' ? 0 : 30, centre = (t) => (t ? [372 - (whole.x + whole.width / 2) * 1.55, 860 - sink, 1.55] : [566 - (whole.x + whole.width / 2) * 1.5, 640 - sink, Math.min(1.5, 470 / whole.height)]);
       const big = put(layer, `<g>${drawn(order)}</g>`, board.pos.x, board.pos.y, board.pos.k);
       board.setAttribute('opacity', 0); layer.append(bar);
       await Promise.all([fade(show, 0, 1, 900), glide(big, ...centre(view.tall), 1300)]);
       seat(big, centre);
       const sign = seat(put(layer, '<rect x="-250" y="-46" width="500" height="92" rx="34" fill="#8a7462"/><rect x="-250" y="-53" width="500" height="92" rx="34" fill="#fbf7ea"/>'), (t) => (t ? [372, 1010, 1.2] : [566, 698, 0.86]));
       text(sign, dino.name, 0, 12, 50); sign.dataset.role = 'name'; fade(sign, 0, 1, 400);
-      sound.done(); await Promise.all([say(SAY.digDone(dino.name)), wait(layer, 2600)]);
+      sound.done(); await Promise.all([say(dinoFound(dino.name)), wait(layer, 2600)]);
       // 살을 입힌다
       const alive = put(big, ''), { far, near, body, head, neck } = dino.live;
       const legs = [], leg = ([x, y, art], i, back) => { const g = el('g', {}, alive); g.innerHTML = art; legs.push({ g, x, y, turn: (i + back) % 2 ? 1 : -1 }); };
       far.forEach((l, i) => leg(l, i, 0)); el('g', {}, alive).innerHTML = body; near.forEach((l, i) => leg(l, i, 1)); const face = el('g', {}, alive); face.innerHTML = head;
-      say(SAY.digLive);
+      say({ land: SAY.digLive, sea: SAY.digSea, sky: SAY.digSky }[home]);
       await Promise.all([fade(alive, 0, 1, 1500), fade(big.firstChild, 1, 0, 1900)]);
       const nod = (deg) => face.setAttribute('transform', `rotate(${deg.toFixed(2)} ${neck[0]} ${neck[1]})`);
       await tween(big, 1500, (t) => nod(Math.sin(t * Math.PI * 4) * 5));
       await wait(layer, 500);
       // 아기들이 뛰어와 곁에 선다
       await fade(sign, 1, 0, 400); say(SAY.digBye);
-      const side = (i) => [view.W - (view.tall ? 100 : 90) - 165 * i, view.tall ? 1010 : 716];
-      const pals = [...babies.querySelectorAll('[data-baby]')].reverse().map((n) => put(layer, dinos[n.dataset.baby].baby, view.W + 160, side(0)[1], 1.15));
+      const side = (i) => [view.W - (view.tall ? 100 : 100) - 172 * i, view.tall ? 1010 : 716];
+      const pals = [...babies.querySelectorAll('[data-baby]')].reverse().map((n) => put(layer, (home === 'sea' ? `<g transform="translate(2 -9) scale(.82)">${dinos[n.dataset.baby].baby}</g>${BUBBLE}` : dinos[n.dataset.baby].baby), view.W + 160, side(0)[1], 1.15));
       await Promise.all(pals.map((n, i) => tween(n, 1300, (t) => { const [x, y] = side(i); move(n, view.W + 160 + (x - view.W - 160) * t, y - Math.abs(Math.sin(t * Math.PI * 4)) * 26, 1.15); })));
       await wait(layer, 500);
-      const x0 = big.pos.x, y0 = big.pos.y, k0 = big.pos.k, goal = view.W + 90, tall0 = view.tall;
+      // 땅에서는 아기들도 함께 걸어가고, 바다와 하늘의 친구는 아기들이 제자리에서 배웅한다
+      const step = home === 'land' ? 34 : 48, swing = { land: 13, sea: 16, sky: 15 }[home];
+      const x0 = big.pos.x, y0 = big.pos.y, k0 = big.pos.k, goal = view.W + (home === 'land' ? 90 : 140), tall0 = view.tall;
       await tween(big, 6000, (e) => { // 일정한 걸음으로 걷도록 완급을 되돌린다
         const u = e < 0.5 ? Math.sqrt(e / 2) : 1 - Math.sqrt((1 - e) / 2), d = u * goal, warm = Math.min(1, d / 60);
-        legs.forEach((l) => l.g.setAttribute('transform', `rotate(${(Math.sin(d / 34) * 13 * l.turn * warm).toFixed(2)} ${l.x} ${l.y})`));
-        nod(Math.sin(d / 34) * 2.5);
-        move(big, (tall0 === view.tall ? x0 : centre(view.tall)[0]) - d, (tall0 === view.tall ? y0 : centre(view.tall)[1]) - Math.abs(Math.sin(d / 34)) * 5, k0);
-        pals.forEach((n, i) => move(n, side(i)[0] - d, side(i)[1] - Math.abs(Math.sin(d / 20 + i)) * 12, 1.15));
+        legs.forEach((l) => l.g.setAttribute('transform', `rotate(${(Math.sin(d / step) * swing * l.turn * warm).toFixed(2)} ${l.x} ${l.y})`));
+        nod(Math.sin(d / step) * 2.5);
+        move(big, (tall0 === view.tall ? x0 : centre(view.tall)[0]) - d, (tall0 === view.tall ? y0 : centre(view.tall)[1]) - (home === 'land' ? Math.abs(Math.sin(d / step)) * 5 : (Math.sin(d / step) * (home === 'sky' ? 16 : 9) + d * (home === 'sky' ? 0.16 : 0.03)) * warm), k0, home === 'land' ? 0 : Math.sin(d / step) * 2);
+        pals.forEach((n, i) => move(n, side(i)[0] - (home === 'land' ? d : 0), side(i)[1] - Math.abs(Math.sin(d / 20 + i)) * 12, 1.15));
       });
       finish();
     };
@@ -239,7 +247,7 @@ export function start(root) {
     // ---- 손가락 ----
     const press = (p) => {
       held = true; last = p; const cell = cellAt(p);
-      if (cell.slab) { if (now - swung > 0.24) strike(p, cell); return; }
+      if (cell.slab) { if (now - swung > 0.1) strike(p, cell); return; }
       if (cell.item?.type === 'egg' && cell.item.done) { knock(cell.item); return; }
       rub(p, 14);
     };
@@ -264,5 +272,5 @@ export function start(root) {
       halo.setAttribute('opacity', want ? 0.55 + 0.35 * Math.sin(t * 3) : 0);
       if (want) move(halo, ...spot(want.cell)(view.tall).slice(0, 2), 1, (t * 20) % 360);
     });
-  }), null);
+  }), stories.dig(opening));
 }
