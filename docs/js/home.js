@@ -19,6 +19,7 @@ const GAMES = [
   ['sounds', '초성 찾기', () => ART.learn.letters.sky.bg + at(ART.learn.words['나비'], 566, 322, 1.35) + ['ㄴ', 'ㅂ'].map((ch, i) => at(`${ART.learn.letters.sky.body}<text y="44" font-size="72" fill="#f6f8f0" text-anchor="middle">${ch}</text>`, 506 + i * 120, 436)).join(''), 386, 266, 360],
   ['trace', '한붓그리기', () => { const { bg, ink, dot } = ART.trace.skies.night, { path } = ART.trace.pictures['고래']; return bg + `<polygon points="${path.join(' ')}" fill="none" stroke="${ink}" stroke-width="12" stroke-linejoin="round"/><g color="${ink}">` + Array.from({ length: 12 }, (_, i) => at(dot, path[i * 50], path[i * 50 + 1], 1.7)).join('') + '</g>'; }, 196, 134, 740],
   ['fishing', '바다 낚시', () => { const { seas, cast, hook } = ART.fishing; return seas.coral.wide + at(seas.coral.reef[0], 330, 610, 1.5) + at(seas.coral.reef[4], 790, 616, 1.2) + `<path d="M560 176V330" stroke="#f6f3e8" stroke-width="5"/>` + at(hook, 566, 330, 1.7) + at(cast.tang.art, 720, 400, 1.5) + at(cast.octopus.art, 424, 380, 1.5) + at(cast.clown.art, 590, 520, 1.4); }, 310, 232, 520],
+  ['dig', '공룡 발굴', () => { const { sites, dinos, brush } = ART.dig, q = sites.desert; return `<rect width="1133" height="744" fill="${q.soil}"/><path d="M0 0H1133V744H0ZM250 250Q300 190 420 205T690 200Q800 230 790 370T720 560Q560 610 420 580T250 520Q190 380 250 250Z" fill="${q.crust[0]}" fill-rule="evenodd" stroke="${q.line}" stroke-width="10"/>` + at(dinos.trike.bones.skull, 770, 712, 2.05) + at(brush, 660, 520, 1.6); }, 230, 190, 560],
 ];
 export function home(root) {
   adapt(root, (tall) => {
