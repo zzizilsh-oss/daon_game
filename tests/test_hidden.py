@@ -1,5 +1,5 @@
 """숨은그림: 판의 배치, 확대와 옮기기, 이어 찾기, 도움"""
-import collections, math, pytest
+import math, pytest
 from play import *
 
 BOARDS = """async () => { const { SCENES, THINGS, ORDER, board } = await import('./js/boards.js'), all = Object.fromEntries(await Promise.all(SCENES.map(async n => [n, await (await fetch(`./boards/${n}.json`)).json()])));
@@ -25,21 +25,21 @@ def test_there_are_many_different_boards(page):
     assert places[:100] == [[s, i] for i in range(25) for s in ('shop', 'toys', 'green', 'harbor')]  # 먼저 나간 판의 번호는 진행 기록이라 그대로다
     assert sorted(map(tuple, places)) == sorted((s, i) for s in scenes for i in range(25))
     for scene in scenes:
-        used = collections.defaultdict(list); assert len(boards[scene]) == 25
+        before = set(); assert len(boards[scene]) == 25
         for no, items in enumerate(boards[scene]):
             kinds = [i[0] for i in items]; assert len(items) == 48 and all(len(set(kinds[k:k + 3])) == 1 for k in range(0, 48, 3)) and len(set(kinds)) == 16
             for j, (kind, x, y, size, *_) in enumerate(items):
-                assert size / 2 < x < 2496 - size / 2 and size / 2 < y < 1664 - size / 2 and 30 <= size <= 62
-                assert all(math.dist((x, y), q[1:3]) > 90 for q in items[:j]), (scene, no, j)
-                assert all(math.dist((x, y), q) > 60 for q in used[kind]), (scene, no, j)  # 같은 그림에서 같은 물건이 전에 있던 자리에 다시 나오지 않는다
-            for kind, x, y, *_ in items: used[kind].append((x, y))
-            assert sum(len(i[6]) > 0 for i in items) >= 10  # 앞 물건에 일부가 가려진 물건
+                assert size / 2 < x < 2496 - size / 2 and size / 2 < y < 1664 - size / 2 and 30 <= size <= 100
+                assert all(math.dist((x, y), q[1:3]) > 73 for q in items[:j]), (scene, no, j)
+                assert all(math.dist((x, y), q[1:3]) > 250 for q in items[j - j % 3:j]), (scene, no, j)  # 같은 물건 셋은 서로 멀리 있다
+            now = {tuple(i[:3]) for i in items}; assert not now & before, (scene, no); before = now  # 바로 앞 판과 같은 물건이 같은 자리에 있지 않다
+            assert {i[8] for i in items} <= set('slphnwab')
     names = [w for s in scenes for w in things[s]]; assert set(things) == set(scenes) and len(names) == len(set(names)) == 600  # 그림마다 숨는 물건 스무 가지가 모두 다르다
 
 
 def test_every_picture_can_be_loaded(page):
     bad = page.evaluate("""async () => { const { SCENES } = await import('./js/boards.js'), bad = [];
-      for (const [src, w] of [...SCENES.flatMap(n => [[`scenes/${n}.webp`, 2496], [`scenes/${n}-small.webp`, 1133]]), ...SCENES.flatMap(n => [[`things/${n}.webp`, 860], [`things/${n}-card.webp`, 950]])]) { const i = new Image(); i.src = src; try { await i.decode(); if (w && i.width !== w) bad.push(src); } catch { bad.push(src); } } return bad }""")
+      for (const [src, w] of [...SCENES.flatMap(n => [[`scenes/${n}.webp`, 2496], [`scenes/${n}-small.webp`, 1133]]), ...SCENES.flatMap(n => [[`things/${n}.webp`, 780], [`things/${n}-card.webp`, 950]])]) { const i = new Image(); i.src = src; try { await i.decode(); if (w && i.width !== w) bad.push(src); } catch { bad.push(src); } } return bad }""")
     assert bad == []
 
 

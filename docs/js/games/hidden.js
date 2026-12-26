@@ -1,37 +1,17 @@
 // 숨은그림: 꼼꼼한 큰 그림을 두 손가락으로 벌려 가며 아래 쟁반의 물건을 찾는다. 판은 tools/dense.py가 만든다.
-import { THINGS, COLS, CELL, ORDER, DEEP, EDITION, board, card as picture } from '../boards.js';
+import { THINGS, ORDER, DEEP, EDITION, board, card as picture } from '../boards.js';
 import { put, el, onTap, rand, settings, sound, say, tween, wait, fade, wiggle, seat, adapt, text, move, view, stage, line, quest } from '../core.js';
 import { app, chrome, playRounds } from '../ui.js';
 import { SAY } from '../lines.js';
 import { stories } from '../stories.js';
+import { CUT, paint } from './hide.js';
 
-const W = 2496, H = 1664, SPRITE = 132, EACH = 3; // 큰 그림의 크기, 물건 그림의 긴 쪽(tools/dense.py와 같다), 종류마다 개수
+const W = 2496, H = 1664, EACH = 3; // 큰 그림의 크기, 종류마다 개수
 const CLOSE = 3.2, PAD = 104, TAP = 12, HOLD = 700, REST = 700; // 가장 크게 볼 때의 배율, 위아래로 더 끌 수 있는 여유, 톡으로 보는 거리와 시간, 가만히 있는 손바닥으로 보는 시간
 const HINT = 60000, AGAIN = 40000;
-const CUT = 116; // 물건 하나와 그림자가 다 들어가는 네모의 한 변
 const room = () => (view.tall ? 921 : 632); // 큰 그림이 보이는 높이
 const between = (v, a, b) => Math.min(Math.max(a, b), Math.max(Math.min(a, b), v));
 const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
-
-const HAZE = .16, TOUCH = .5, CAST = .24, DUSK = '66,44,30'; // 둘레 빛이 섞이는 정도, 앞 물건 그늘과 뒤 그림자의 진하기, 그늘의 갈색
-const spare = document.createElement('canvas');
-
-/** 물건 하나를 큰 그림에 그린다. 앞 물건에 가려지는 곳은 빼고, 그 자리의 빛에 맞춰 그늘지게 한다(tools/dense.py의 melt와 같은 셈). */
-function paint(ctx, art, [kind, x, y, size, rot, flip, front, light, haze]) {
-  const d = spare.width = spare.height = CUT * DEEP, s = spare.getContext('2d'); // 크기를 다시 넣으면 비워진다
-  const trace = (c, dx = 0) => { for (const p of front) { for (let i = 0; i < p.length; i += 2) c[i ? 'lineTo' : 'moveTo'](p[i] / 2 + dx, p[i + 1] / 2); c.closePath(); } };
-  const thing = (how) => { s.save(); s.globalCompositeOperation = how; s.rotate((rot * Math.PI) / 180); s.scale((flip ? -size : size) / SPRITE, size / SPRITE); s.drawImage(art, (kind % COLS) * CELL, Math.floor(kind / COLS) * CELL, CELL, CELL, -CELL / 2, -CELL / 2, CELL, CELL); s.restore(); };
-  const wash = (how, fill) => { s.globalCompositeOperation = how; s.fillStyle = fill; s.fillRect(-CUT, -CUT, 2 * CUT, 2 * CUT); };
-  s.translate(d / 2, d / 2); s.scale(DEEP, DEEP);
-  thing('source-over'); wash('multiply', `#${light}`); thing('destination-in');
-  s.globalAlpha = HAZE; wash('source-atop', `#${haze}`); s.globalAlpha = 1;
-  // 앞 물건에 닿은 쪽의 그늘: 화면 밖에 그린 모양의 번진 그림자만 물건 위에 떨어뜨린다
-  s.save(); s.shadowColor = `rgba(${DUSK},${TOUCH})`; s.shadowBlur = 10 * DEEP; s.shadowOffsetX = 1000 * DEEP; s.fillStyle = '#000';
-  s.beginPath(); trace(s, -1000); s.fill('nonzero'); s.restore();
-  ctx.save(); ctx.translate(x, y); ctx.beginPath(); ctx.rect(-150, -150, 300, 300); trace(ctx); ctx.clip('evenodd');
-  ctx.shadowColor = `rgba(${DUSK},${CAST})`; ctx.shadowBlur = 7 * DEEP; ctx.shadowOffsetX = 2 * DEEP; ctx.shadowOffsetY = 4 * DEEP;
-  ctx.drawImage(spare, -CUT / 2, -CUT / 2, CUT, CUT); ctx.restore();
-}
 
 export async function start(root) {
   const { no, done } = quest.get(ORDER.length, EDITION), [name, nth] = board(no);
