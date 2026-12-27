@@ -94,7 +94,7 @@ html, body {
 #dex .side { flex: 1; min-width: 0; text-align: center; }
 #dex h2 { font-size: 60px; line-height: 1.12; font-weight: 400; word-break: keep-all; }
 #dex .side p { margin-top: 20px; font-size: 28px; line-height: 1.35; word-break: keep-all; }
-#dex .side p span { display: block; }
+#dex .side p span { display: block; text-wrap: balance; }
 #dex .side p span + span { margin-top: 8px; }
 #dex .say { margin-top: 24px; width: 92px; height: 92px; border-radius: 50%; background: #5f7f6c; color: #fbf8ee; }
 #dex svg { display: block; width: 54%; margin: auto; }
