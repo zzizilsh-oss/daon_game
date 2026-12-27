@@ -3,6 +3,7 @@ import { ART } from './art.js';
 import { put, el, move, text, onTap, tween, wait, fade, shuffle, calling, say, sound, session, line, adapt, seat, backdrop, view } from './core.js';
 import { app, sunTrack, lockButton } from './ui.js';
 import { SAY } from './lines.js';
+import { dexPack } from './dex.js';
 
 const drawn = (name, u, x, y) => { const { kinds, colors, base, shapes } = ART.tangram, q = shapes[name]; return q.slots.map(([i, a, b, turn, flip]) => `<polygon transform="translate(${x + a * u} ${y + b * u}) rotate(${turn * 45}) scale(${flip ? -u : u} ${u})" points="${base[kinds[i]].join(' ')}" fill="${colors[i]}" stroke="#fbf7ea" stroke-width=".045" stroke-linejoin="round"/>`).join('') + q.eyes.map(([a, b]) => `<circle cx="${x + a * u}" cy="${y + b * u}" r="${u * 0.1}" fill="#33413f"/>`).join(''); };
 const at = (svg, x, y, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})">${svg}</g>`;
@@ -23,6 +24,11 @@ const GAMES = [
   ['dig', '공룡 발굴', () => { const { sites, dinos, brush } = ART.dig, q = sites.desert; return `<rect width="1133" height="744" fill="${q.soil}"/><path d="M0 0H1133V744H0ZM250 250Q300 190 420 205T690 200Q800 230 790 370T720 560Q560 610 420 580T250 520Q190 380 250 250Z" fill="${q.crust[0]}" fill-rule="evenodd" stroke="${q.line}" stroke-width="10"/>` + at(dinos.trike.bones.skull, 770, 712, 2.05) + at(brush, 660, 520, 1.6); }, 230, 190, 560],
   ['tangram', '칠교 놀이', () => `<rect width="1133" height="744" fill="#d9c7a3"/><path d="M0 250H1133M0 430H1133" stroke="#cdb98f" stroke-width="5"/>` + drawn('고양이', 72, 520, 330), 236, 146, 560],
 ];
+/** 넣어 둔 도감이 있으면 맨 뒤에 한 칸 더 보여 준다. 그림은 도감의 첫 그림이다. */
+const dexTile = () => {
+  const p = dexPack();
+  return p ? [['dex', p.title, () => `<rect width="400" height="400" fill="#fff"/><image href="${p.items[0].picture}" x="60" y="0" width="280" height="280"/>`, 0, 0, 400]] : [];
+};
 export function home(root) {
   adapt(root, (tall) => {
     root.replaceChildren();
@@ -33,8 +39,8 @@ export function home(root) {
     sunTrack(root);
     lockButton(root);
     // 가로는 일곱, 여섯 칸 두 줄, 세로는 셋과 둘을 엇갈려 다섯 줄. 벽돌처럼 놓아 빈칸이 생기지 않는다
-    const w = tall ? 184 : 134, h = tall ? 112 : 113, m = tall ? 8 : 7, rows = tall ? [3, 2, 3, 2, 3] : [7, 6];
-    GAMES.forEach((game, i) => {
+    const w = tall ? 184 : 134, h = tall ? 112 : 113, m = tall ? 8 : 7, games = [...GAMES, ...dexTile()], rows = games.length > 13 ? (tall ? [3, 3, 2, 3, 3] : [7, 7]) : tall ? [3, 2, 3, 2, 3] : [7, 6];
+    games.forEach((game, i) => {
       let row = 0, first = 0;
       while (i >= first + rows[row]) first += rows[row++];
       const gap = tall ? 226 : 156, x = (tall ? 372 : 566.5) + (i - first - (rows[row] - 1) / 2) * gap - w / 2, y = tall ? 196 + row * 184 : 196 + row * 218;

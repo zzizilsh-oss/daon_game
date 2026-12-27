@@ -1,0 +1,96 @@
+"""내 도감: 파일을 넣고, 넘겨 보고, 다시 열어도 남고, 빼면 사라지는지. 그림은 여기서 만든 색칠 네모다"""
+import base64, io, json, re
+from PIL import Image
+from play import *
+from test_voice import SPY
+import pytest
+
+
+def sample(n=14):
+    from conftest import SITE
+    table = json.loads((SITE / 'js/voice.js').read_text().split('VOICE = ')[1].rstrip(';\n')); a, size = table['하나']
+    voice = 'data:audio/mpeg;base64,' + base64.b64encode((SITE / 'voice.mp3').read_bytes()[a:a + size]).decode()
+    def picture(i):
+        f = io.BytesIO(); Image.new('RGB', (60, 60), (40 + i * 12, 120, 200 - i * 10)).save(f, 'JPEG')
+        return 'data:image/jpeg;base64,' + base64.b64encode(f.getvalue()).decode()
+    return dict(kind='calm-play-dex', version=1, title='네모 도감', groups=[dict(id='a', label='앞'), dict(id='b', label='뒤')],
+                items=[dict(name=f'네모{i}', about='네모난 친구야. 색이 고와.', group='a' if i < 9 else 'b', picture=picture(i), voice=voice, aboutVoice=voice) for i in range(n)])
+
+
+def put_in(page, data):
+    tap(page, 681 if tall(page) else 1070, 62); page.wait_for_selector('.quiz'); solve_quiz(page)
+    page.set_input_files('#adult [type=file]', dict(name='dex.json', mimeType='application/json', buffer=(data if isinstance(data, str) else json.dumps(data)).encode()))
+
+
+def install(page):
+    put_in(page, sample()); until(page, "document.querySelector('.dexbar span').textContent === '네모 도감 14'")
+    page.click('#adult .close'); until(page, "Boolean(document.querySelector('[data-game=dex]')) && document.querySelectorAll('#stage > g').length === 1")
+
+
+def open_dex(page): page.evaluate("testing.app.go('dex')"); page.wait_for_selector('#dex .card')
+def name(page): return page.inner_text('#dex h2')
+
+
+@pytest.mark.parametrize('side', ['wide', 'tall'])
+def test_put_in_browse_and_take_out(page, side):
+    assert page.locator('[data-game]').count() == 13  # 넣기 전에는 아이에게 보이지 않는다
+    if side == 'tall': turn(page)
+    install(page)
+    x, y = page.evaluate("(() => { const r = document.querySelector('[data-game=dex]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()")
+    page.evaluate(SPY); tap(page, x, y); page.wait_for_selector('#dex .card')
+    assert page.locator('#dex .card').count() == 14
+    page.click('#dex .tabs button:nth-child(3)'); assert page.locator('#dex .card').count() == 5
+    page.click('#dex .card >> nth=0'); assert name(page) == '네모9'
+    until(page, 'played.length === 2')  # 이름, 설명 차례로
+    page.click('#dex .prev'); assert name(page) == '네모13'  # 고른 묶음 안에서 돈다
+    r = page.locator('#dex .one img').bounding_box(); c = (r['x'] + r['width'] / 2, r['y'] + r['height'] / 2)
+    drag(page, c, (c[0] - 150, c[1])); assert name(page) == '네모9'
+    turn(page); assert name(page) == '네모9'; turn(page)
+    page.click('#dex .all'); assert page.locator('#dex .card').count() == 5
+    tap(page, 62, 62); until(page, "document.getElementById('stage').dataset.scene === 'home'"); assert page.is_hidden('#dex')
+    page.reload(); until(page, 'Boolean(window.testing)'); assert page.locator('[data-game]').count() == 14  # 다시 열어도 남는다
+    tap(page, 681 if tall(page) else 1070, 62); page.wait_for_selector('.quiz'); solve_quiz(page)
+    page.click('.drop'); page.click('.drop'); until(page, "document.querySelector('.drop').hidden")
+    page.click('#adult .close'); until(page, "document.querySelectorAll('[data-game]').length === 13")
+    page.reload(); until(page, 'Boolean(window.testing)'); assert page.locator('[data-game]').count() == 13
+
+
+def test_everything_fits_on_the_screen(page):
+    install(page); open_dex(page)
+    for _ in range(2):
+        w, h = page.evaluate('[innerWidth, innerHeight]')
+        assert page.evaluate("[...document.querySelectorAll('#dex .card span')].every(s => s.scrollWidth <= s.clientWidth)")
+        page.click('#dex .card >> nth=0')
+        for b in page.evaluate("[...document.querySelectorAll('#dex button, #dex .one img, #dex h2, #dex p')].map(b => { const r = b.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] })"):
+            assert b[0] >= 0 and b[1] >= 100 and b[2] <= w and b[3] <= h
+        page.click('#dex .all'); turn(page)
+
+
+@pytest.mark.parametrize('bad', ['그림이 아닌 글', '{}', 'null', '[]', 'script', 'remote', 'group'])
+def test_a_wrong_file_changes_nothing(page, bad):
+    data = sample(2)
+    if bad == 'script': data['items'][1]['picture'] = 'data:image/svg+xml;base64,AAAA'
+    if bad == 'remote': data['items'][1]['picture'] = 'https://example.com/a.jpg'
+    if bad == 'group': data['items'][1]['group'] = 'x'
+    put_in(page, data if bad in ('script', 'remote', 'group') else bad)
+    until(page, "document.querySelector('.dexbar span').textContent === '도감 파일이 아니에요'")
+    page.click('#adult .close'); assert page.locator('[data-game]').count() == 13
+
+
+def test_names_are_text_not_markup(page):
+    data = sample(1); data['items'][0]['name'] = '<b>x</b>'; data['title'] = '<i>t</i>'
+    put_in(page, data); until(page, "document.querySelector('.dexbar span').textContent === '<i>t</i> 1'")
+    page.click('#adult .close'); open_dex(page); assert page.inner_text('#dex .card') == '<b>x</b>' and page.inner_text('#dex h1') == '<i>t</i>'
+
+
+def test_play_time_runs_and_ends_in_the_book(page):
+    install(page); open_dex(page); a = page.evaluate('testing.session.used'); until(page, f'testing.session.used > {a}')
+    page.evaluate('testing.session.used = testing.settings.minutes * 60 + 200'); until(page, "document.getElementById('stage').dataset.scene === 'sleep'")
+    assert page.is_hidden('#dex')
+    page.evaluate("testing.app.go('dex')"); assert scene(page) != 'dex'
+
+
+def test_opens_offline(context, server):
+    page = context.new_page(); page.goto(server.url); until(page, 'Boolean(window.testing)'); install(page)
+    page.evaluate('navigator.serviceWorker.ready.then(() => true)'); server.stop(); context.set_offline(True)
+    page.reload(); until(page, 'Boolean(window.testing)'); open_dex(page); assert page.locator('#dex .card').count() == 14

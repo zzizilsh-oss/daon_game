@@ -73,3 +73,56 @@ html, body {
 #adult.tall .seg { width: 380px; padding: 1px 3px; }
 #adult.tall .note { left: 40px; right: 36px; top: 1070px; bottom: auto; font-size: 17px; line-height: 1.4; }
 #adult.tall .quiz { left: 122px; top: 250px; }
+
+/* 내 도감: 무대와 같은 좌표에 놓는다. 위쪽의 집 단추, 해, 자물쇠는 무대의 것이 그대로 눌린다 */
+#dex { position: absolute; left: 50%; top: 50%; width: 1133px; height: 744px; transform-origin: 0 0; pointer-events: none; }
+#dex[hidden] { display: none; }
+#dex > * { pointer-events: auto; }
+#dex button { font: inherit; color: inherit; border: 0; padding: 0; background: none; cursor: pointer; touch-action: manipulation; }
+#dex button:focus-visible { outline: 4px solid #d9a85c; outline-offset: 2px; }
+#dex .top { position: absolute; left: 40px; right: 40px; top: 106px; height: 60px; display: flex; align-items: center; justify-content: space-between; }
+#dex h1 { font-size: 38px; font-weight: 400; }
+#dex .tabs { display: flex; gap: 10px; }
+#dex .tabs button { height: 56px; padding: 0 24px; border-radius: 28px; background: #e4ebe2; font-size: 23px; }
+#dex .tabs [aria-pressed=true] { background: #5f7f6c; color: #fbf8ee; }
+#dex .grid { position: absolute; left: 0; right: 0; top: 176px; bottom: 0; padding: 6px 40px 40px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; display: grid; grid-template-columns: repeat(5, 1fr); gap: 18px; align-content: start; }
+#dex .card { background: #f1eadb; border-radius: 28px; padding: 9px 9px 12px; box-shadow: 0 5px 0 #93ab90; font-size: 24px; touch-action: pan-y; }
+#dex .card img { display: block; width: 100%; aspect-ratio: 1; border-radius: 21px; background: #fff; margin-bottom: 8px; }
+#dex .card span { display: block; white-space: nowrap; }
+#dex .one { position: absolute; inset: 112px 104px 24px; display: flex; align-items: center; gap: 36px; }
+#dex .one img { flex: none; width: 520px; height: 520px; background: #fff; border: 13px solid #f1eadb; border-radius: 50px; box-shadow: 0 7px 0 #93ab90; touch-action: none; }
+#dex .side { flex: 1; min-width: 0; text-align: center; }
+#dex h2 { font-size: 60px; line-height: 1.12; font-weight: 400; word-break: keep-all; }
+#dex .side p { margin-top: 20px; font-size: 28px; line-height: 1.35; word-break: keep-all; }
+#dex .side p span { display: block; }
+#dex .side p span + span { margin-top: 8px; }
+#dex .say { margin-top: 24px; width: 92px; height: 92px; border-radius: 50%; background: #5f7f6c; color: #fbf8ee; }
+#dex svg { display: block; width: 54%; margin: auto; }
+#dex .round { position: absolute; width: 74px; height: 74px; border-radius: 50%; background: #f1eadb; box-shadow: 0 4px 0 #93ab90; }
+#dex .prev { left: 16px; top: 354px; }
+#dex .next { right: 16px; top: 354px; }
+#dex .all { right: 26px; top: 116px; }
+#dex.tall { width: 744px; height: 1133px; }
+#dex.tall .top { left: 30px; right: 30px; }
+#dex.tall h1 { font-size: 34px; }
+#dex.tall .tabs button { padding: 0 20px; }
+#dex.tall .grid { grid-template-columns: repeat(4, 1fr); gap: 16px; padding: 6px 30px 40px; }
+#dex.tall .card { font-size: 21px; }
+#dex.tall .one { inset: 112px 40px 40px; flex-direction: column; gap: 26px; }
+#dex.tall .one img { width: 528px; height: 528px; }
+#dex.tall .side { flex: none; width: 100%; }
+#dex.tall h2 { font-size: 64px; }
+#dex.tall .side p { font-size: 32px; margin-top: 14px; }
+#dex.tall .say { margin-top: 20px; }
+#dex.tall .prev, #dex.tall .next { top: auto; bottom: 34px; width: 90px; height: 90px; }
+#dex.tall .prev { left: 44px; }
+#dex.tall .next { right: 44px; }
+.dexbar { height: 60px; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 24px; font-size: 24px; }
+.dexbar span { flex: 1; white-space: nowrap; overflow: hidden; }
+.dexbar [hidden] { display: none; }
+#adult .dexbar button { height: 46px; padding: 0 16px; border-radius: 23px; background: #dfe6d6; font-size: 21px; white-space: nowrap; }
+/* 가로는 표의 빈 마지막 칸에, 세로는 표 아래에 놓는다 */
+.panel.dexbar { left: 584px; top: 612px; width: 477px; background: none; }
+#adult.tall .panel.dexbar { left: 32px; top: 1017px; width: 680px; height: 50px; background: #f6f3ea; }
+#adult.tall .row { height: 48px; }
+#adult.tall .row svg { width: 44px; height: 44px; }

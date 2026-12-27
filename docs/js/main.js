@@ -16,21 +16,23 @@ import * as trace from './games/trace.js';
 import * as fishing from './games/fishing.js';
 import * as dig from './games/dig.js';
 import * as tangram from './games/tangram.js';
+import * as dex from './dex.js';
 
-const SCENES = { home: pages.home, sleep: pages.sleep, end: pages.end, friends: friends.start, maze: maze.start, mirror: mirror.start, cards: cards.start, hidden: hidden.start, draw: draw.start, market: market.start, blend: blend.start, sounds: sounds.start, trace: trace.start, fishing: fishing.start, dig: dig.start, tangram: tangram.start };
+const SCENES = { home: pages.home, sleep: pages.sleep, end: pages.end, friends: friends.start, maze: maze.start, mirror: mirror.start, cards: cards.start, hidden: hidden.start, draw: draw.start, market: market.start, blend: blend.start, sounds: sounds.start, trace: trace.start, fishing: fishing.start, dig: dig.start, tangram: tangram.start, dex: dex.start };
 const GRACE = 180; // 시간이 다 돼도 하던 판은 이만큼(초) 마저 할 수 있다
 const isGame = (n) => !['home', 'sleep', 'end'].includes(n);
 let now = null, root = null, warned = false;
 let stale = false; // 새 버전을 다 받았다. 놀이를 끊지 않고 첫 화면에서만 바꾼다.
 
 app.go = (name) => {
+  if (name === 'dex' && !dex.dexPack()) name = 'home'; // 도감을 뺀 뒤에는 첫 화면으로
   if (name !== 'sleep' && name !== 'end') {
     if (session.ended) name = 'end';
     else if (session.over) name = 'sleep';
   }
   if (name === 'home' && stale) { session.save(); location.reload(); return; }
   const old = root;
-  dropTouch(); hush();
+  dropTouch(); hush(); dex.hideDex();
   now = name; warned = false;
   stage.dataset.scene = name;
   document.documentElement.style.background = document.body.style.background = name === 'end' ? '#41545c' : '#cfdcd6';
@@ -59,13 +61,19 @@ document.addEventListener('visibilitychange', () => {
 });
 addEventListener('pagehide', () => session.save());
 /** 이름을 적을 때 화면 키보드가 창을 줄여도 돌린 것으로 보지 않는다. */
-const turned = () => { if (document.activeElement?.tagName !== 'INPUT') turnScreen(); adult.fit(); };
+const turned = () => { if (document.activeElement?.tagName !== 'INPUT') turnScreen(); adult.fit(); dex.fit(); };
 addEventListener('resize', turned);
 addEventListener('orientationchange', () => { turned(); setTimeout(turned, 400); }); // 돌린 직후에는 창 크기가 늦게 바뀌는 기기가 있다
 document.addEventListener('focusout', () => setTimeout(turned, 300));
 for (const t of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(t, (e) => e.preventDefault());
 
 turnScreen();
+// 도감을 넣어 둔 기기에서만 첫 화면을 잠깐 기다린다. 오래 걸리면 먼저 열고, 다 읽은 뒤에 칸을 더한다
+if (dex.hasPack()) {
+  const loaded = dex.loadPack().catch(() => {});
+  await Promise.race([loaded, new Promise((go) => setTimeout(go, 1500))]);
+  if (!dex.dexPack()) loaded.then(() => { if (dex.dexPack() && now === 'home' && document.getElementById('adult').hidden) app.go('home'); });
+}
 app.go('home');
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   const updating = Boolean(navigator.serviceWorker.controller);

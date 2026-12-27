@@ -300,9 +300,18 @@ let pack = null, turn = 0, talking = [], endTalk = null;
 const heard = new Map(); // 풀어 놓은 음성. 요즘 쓴 것만 남긴다
 const loadPack = () => (pack ??= fetch('./voice.mp3').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch((e) => { pack = null; throw e; }));
 loadPack().catch(() => {});
+// 도감 파일에 든 음성. 'own:차례:종류'라고 부르면 그 소리를 돌려주는 함수를 맡겨 둔다
+let own = null;
+export function ownVoice(find) { own = find; for (const k of [...heard.keys()]) if (k.startsWith('own:')) heard.delete(k); }
+const known = (line) => (line.startsWith('own:') ? Boolean(own) : Boolean(VOICE[line]));
+async function cut(line) {
+  if (line.startsWith('own:')) return own(line.slice(4));
+  const [from, size] = VOICE[line];
+  return (await loadPack()).slice(from, from + size);
+}
 async function clip(line) {
   if (!heard.has(line)) {
-    const [from, size] = VOICE[line], bytes = (await loadPack()).slice(from, from + size);
+    const bytes = await cut(line);
     // 사파리의 옛 방식까지 함께 받는다
     heard.set(line, await new Promise((ok, no) => audio.decodeAudioData(bytes, ok, no)?.catch?.(no)));
     if (heard.size > 60) heard.delete(heard.keys().next().value);
@@ -312,14 +321,14 @@ async function clip(line) {
 /** 말을 차례로 이어 들려준다. 다 말하거나 다른 말에 끊기면 약속이 풀린다. */
 export async function say(...lines) {
   hush();
-  const missing = lines.filter((s) => !VOICE[s]);
+  const missing = lines.filter((s) => !known(s));
   if (missing.length) console.error('음성이 없는 말:', missing.join(' | '));
-  const known = lines.filter((s) => VOICE[s]), mine = turn;
-  if (!settings.voice || !known.length) return;
+  const ready = lines.filter(known), mine = turn;
+  if (!settings.voice || !ready.length) return;
   unlockSound();
   if (!audio) return;
   try {
-    const parts = await Promise.all(known.map(clip));
+    const parts = await Promise.all(ready.map(clip));
     if (audio.state !== 'running') await Promise.race([audio.resume(), new Promise((go) => setTimeout(go, 1500))]);
     if (mine !== turn || audio.state !== 'running') return;
     let at = audio.currentTime + 0.03;
