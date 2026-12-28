@@ -2,6 +2,7 @@
 // 모양은 { kind: 'calm-play-source', version: 1, parts: [자료, 자료, ...] }이고, 자료 하나하나는 저마다 kind가 있다. tools/source_pack.py가 만든다.
 // 소스파일은 통째로 갈아 끼운다. 전에 넣은 자료 가운데 새 소스파일에 없는 것은 빠진다.
 import { dexPack, hasPack, readPack, loadPack, keepPack, dropPack } from './dex.js';
+import { bookPack, hasBook, readBook, loadBook, keepBook, dropBook } from './book.js';
 import { numberPack, hasNumbers, readNumbers, loadNumbers, keepNumbers, dropNumbers } from './blocks.js';
 
 const KIND = 'calm-play-source', LIMIT = 200e6;
@@ -12,6 +13,7 @@ const KIND = 'calm-play-source', LIMIT = 200e6;
 export const PARTS = [
   { kind: 'calm-play-dex', now: dexPack, has: hasPack, load: loadPack, read: readPack, keep: (str) => keepPack(new Blob([str])), drop: dropPack },
   { kind: 'calm-play-numbers', now: numberPack, has: hasNumbers, load: loadNumbers, read: readNumbers, keep: keepNumbers, drop: dropNumbers },
+  { kind: 'calm-play-book', now: bookPack, has: hasBook, load: loadBook, read: readBook, keep: keepBook, drop: dropBook },
 ];
 const known = (kind) => PARTS.find((p) => p.kind === kind);
 /** 들어 있는 자료들 */

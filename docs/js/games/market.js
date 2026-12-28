@@ -3,6 +3,7 @@ import { ART } from '../art.js';
 import { put, el, move, glide, wiggle, wait, touchable, onTap, shuffle, rand, pick, settings, sound, say, line, fade, nextTheme, seat, settle, either, local } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
 import { SAY, order as request } from '../lines.js';
+import { invite, portrait } from '../pals.js';
 import { stories } from '../stories.js';
 import { COUNT } from '../korean.js';
 import { numberGuests } from '../blocks.js';
@@ -38,7 +39,10 @@ const SHIFT = [-335, 262]; // 세로에서는 가게가 화면 가운데로 내�
 export function start(root) {
   const name = nextTheme('market', ART.learn.shops), shop = ART.learn.shops[name];
   const { goods } = ART.learn;
-  const numbers = numberGuests(3), queue = numbers.length ? shuffle([...numbers, ...Object.values(ART.homes[shop.cast].cast)].slice(0, 3)) : shuffle(Object.values(ART.homes[shop.cast].cast)).slice(0, 3);
+  // 어른이 넣은 그림이 있으면 그 친구들이 손님으로 온다. 도감 친구와 숫자 친구가 다 있으면 섞이고, 모자라면 동물이 함께 온다
+  const friends = shuffle([shuffle(numberGuests(3)), (invite('market', 3) ?? []).map((a) => [portrait(a, 138, 150, true)])]).filter((q) => q.length);
+  const guests = friends.length > 1 ? [friends[0][0], friends[1][0], friends[0][1] ?? friends[1][1]].filter(Boolean) : friends[0] ?? [];
+  const queue = shuffle([...guests, ...shuffle(Object.values(ART.homes[shop.cast].cast))].slice(0, 3));
   const cap = settings.market, orders = makeOrders(cap);
   playRounds(root, 3, (layer, round) => new Promise((done) => {
     either(layer, shop.bg, `<rect width="744" height="1133" fill="${shop.floor}"/><g transform="translate(${SHIFT})">${shop.bg}</g><rect width="744" height="372" fill="${shop.outside}"/><path d="M0 372H744" stroke="#a08163" stroke-width="10"/>`);
@@ -46,8 +50,8 @@ export function start(root) {
     const visitors = queue.slice(round).map((who, i) => {
       const n = put(layer, who[0]), size = n.getBBox(), tall = -size.y; // 귀나 뿔이 긴 친구도 말풍선에 닿지 않게 키를 맞춘다
       const k = Math.min([1.1, 0.92, 0.8][i], 128 / tall);
-      // 숫자 친구는 옆으로 넓은 모습도 있어, 서로 겹치거나 화면 밖으로 나가지 않게 너비도 맞춘다
-      if (numbers.length) return seat(n, (t) => (t ? [[194, 88, 30][i], 366, Math.min(k * 1.4, [130, 74, 46][i] / size.width)] : [[268, 150, 56][i], 524, Math.min(k, [120, 100, 80][i] / size.width)]));
+      // 넣은 그림은 옆으로 넓은 모습도 있어, 서로 겹치거나 화면 밖으로 나가지 않게 너비도 맞춘다
+      if (guests.length) return seat(n, (t) => (t ? [[194, 88, 30][i], 366, Math.min(k * 1.4, [130, 74, 46][i] / size.width)] : [[268, 150, 56][i], 524, Math.min(k, [120, 100, 80][i] / size.width)]));
       return seat(n, (t) => (t ? [[190, 84, 10][i], 366, k * 1.15] : [[268, 150, 62][i], 524, k]));
     }).reverse();
     const customer = visitors.at(-1);

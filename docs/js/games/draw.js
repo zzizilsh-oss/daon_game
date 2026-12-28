@@ -4,10 +4,12 @@ import { ART } from '../art.js';
 import { put, el, fade, wiggle, wait, touchable, onTap, everyFrame, settings, session, sketch, sound, say, line, text, nextTheme, backdrop, seat, settle, adapt, either, local, view, stage, shuffle } from '../core.js';
 import { chrome, playRounds, caption, chooser } from '../ui.js';
 import { SAY, copyStart, copyDone, paintStart, paintDone } from '../lines.js';
+import { palDrawings, nameOf } from '../pals.js';
 import { stories, weather } from '../stories.js';
+import { bookPack, bookPage, bookLines, bookWhole, tellBook, fitBook, pickPage } from '../book.js';
 
 const PAPER = '#fdfaf1', INKED = '#4b443d', DARK = '#33413f', CUT = '#fffdf5';
-const SIZES = { free: [13, 24, 40], copy: [10, 18, 30], paint: [20, 38, 64] }, WIPE = [16, 26, 40]; // 크레용 굵기와 지우개 반지름
+const SIZES = { free: [13, 24, 40], copy: [10, 18, 30], paint: [20, 38, 64], book: [11, 20, 38] }, WIPE = [16, 26, 40]; // 크레용 굵기와 지우개 반지름
 const WAKE_AT = 150; // 놀이 시간이 끝나고 이만큼(초) 지나면 그리던 그림을 깨워 마무리한다. 곧 자러 갈 시간(GRACE)이 되기 때문이다.
 let clips = 0;
 
@@ -157,8 +159,8 @@ function dotted(g, k, help) {
     for (const [a, v] of Object.entries({ stroke: help === 2 ? '#8f8674' : '#b9b09d', 'stroke-width': n1((help === 2 ? 5 : 4) / k), 'stroke-dasharray': `.1 ${n1((help === 2 ? 11 : 13) / k)}`, 'stroke-linecap': 'round' })) n.setAttribute(a, v);
   }
 }
-/** 종이 크기. 보고 그릴 때는 보기 그림이 옆에 놓여 조금 작다. */
-const SHEET = (copy, tall) => (copy ? (tall ? [680, 450] : [563, 496]) : tall ? [680, 690] : [897, 496]);
+/** 종이 크기. 보고 그릴 때와 그림책을 펼쳤을 때는 보기 그림이 옆에 놓여 조금 작다. */
+const SHEET = (copy, tall, book) => (book && !tall ? [473, 496] : copy ? (tall ? [680, 450] : [563, 496]) : tall ? [680, 690] : [897, 496]);
 const unpack = (flat) => Array.from({ length: flat.length / 2 }, (_, i) => [flat[i * 2], flat[i * 2 + 1]]);
 const fitIn = (w, h, [x, y, aw, ah], max = 9) => { const k = Math.min(aw / w, ah / h, max); return [x + (aw - w * k) / 2, y + (ah - h * k) / 2, k]; };
 
@@ -191,14 +193,17 @@ function live(n, u, shape) {
 const underlay = (strokes, more) => [...new Set(strokes.map((s) => s.w))].map((w) => line(strokes.filter((s) => s.w === w).map((s) => smooth(s.pts)).join(''), CUT, w + more)).join('');
 
 export async function start(root) {
-  const { crayons, doodle, models, places, scenes, kinds } = ART.draw;
+  const { crayons, doodle, places } = ART.draw, guests = palDrawings(ART.draw.scenes);
+  const models = { ...ART.draw.models, ...guests?.models }, scenes = { ...ART.draw.scenes, ...guests?.scenes }, kinds = { ...ART.draw.kinds, ...(guests && { pal: { copy: guests.names, paint: guests.names } }) };
+  /** 화면에 적는 이름과 들려주는 말. 도감 친구는 이름을 따로 들려주고 말에서는 '친구'라고 한다 */
+  const label = (name) => name.replace(/^pal:/, ''), tellOf = (make, name, ...more) => { const pal = models[name]?.pal; return pal ? [...nameOf(pal), make('친구', ...more)] : [make(name, ...more)]; };
   const sheet = (inner) => `<rect x="-126" y="-115" width="252" height="230" rx="28" fill="${PAPER}"/>${inner}`;
   const fox = models['여우'].art, faint = fox.replace(/fill="#[0-9a-f]{6}"/g, `fill="${PAPER}" stroke="#a99f8d" stroke-width="2.4" stroke-dasharray=".1 5" stroke-linecap="round"`);
   const beach = (() => { const id = 'mini'; return `<clipPath id="${id}"><rect width="897" height="496" rx="60"/></clipPath><g transform="translate(-112 -62) scale(.25)" clip-path="url(#${id})">${scenes['바다'].map(({ move: how, wide: [x, y, k, art] }, i) => `<g transform="translate(${x} ${y}) scale(${k})">${(!i || how === 'hero' || how === 'spin' || how === 'sail' ? art : art.replace(/fill="#(?!33413f)[0-9a-f]{6}"/g, `fill="${PAPER}" stroke="${INKED}" stroke-width="${n1(5 / k)}"`))}</g>`).join('')}</g>`; })();
   // 그리던 그림: 원래 종이의 선을 그대로 줄여 보여 준다
-  const saved = sketch.get(), known = { free: { '': 1 }, copy: models, paint: scenes }, kept = saved && saved.name in (known[saved.mode] ?? {}) ? saved : null; // 새 버전에서 없어진 그림이면 이어 그리지 않는다
+  const saved = sketch.get(), known = { free: { '': 1 }, copy: models, paint: scenes }, there = saved && (saved.book ? bookPage(saved.name) : saved.name in (known[saved.mode] ?? {})), kept = there ? saved : null; // 새 버전이나 그림책에서 없어진 그림이면 이어 그리지 않는다
   if (kept) kept.strokes = kept.strokes.map(({ pts, color, w, at: [x, y, k] = [0, 0, 1] }) => ({ pts: unpack(pts).map(([a, b]) => [x + a * k, y + b * k]), color, w: w * k })); // 전 버전은 칸마다 자리를 따로 적었다
-  const mini = kept && (() => { const [w, h] = SHEET(kept.mode === 'copy', kept.tall), [x, y, k] = fitIn(w, h, [-308, -46, 142, 84]); return `<g transform="translate(${x} ${y}) scale(${k})">${kept.strokes.map((s) => line(smooth(s.pts), s.color, Math.max(s.w, 6 / k))).join('')}</g>`; })();
+  const mini = kept && (() => { const [w, h] = SHEET(kept.mode === 'copy', kept.tall, kept.book), [x, y, k] = fitIn(w, h, [-308, -46, 142, 84]); return `<g transform="translate(${x} ${y}) scale(${k})">${kept.strokes.map((s) => line(smooth(s.pts), s.color, Math.max(s.w, 6 / k))).join('')}</g>`; })();
   const chosen = await chooser(root, SAY.how, [
     ['free', '마음대로 그리기', sheet(`<g transform="translate(-112 -72) scale(.252)">${doodle.map(([d, q, w]) => line(d, q, w)).join('')}</g>`)],
     ['copy', '보고 그리기', sheet(`<rect x="-114" y="-62" width="100" height="124" rx="14" fill="#e4ebe2"/><g transform="translate(-68 48) scale(.8)">${fox}</g><g transform="translate(42 56) scale(.95)">${faint}</g>`)],
@@ -206,29 +211,37 @@ export async function start(root) {
   const again = chosen === 'again' ? kept : null, mode = again ? again.mode : chosen;
   // 공룡, 숫자, 글자, 동물 가운데 좋아하는 것을 고른다
   const face = (art, x, y, k) => { const g = inkUp(put(root, art), 3.4), s = g.innerHTML; g.remove(); return sheet(`<g transform="translate(${x} ${y}) scale(${k})">${s}</g>`); };
-  const kind = mode === 'free' ? '' : again ? Object.keys(kinds).find((q) => kinds[q][mode].includes(again.name)) : await chooser(root, SAY.which, [
+  const cover = mode === 'paint' && bookPack()?.items[0], [cx, cy, ck] = cover ? fitBook(cover, [-105, -100, 210, 200]) : [], bookTile = cover ? [['book', bookPack().title, sheet(`<g transform="translate(${cx} ${cy}) scale(${ck})">${bookWhole(cover)}</g>`)]] : [];
+  const kind = mode === 'free' ? '' : again ? again.book ? 'book' : Object.keys(kinds).find((q) => kinds[q][mode].includes(again.name)) : await chooser(root, SAY.which, [
     ['dino', '공룡', face(models['아기 공룡'].art, 6, 98, 0.92)], ['number', '숫자', face(models['숫자 이'].art, 0, 104, 0.84)],
-    ['letter', '글자', face(models['기역'].art, -6, 104, 0.9)], ['animal', mode === 'copy' ? '동물' : '동물과 마을', face(models['곰'].art, 0, 92, 1.45)]], 36);
+    ['letter', '글자', face(models['기역'].art, -6, 104, 0.9)], ['animal', mode === 'copy' ? '동물' : '동물과 마을', face(models['곰'].art, 0, 92, 1.45)], ...(guests ? [['pal', '도감 친구', face(guests.face, 0, 98, 1.45)]] : []), ...bookTile], 36);
   const some = (all) => Object.fromEntries(kinds[kind][mode].map((n) => [n, all[n]]));
-  playRounds(root, 2, (layer, round) => new Promise((finish) => page(layer, mode, finish, round ? null : again)), again ? null : stories.draw(mode));
+  playRounds(root, 2, (layer, round) => new Promise(async (finish) => { const old = round ? null : again; page(layer, mode, finish, old, kind === 'book' ? (old ? bookPage(old.name) : await pickPage(layer)) : null); }), again ? null : stories.draw(mode));
 
-  function page(layer, mode, finish, old) {
-    const born = old ? old.tall : view.tall, copy = mode === 'copy', looks = ART.learn.numbers.looks, look = looks[nextTheme('draw-look', looks)];
+  function page(layer, mode, finish, old, book) {
+    const born = old ? old.tall : view.tall, copy = mode === 'copy', spread = book && !born, looks = ART.learn.numbers.looks, look = looks[nextTheme('draw-look', looks)];
     // 종이의 모양은 펼친 때의 방향으로 정하고, 돌리면 종이째 크기를 맞춘다
-    const [w, h] = SHEET(copy, born);
-    const area = (t) => (copy ? (t ? [32, 352, 680, 450] : [452, 104, 563, 496]) : (t ? [32, 112, 680, 690] : [118, 104, 897, 496]));
+    const [w, h] = SHEET(copy, born, book);
+    const area = (t) => (spread ? (t ? [32, 352, 680, 450] : [542, 104, 473, 496]) : copy ? (t ? [32, 352, 680, 450] : [452, 104, 563, 496]) : (t ? [32, 112, 680, 690] : [118, 104, 897, 496]));
     const ground = backdrop(layer, look.bg, { ky: 1.53 });
     const desk = el('g', {}, layer); // 도구와 보기 그림. 다 그리면 치운다
     const board = seat(el('g', {}, layer), (t) => fitIn(w, h, area(t)));
     board.dataset.role = 'sheet';
     const cut = `sheet${++clips}`;
-    board.innerHTML = `<clipPath id="${cut}"><rect width="${w}" height="${h}" rx="26"/></clipPath><rect y="8" width="${w}" height="${h}" rx="26" fill="#93ab90"/><rect width="${w}" height="${h}" rx="26" fill="${PAPER}"/>`;
+    board.innerHTML = `<clipPath id="${cut}"><rect width="${w}" height="${h}" rx="26"/></clipPath><rect y="8" width="${w}" height="${h}" rx="26" fill="#93ab90"/><rect width="${w}" height="${h}" rx="26" fill="${book ? '#fff' : PAPER}"/>`;
     const under = el('g', { 'clip-path': `url(#${cut})` }, board), ink = el('g', { 'clip-path': `url(#${cut})` }, board);
     const above = el('g', { 'clip-path': `url(#${cut})` }, board);
     const pad = el('rect', { width: w, height: h, rx: 26, fill: 'transparent' }, board);
-    let parts = [], model = null, name = '';
+    let parts = [], model = null, name = book?.name ?? '';
+    const spot = book && fitBook(book, [16, 14, w - 32, h - 28]); // 종이 위에 그림책 그림이 놓이는 자리
 
-    if (copy) {
+    if (book) {
+      put(above, bookLines(book), ...spot);
+      if (spread) { // 책처럼 펼친다: 왼쪽은 완성 그림, 오른쪽은 색칠할 그림
+        either(desk, '<rect x="118" y="112" width="410" height="496" rx="26" fill="#93ab90"/><rect x="118" y="104" width="410" height="496" rx="26" fill="#fff"/>', '<rect x="32" y="120" width="680" height="222" rx="26" fill="#93ab90"/><rect x="32" y="112" width="680" height="222" rx="26" fill="#fff"/>');
+        seat(put(desk, bookWhole(book)), (t) => fitBook(book, t ? [180, 122, 384, 202] : [132, 118, 382, 468])).dataset.role = 'whole';
+      }
+    } else if (copy) {
       name = old?.name ?? nextTheme(`draw-model-${kind}`, some(models)); model = { ...models[name] };
       either(desk, '<rect x="118" y="112" width="316" height="496" rx="26" fill="#93ab90"/><rect x="118" y="104" width="316" height="496" rx="26" fill="#e4ebe2"/>', '<rect x="32" y="120" width="680" height="222" rx="26" fill="#93ab90"/><rect x="32" y="112" width="680" height="222" rx="26" fill="#e4ebe2"/>');
       const tag = put(desk, '<rect x="-50" y="-24" width="100" height="46" rx="20" fill="#5f7f6c"/>');
@@ -239,6 +252,7 @@ export async function start(root) {
       [model.x, model.y, model.k] = into(46, 30, w - 92, h - 60); model.box = b;
       model.guide = put(under, model.art, model.x, model.y, model.k);
       if (settings.draw) dotted(model.guide, model.k, settings.draw); else model.guide.replaceChildren();
+      for (const n of model.guide.querySelectorAll('image')) { n.setAttribute('href', models[name].guide); n.setAttribute('opacity', settings.draw === 2 ? 0.5 : 0.28); }
     } else if (mode === 'paint') {
       name = old?.name ?? nextTheme(`draw-scene-${kind}`, some(scenes));
       parts = scenery(under, scenes[name], born);
@@ -248,8 +262,8 @@ export async function start(root) {
     const cells = parts.flatMap((p) => p.cells);
 
     // 색칠할 때 보고 고를 완성 그림. 작은 카드를 누르면 크게 펼치고, 아무 데나 누르면 접는다
-    if (mode === 'paint') {
-      const paint = (to) => { const id = `peek${++clips}`, q = put(to, `<clipPath id="${id}"><rect width="${w}" height="${h}" rx="26"/></clipPath>`), body = el('g', { 'clip-path': `url(#${id})` }, q); for (const { [born ? 'tall' : 'wide']: [x, y, k, art] } of scenes[name]) inkUp(put(body, art, x, y, k), n1(4.6 / k)); return q; };
+    if (mode === 'paint' && !spread) {
+      const paint = book ? (to) => { const q = put(to, `<rect width="${w}" height="${h}" rx="26" fill="#fff"/>`); put(q, bookWhole(book), ...spot); return q; } : (to) => { const id = `peek${++clips}`, q = put(to, `<clipPath id="${id}"><rect width="${w}" height="${h}" rx="26"/></clipPath>`), body = el('g', { 'clip-path': `url(#${id})` }, q); for (const { full, [born ? 'tall' : 'wide']: [x, y, k, art] } of scenes[name]) inkUp(put(body, full ?? art, x, y, k), n1(4.6 / k)); return q; };
       const card = seat(el('g', {}, desk), (t) => (t ? [516, 866] : [1074, 398]));
       card.dataset.role = 'peek';
       const [cw, ch] = born ? [82, 83] : [104, 57.5];
@@ -265,7 +279,7 @@ export async function start(root) {
     }
 
     // ---------- 도구 ----------
-    let color = copy ? 1 : mode === 'paint' ? 5 : 3, size = mode === 'paint' ? 2 : 1, erasing = false, over = false;
+    let color = copy ? 1 : mode === 'paint' ? 5 : 3, size = mode === 'paint' && !book ? 2 : 1, erasing = false, over = false;
     either(desk, '<rect x="118" y="647" width="897" height="90" rx="26" fill="#8a7462"/><rect x="118" y="641" width="897" height="90" rx="26" fill="#dcc9a9"/>', '<rect x="24" y="935" width="696" height="184" rx="26" fill="#8a7462"/><rect x="24" y="928" width="696" height="184" rx="26" fill="#dcc9a9"/>');
     const round = (role, inner, spot, act, r = 36, enabled = () => !over) => {
       const b = seat(put(desk, `<circle r="${r + 8}" fill="transparent"/><circle cy="5" r="${r}" fill="#93ab90"/><circle r="${r}" fill="#f1eadb"/>${inner}`), spot);
@@ -302,7 +316,7 @@ export async function start(root) {
       const t = Math.min(1, ...[[a.x, b.x, w], [a.y, b.y, h]].map(([p, q, max]) => (q < 0 ? p / (p - q) : q > max ? (max - p) / (q - p) : 1)));
       return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
     };
-    const pen = (p) => { now = { pts: [[p.x, p.y]], color: crayons[color][1], w: SIZES[mode][size] }; now.node = crayon(now); ink.append(now.node); strokes = [...strokes, now]; };
+    const pen = (p) => { now = { pts: [[p.x, p.y]], color: crayons[color][1], w: SIZES[book ? 'book' : mode][size] }; now.node = crayon(now); ink.append(now.node); strokes = [...strokes, now]; };
     const extend = (p) => { now.pts.push([p.x, p.y]); redraw(now); };
     const rub = (a, b) => {
       const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 12)); let hit = false;
@@ -329,7 +343,7 @@ export async function start(root) {
     };
     const up = () => { if (begun && begun !== strokes) { history.push(begun); if (history.length > 60) history.shift(); keep(); } begun = now = null; show(); };
     /** 집으로 가거나 앱이 닫혀도 이어 그릴 수 있게 그리던 그림을 적어 둔다. */
-    const keep = () => (strokes.length ? sketch.keep({ mode, name, tall: born, strokes: strokes.map(({ pts, color: c, w: sw }) => ({ pts: pts.flatMap((q) => q.map((v) => Math.round(v * 100) / 100)), color: c, w: sw })) }) : sketch.clear());
+    const keep = () => (strokes.length ? sketch.keep({ mode, name, ...(book ? { book: true } : {}), tall: born, strokes: strokes.map(({ pts, color: c, w: sw }) => ({ pts: pts.flatMap((q) => q.map((v) => Math.round(v * 100) / 100)), color: c, w: sw })) }) : sketch.clear());
     if (old) {
       strokes = old.strokes.map((s) => { const q = { ...s }; q.node = crayon(q); return q; });
       history.push(...strokes.map((_, i) => strokes.slice(0, i)).slice(-60)); // 이어 그릴 때도 하나씩 되돌릴 수 있다
@@ -337,7 +351,8 @@ export async function start(root) {
     }
     touchable(pad, { pad: true, enabled: () => !over, start: (p, from) => { down(from); }, move: go, end: () => { if (begun) up(); }, tap: (p) => { down(p); up(); } });
     show(); chrome(layer, { line: look.line, plain: true, panel: '#e4ebe2' });
-    say(old ? SAY.again : { free: SAY.free, copy: copyStart(name), paint: paintStart(name) }[mode]);
+    if (book && !old) tellBook(book, 'start');
+    else say(...(old ? [SAY.again] : mode === 'free' ? [SAY.free] : tellOf(copy ? copyStart : paintStart, name)));
     layer.sheet = () => ({ ...board.pos, w, h, strokes: strokes.length });
     const clock = setInterval(() => {
       if (!layer.isConnected || over) return clearInterval(clock);
@@ -350,27 +365,42 @@ export async function start(root) {
       if (begun) up();
       over = true; sketch.clear(); sound.good();
       const world = el('g', { opacity: 0 }, layer);
-      const hello = { free: SAY.awake, copy: copyDone(name, model?.place), paint: paintDone(name) }[mode];
-      if (mode === 'paint') {
+      const hello = { free: SAY.awake, copy: copyDone(label(name), model?.place), paint: paintDone(label(name)) }[mode];
+      if (book || mode !== 'paint') {
+        if (book) comeOut(world); else if (copy) comeAlive(world); else dance(world);
+        await fade(world, 0, 1, 700);
+        ground.remove(); desk.remove(); board.remove();
+      } else {
         world.setAttribute('opacity', 1); fade(desk, 1, 0, 400).then(() => desk.remove());
         world.append(board); pad.remove();
         deal(strokes, cells, board); ink.remove(); above.remove();
         await settle(board, 900, (t) => fitIn(w, h, t ? [14, 120, 716, 800] : [40, 94, 1053, 552]));
         // 칠하는 동안에는 가려져 있던 자리도 종이 색이라 움직여도 빈틈이 보이지 않는다
         parts.forEach(({ inner, how, k, i }) => { if (how) live(inner, 1 / k, (t) => MOVES[how](t, Math.min(1, t / 1.5), i, 1 / k, w)); });
-      } else {
-        if (copy) comeAlive(world); else dance(world);
-        await fade(world, 0, 1, 700);
-        ground.remove(); desk.remove(); board.remove();
       }
-      const tell = caption(world); tell(hello); say(hello);
-      chrome(world, { line: look.line, plain: true, ...(mode === 'paint' ? { panel: '#e4ebe2' } : {}) });
+      const tell = caption(world); tell(hello);
+      if (book) tellBook(book, 'done'); else say(...(mode === 'free' ? [hello] : tellOf(copy ? copyDone : paintDone, name, model?.place)));
+      chrome(world, { line: look.line, plain: true, ...(mode === 'paint' && !book ? { panel: '#e4ebe2' } : {}) });
       const skip = new Promise((next) => {
         const b = seat(put(world, `<circle r="54" fill="transparent"/><circle cy="5" r="44" fill="#4a6656"/><circle r="44" fill="#5f7f6c"/>${line('M-20 2L-6 16L21 -14', '#fbf8ee', 9)}`), (t) => (t ? [662, 948] : [1030, 688]));
         b.dataset.role = 'next'; onTap(b, () => { sound.soft(); next(); });
       });
       await Promise.race([wait(world, 13000), skip]);
       finish();
+    }
+    /** 그림책 그림: 칠한 그대로 스티커처럼 오려져 눈밭이나 바다에서 논다. 그림이 한 장이라 통째로 움직인다 */
+    function comeOut(world) {
+      const sea = book.place === 'sea', [x, y, k] = spot, id = `sticker${++clips}`;
+      backdrop(world, sea ? places.sea.bg : ART.homes.winter.bg, { ky: 1.53 });
+      if (!sea) weather(world, 'snow', 30, view);
+      const at = seat(el('g', {}, world), (t) => { const s = Math.min((t ? 640 : 760) / book.w, (t ? 760 : 520) / book.h); return [t ? 372 : 566.5, t ? 920 : 632, s]; });
+      const fig = el('g', {}, at), body = put(fig, '', -book.w / 2, -book.h);
+      body.innerHTML = `<clipPath id="${id}"><path d="${book.edge}"/></clipPath><path d="${book.edge}" fill="#fff" stroke="#fff" stroke-width="12" stroke-linejoin="round"/><g clip-path="url(#${id})"><g data-role="painted" transform="scale(${1 / k}) translate(${-x} ${-y})">${bake(strokes)}</g></g>${bookLines(book)}`;
+      live(fig, 1.2, (t) => {
+        const a = Math.min(1, t / 1.5);
+        if (sea) return `translate(${Math.sin(t * 0.8) * 26 * a} ${(Math.sin(t * 1.7) * 14 - 10) * a}) rotate(${Math.sin(t * 1.3) * 3 * a} 0 ${-book.h / 2})`;
+        return `translate(${Math.sin(t * 1.1) * 10 * a} ${-Math.abs(Math.sin(t * 2.4)) * 22 * a}) rotate(${Math.sin(t * 2.4) * 2.5 * a}) scale(${1 - Math.cos(t * 4.8) * 0.012 * a} ${1 + Math.cos(t * 4.8) * 0.018 * a})`;
+      });
     }
     /** 마음대로 그린 그림: 떨어져 있는 것끼리 따로 움직인다. 위쪽은 떠다니고, 아래쪽은 폴짝이거나 살랑거린다. */
     function dance(world) {
@@ -416,6 +446,7 @@ export async function start(root) {
       // 눈을 안 그렸으면 눈만 붙여 준다
       const face = put(body, '', x, y, k), seen = strokes.flatMap((s) => dense(s, 6).map(wide));
       for (const { n, mid: a, r } of shapes) if (n.getAttribute('fill') === DARK && !seen.some((q) => Math.hypot(q[0] - a[0], q[1] - a[1]) < Math.max(9, r * 1.8))) face.append(n);
+      if (help && models[name].inked) put(body, models[name].inked, x, y, k).setAttribute('opacity', 0.7); // 도감 친구는 선 그림도 남겨 누구인지 알아보게 한다
       const s0 = () => spot.pos.k;
       live(fig, 1.5, (t) => {
         const come = Math.min(1, t / 3), far = (1 - come) * 760 / s0();

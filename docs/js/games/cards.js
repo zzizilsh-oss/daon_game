@@ -2,14 +2,15 @@
 import { ART } from '../art.js';
 import { put, move, onTap, shuffle, settings, sound, nextTheme, tween, wait, either, adapt, place, view } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
+import { palDeck } from '../pals.js';
 import { stories } from '../stories.js';
 
 const LAYOUT = { 12: [4, 3], 16: [4, 4], 20: [5, 4], 24: [6, 4] };
 export function start(root) {
-  const first = nextTheme('cards', ART.decks);
+  // 도감 친구들이 있으면 첫 판은 그 친구들, 둘째 판은 원래 그림
+  const guests = palDeck(settings.cards / 2), first = guests ? null : nextTheme('cards', ART.decks);
   playRounds(root, 2, (layer, round) => new Promise((done) => {
-    const name = round ? nextTheme('cards', ART.decks) : first;
-    const { faces, style: [back, trim, leaf, disc] } = ART.decks[name];
+    const { faces, style: [back, trim, leaf, disc] } = !round && guests ? guests : ART.decks[!round && first ? first : nextTheme('cards', ART.decks)];
     either(layer, ART.bg.table, ART.bg.tableTall);
     chrome(layer, { line: '#a99a7c', sun: '#e9c77f', fg: '#6e6350', bg: '#e3d9c3' });
     const gap = 14, count = settings.cards;
@@ -63,5 +64,5 @@ export function start(root) {
         }
       }, () => !busy && !c.up);
     });
-  }), stories.cards(first));
+  }), stories.cards(first, guests ?? undefined));
 }

@@ -52,3 +52,13 @@ def test_tool_joins_files_and_the_last_one_wins(tmp_path):
     tool = pathlib.Path(__file__).parent.parent / 'tools/source_pack.py'
     subprocess.run([sys.executable, tool, tmp_path / 'out.json', tmp_path / 'a.json', tmp_path / 'b.json'], check=True, capture_output=True)
     assert json.loads((tmp_path / 'out.json').read_text()) == source(new, pictures())
+
+
+def test_market_mixes_both_kinds_of_guests(page):
+    """도감 친구와 숫자 친구가 다 있으면 손님으로 섞여 온다"""
+    from test_pals import pals_file
+    put_in(page, source(pals_file(), pictures())); shows(page, '동그라미 도감 11, 네모 숫자 22'); close(page)
+    page.evaluate("document.fonts.ready.then(() => 1)"); enter(page, 'market'); ready(page)
+    art = ask(page, "return [...L.querySelectorAll('image')].map((n) => n.getAttribute('href'))")
+    numbers = {a['picture'] for a in pictures()['items']}
+    assert len(art) == 3 and 0 < len([a for a in art if a in numbers]) < 3

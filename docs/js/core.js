@@ -219,7 +219,7 @@ export const dropTouch = () => { waiting.clear(); if (active) release(true, acti
 
 // ---------- 저장 ----------
 const KEY = 'calm-play';
-const DEFAULTS = { friends: 6, maze: 2, mirror: 3, cards: 16, seek: 36, draw: 1, market: 10, numbers: 9, blend: 2, sounds: 3, trace: 20, fishing: 2, dig: 2, tangram: 2, minutes: 10, voice: true, music: true, callName: true, name: '' };
+const DEFAULTS = { friends: 6, maze: 2, mirror: 3, cards: 16, seek: 36, draw: 1, market: 10, numbers: 9, blend: 2, sounds: 3, trace: 20, fishing: 2, dig: 2, tangram: 2, minutes: 10, voice: true, music: true, callName: true, pals: true, name: '' };
 const read = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || '{}') }; } catch { return { ...d }; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 저장이 막혀도 놀이는 계속된다 */ } };
 export const settings = read(KEY, DEFAULTS);
@@ -300,12 +300,14 @@ let pack = null, turn = 0, talking = [], endTalk = null;
 const heard = new Map(); // 풀어 놓은 음성. 요즘 쓴 것만 남긴다
 const loadPack = () => (pack ??= fetch('./voice.mp3').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch((e) => { pack = null; throw e; }));
 loadPack().catch(() => {});
-// 도감 파일에 든 음성. 'own:차례:종류'라고 부르면 그 소리를 돌려주는 함수를 맡겨 둔다
-let own = null;
-export function ownVoice(find) { own = find; for (const k of [...heard.keys()]) if (k.startsWith('own:')) heard.delete(k); }
-const known = (line) => (line.startsWith('own:') ? Boolean(own) : Boolean(VOICE[line]));
+// 어른이 넣은 파일에 든 음성. 도감은 'own:차례:종류', 그림책은 'book:차례:종류'라고 부르면 그 소리를 돌려주는 함수를 맡겨 둔다
+const own = {};
+const whose = (line) => /^(own|book):/.exec(line)?.[1];
+export function ownVoice(find, who = 'own') { own[who] = find; for (const k of [...heard.keys()]) if (whose(k) === who) heard.delete(k); }
+const known = (line) => (whose(line) ? Boolean(own[whose(line)]) : Boolean(VOICE[line]));
 async function cut(line) {
-  if (line.startsWith('own:')) return own(line.slice(4));
+  const who = whose(line);
+  if (who) return own[who](line.slice(who.length + 1));
   const [from, size] = VOICE[line];
   return (await loadPack()).slice(from, from + size);
 }
