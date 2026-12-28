@@ -51,7 +51,7 @@ export function start(root) {
         const hole = put(card, `<rect x="-52" y="-58" width="104" height="116" rx="28" fill="none" stroke="${look.slot}" stroke-width="5" stroke-dasharray="2 12" stroke-linecap="round"/>`);
         seat(hole, spot).dataset.hole = initial(syllable);
         const mark = seat(put(card, '<circle r="7" fill="none" stroke="#b9c0b4" stroke-width="3"/>'), under);
-        return { syllable, told: !friend ? [syllable] : friend.pal.parts ? [`own:${friend.pal.i}:parts:${j}`] : [], name, want: initial(syllable), card, hole, mark, spot, under, full: false, reach: (t) => (t ? tallStep : step) / 2 + 14 };
+        return { syllable, told: !friend ? [syllable] : friend.pal.parts ? [`${friend.pal.own}:${friend.pal.i}:parts:${j}`] : [], name, want: initial(syllable), card, hole, mark, spot, under, full: false, reach: (t) => (t ? tallStep : step) / 2 + 14 };
       });
       mine.forEach((s) => { s.word = word; s.mates = mine; });
       if (friend?.given) { // 이름마다 똑같은 끝 글자는 미리 채워 둔다

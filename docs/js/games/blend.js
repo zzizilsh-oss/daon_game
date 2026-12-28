@@ -5,28 +5,34 @@ import { chrome, playRounds } from '../ui.js';
 import { stories } from '../stories.js';
 import { initial, vowel, isVowel, BASIC_CONSONANTS, BASIC_VOWELS } from '../korean.js';
 import { letterFriend, letterTray, helpAt } from '../trays.js';
+import { palSpelling, palsBeside, portrait, nameOf } from '../pals.js';
 
 /** 1은 모음만, 2는 두 글자 낱말, 3은 세 글자 낱말 */
-export function makeWord(level) {
+export function makeWord(level, given) {
   const { blendWords, blendLong } = ART.learn;
-  const word = level === 3 ? nextTheme('blend-long', blendLong) : nextTheme('blend-word', blendWords);
+  const word = given ?? (level === 3 ? nextTheme('blend-long', blendLong) : nextTheme('blend-word', blendWords));
   const fill = (need, all, size) => shuffle([...need, ...shuffle(all.filter((c) => !need.includes(c))).slice(0, Math.max(0, size - need.length))]);
   const c = [...new Set([...word].map(initial))], v = [...new Set([...word].map(vowel))];
   return { word, letters: [...(level === 1 ? [] : fill(c, BASIC_CONSONANTS, level === 3 ? 5 : 4)), ...fill(v, BASIC_VOWELS, level === 1 ? 6 : level === 3 ? 5 : 4)] };
 }
 
 export function start(root) {
-  const name = nextTheme('blend', ART.learn.blend), look = ART.learn.blend[name];
+  const place = nextTheme('blend', ART.learn.blend), look = ART.learn.blend[place];
   const bodyOf = (ch) => (isVowel(ch) ? look.vowel : look.consonant);
+  const guest = settings.blend < 3 ? palSpelling() : null; // 놀러 온 친구 가운데 쉬운 이름이 있으면 둘째 판의 낱말이 된다
   playRounds(root, 4, (layer, round) => new Promise((done) => {
-    const level = settings.blend, { word, letters } = makeWord(level);
+    const pal = round === 1 ? guest : null, level = settings.blend, { word, letters } = makeWord(level, pal?.name), name = pal ? nameOf(pal) : [word];
     backdrop(layer, look.bg, { ky: 1.53 });
     chrome(layer, { line: look.line });
     const card = put(layer, '<rect x="-110.5" y="-72" width="221" height="156" rx="28" fill="#8a7462"/><rect x="-110.5" y="-78" width="221" height="156" rx="28" fill="#fbf7ea"/>');
     seat(card, (t) => (t ? [372, 220, 1.35] : [566.5, 182, 1]));
-    const art = put(card, ART.learn.blendWords[word] ?? ART.learn.blendLong[word], 0, 0, 1.5);
+    palsBeside('blend', 2, 128, 148, pal).forEach((p, i) => { // 그림 카드 양옆에서 응원한다
+      const n = seat(put(layer, p.art), (t) => (t ? [i ? 636 : 108, 318, 1.1] : [i ? 756 : 377, 260, 0.96]));
+      n.dataset.role = 'cheer'; onTap(n, () => { sound.soft(); wiggle(n, 4); say(...nameOf(p.pal)); });
+    });
+    const art = pal ? put(card, portrait(pal, 150, 136)) : put(card, ART.learn.blendWords[word] ?? ART.learn.blendLong[word], 0, 0, 1.5);
     card.dataset.word = word;
-    onTap(card, () => { wiggle(art, 3); say(word); });
+    onTap(card, () => { wiggle(art, 3); say(...name); });
 
     const slots = [];
     [...word].forEach((syllable, i) => {
@@ -36,7 +42,7 @@ export function start(root) {
       const flat = 'ㅗㅛㅜㅠㅡ'.includes(vowel(syllable)); // 가로 모음은 자음 아래에 앉는다
       const places = flat ? [[-62, 420, 0.7], [-62, 524, 0.7]] : [[-66, 452, 0.94], [64, 452, 0.94]];
       const mine = [initial(syllable), vowel(syllable)].map((want, j) => {
-        const [sx, y, k] = places[j], s = { want, syllable, house, sx, y, k, flat, full: false };
+        const [sx, y, k] = places[j], s = { want, syllable, told: pal && [], house, sx, y, k, flat, full: false };
         if (j === 0 && level === 1) { s.full = true; letterFriend(house, bodyOf(want), want, sx, y, k); } else {
           s.hole = put(house, `<rect x="-52" y="-58" width="104" height="116" rx="28" fill="none" stroke="${j ? look.ink[1] : look.ink[0]}" stroke-width="5" stroke-dasharray="2 12" stroke-linecap="round"/>`, sx, y, k);
           s.hole.dataset.hole = want;
@@ -61,11 +67,11 @@ export function start(root) {
       const at = local(s.house, p), n = letterFriend(s.house, bodyOf(ch), ch, at.x, at.y, 0.8 / s.house.pos.k);
       const made = s.mates.every((q) => q.full), last = slots.every((q) => q.full);
       sound.good();
-      if (made) { s.dots.remove(); say(s.syllable, ...(last ? [word] : [])); }
+      if (made) { s.dots.remove(); say(...(pal ? pal.parts ? [`${pal.own}:${pal.i}:parts:${slots.filter((q, i) => i % 2 === 0).findIndex((q) => q.mates === s.mates)}`] : [] : [s.syllable]), ...(last ? name : [])); }
       await glide(n, s.sx, s.y, s.k, 220);
       if (made) text(s.house, s.syllable, s.flat ? 72 : 0, s.flat ? 508 : 574, s.flat ? 92 : 50);
       if (last) { await wait(layer, 1100); done(); }
     }
-    say(word);
-  }), stories.blend(name));
+    say(...name);
+  }), stories.blend(place));
 }

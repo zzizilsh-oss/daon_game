@@ -300,9 +300,9 @@ let pack = null, turn = 0, talking = [], endTalk = null;
 const heard = new Map(); // 풀어 놓은 음성. 요즘 쓴 것만 남긴다
 const loadPack = () => (pack ??= fetch('./voice.mp3').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch((e) => { pack = null; throw e; }));
 loadPack().catch(() => {});
-// 어른이 넣은 파일에 든 음성. 도감은 'own:차례:종류', 그림책은 'book:차례:종류'라고 부르면 그 소리를 돌려주는 함수를 맡겨 둔다
+// 어른이 넣은 파일에 든 음성. 도감은 'own:차례:종류', 그림책은 'book:차례:종류', 놀러 온 친구들은 'family:차례:종류'라고 부르면 그 소리를 돌려주는 함수를 맡겨 둔다
 const own = {};
-const whose = (line) => /^(own|book):/.exec(line)?.[1];
+const whose = (line) => /^(own|book|family):/.exec(line)?.[1];
 export function ownVoice(find, who = 'own') { own[who] = find; for (const k of [...heard.keys()]) if (whose(k) === who) heard.delete(k); }
 const known = (line) => (whose(line) ? Boolean(own[whose(line)]) : Boolean(VOICE[line]));
 async function cut(line) {

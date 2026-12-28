@@ -4,7 +4,7 @@ import { ART } from '../art.js';
 import { put, el, fade, wiggle, wait, touchable, onTap, everyFrame, settings, session, sketch, sound, say, line, text, nextTheme, backdrop, seat, settle, adapt, either, local, view, stage, shuffle } from '../core.js';
 import { chrome, playRounds, caption, chooser } from '../ui.js';
 import { SAY, copyStart, copyDone, paintStart, paintDone } from '../lines.js';
-import { palDrawings, nameOf } from '../pals.js';
+import { palDrawings, palsBeside, palsBack, portrait, nameOf } from '../pals.js';
 import { stories, weather } from '../stories.js';
 import { bookPack, bookPage, bookLines, bookWhole, tellBook, fitBook, pickPage } from '../book.js';
 
@@ -201,7 +201,7 @@ export async function start(root) {
   const fox = models['여우'].art, faint = fox.replace(/fill="#[0-9a-f]{6}"/g, `fill="${PAPER}" stroke="#a99f8d" stroke-width="2.4" stroke-dasharray=".1 5" stroke-linecap="round"`);
   const beach = (() => { const id = 'mini'; return `<clipPath id="${id}"><rect width="897" height="496" rx="60"/></clipPath><g transform="translate(-112 -62) scale(.25)" clip-path="url(#${id})">${scenes['바다'].map(({ move: how, wide: [x, y, k, art] }, i) => `<g transform="translate(${x} ${y}) scale(${k})">${(!i || how === 'hero' || how === 'spin' || how === 'sail' ? art : art.replace(/fill="#(?!33413f)[0-9a-f]{6}"/g, `fill="${PAPER}" stroke="${INKED}" stroke-width="${n1(5 / k)}"`))}</g>`).join('')}</g>`; })();
   // 그리던 그림: 원래 종이의 선을 그대로 줄여 보여 준다
-  const saved = sketch.get(), known = { free: { '': 1 }, copy: models, paint: scenes }, there = saved && (saved.book ? bookPage(saved.name) : saved.name in (known[saved.mode] ?? {})), kept = there ? saved : null; // 새 버전이나 그림책에서 없어진 그림이면 이어 그리지 않는다
+  const saved = sketch.get(), known = { free: { '': 1 }, copy: models, paint: scenes }, there = saved && (saved.book ? bookPage(saved.name) : saved.beside ? palsBack(saved.beside) : saved.name in (known[saved.mode] ?? {})), kept = there ? saved : null; // 새 버전이나 그림책에서 없어진 그림이면 이어 그리지 않는다
   if (kept) kept.strokes = kept.strokes.map(({ pts, color, w, at: [x, y, k] = [0, 0, 1] }) => ({ pts: unpack(pts).map(([a, b]) => [x + a * k, y + b * k]), color, w: w * k })); // 전 버전은 칸마다 자리를 따로 적었다
   const mini = kept && (() => { const [w, h] = SHEET(kept.mode === 'copy', kept.tall, kept.book), [x, y, k] = fitIn(w, h, [-308, -46, 142, 84]); return `<g transform="translate(${x} ${y}) scale(${k})">${kept.strokes.map((s) => line(smooth(s.pts), s.color, Math.max(s.w, 6 / k))).join('')}</g>`; })();
   const chosen = await chooser(root, SAY.how, [
@@ -212,13 +212,17 @@ export async function start(root) {
   // 공룡, 숫자, 글자, 동물 가운데 좋아하는 것을 고른다
   const face = (art, x, y, k) => { const g = inkUp(put(root, art), 3.4), s = g.innerHTML; g.remove(); return sheet(`<g transform="translate(${x} ${y}) scale(${k})">${s}</g>`); };
   const cover = mode === 'paint' && bookPack()?.items[0], [cx, cy, ck] = cover ? fitBook(cover, [-105, -100, 210, 200]) : [], bookTile = cover ? [['book', bookPack().title, sheet(`<g transform="translate(${cx} ${cy}) scale(${ck})">${bookWhole(cover)}</g>`)]] : [];
+  // 마음대로 그릴 때 놀러 온 친구가 있으면 빈 종이나 친구들이 서 있는 종이를 고른다
+  const visitors = mode === 'free' && !again ? palsBeside('draw', 2, 100, 150) : [];
+  const beside = again ? Boolean(again.beside) : visitors.length > 0 && await chooser(root, SAY.paper, [
+    ['blank', '빈 종이', sheet('')], ['beside', '친구 옆에 그리기', sheet(visitors.map((v, i) => `<g transform="translate(${i ? 54 : -54} 82)">${v.art}</g>`).join(''))]], 36) === 'beside';
   const kind = mode === 'free' ? '' : again ? again.book ? 'book' : Object.keys(kinds).find((q) => kinds[q][mode].includes(again.name)) : await chooser(root, SAY.which, [
     ['dino', '공룡', face(models['아기 공룡'].art, 6, 98, 0.92)], ['number', '숫자', face(models['숫자 이'].art, 0, 104, 0.84)],
     ['letter', '글자', face(models['기역'].art, -6, 104, 0.9)], ['animal', mode === 'copy' ? '동물' : '동물과 마을', face(models['곰'].art, 0, 92, 1.45)], ...(guests ? [['pal', '도감 친구', face(guests.face, 0, 98, 1.45)]] : []), ...bookTile], 36);
   const some = (all) => Object.fromEntries(kinds[kind][mode].map((n) => [n, all[n]]));
-  playRounds(root, 2, (layer, round) => new Promise(async (finish) => { const old = round ? null : again; page(layer, mode, finish, old, kind === 'book' ? (old ? bookPage(old.name) : await pickPage(layer)) : null); }), again ? null : stories.draw(mode));
+  playRounds(root, 2, (layer, round) => new Promise(async (finish) => { const old = round ? null : again; page(layer, mode, finish, old, kind === 'book' ? (old ? bookPage(old.name) : await pickPage(layer)) : null, beside ? (old ? palsBack(old.beside) : (round ? palsBeside('draw', 2, 1, 1) : visitors).map((v) => v.pal)) : null); }), again ? null : stories.draw(mode));
 
-  function page(layer, mode, finish, old, book) {
+  function page(layer, mode, finish, old, book, friends) {
     const born = old ? old.tall : view.tall, copy = mode === 'copy', spread = book && !born, looks = ART.learn.numbers.looks, look = looks[nextTheme('draw-look', looks)];
     // 종이의 모양은 펼친 때의 방향으로 정하고, 돌리면 종이째 크기를 맞춘다
     const [w, h] = SHEET(copy, born, book);
@@ -235,6 +239,9 @@ export async function start(root) {
     let parts = [], model = null, name = book?.name ?? '';
     const spot = book && fitBook(book, [16, 14, w - 32, h - 28]); // 종이 위에 그림책 그림이 놓이는 자리
 
+    // 종이에 놀러 온 친구들. 그림은 그 위에 그려지고, 다 그린 뒤에도 그 자리에 서 있다
+    const standing = friends?.map((a, i) => `<g transform="translate(${born ? [210, 470][i] : [330, 580][i]} ${born ? 590 : 440})">${portrait(a, born ? 230 : 250, born ? 300 : 280, true)}</g>`).join('') ?? '';
+    if (standing) put(under, standing).dataset.role = 'beside';
     if (book) {
       put(above, bookLines(book), ...spot);
       if (spread) { // 책처럼 펼친다: 왼쪽은 완성 그림, 오른쪽은 색칠할 그림
@@ -343,7 +350,7 @@ export async function start(root) {
     };
     const up = () => { if (begun && begun !== strokes) { history.push(begun); if (history.length > 60) history.shift(); keep(); } begun = now = null; show(); };
     /** 집으로 가거나 앱이 닫혀도 이어 그릴 수 있게 그리던 그림을 적어 둔다. */
-    const keep = () => (strokes.length ? sketch.keep({ mode, name, ...(book ? { book: true } : {}), tall: born, strokes: strokes.map(({ pts, color: c, w: sw }) => ({ pts: pts.flatMap((q) => q.map((v) => Math.round(v * 100) / 100)), color: c, w: sw })) }) : sketch.clear());
+    const keep = () => (strokes.length ? sketch.keep({ mode, name, ...(book ? { book: true } : {}), ...(friends ? { beside: friends.map((a) => a.key) } : {}), tall: born, strokes: strokes.map(({ pts, color: c, w: sw }) => ({ pts: pts.flatMap((q) => q.map((v) => Math.round(v * 100) / 100)), color: c, w: sw })) }) : sketch.clear());
     if (old) {
       strokes = old.strokes.map((s) => { const q = { ...s }; q.node = crayon(q); return q; });
       history.push(...strokes.map((_, i) => strokes.slice(0, i)).slice(-60)); // 이어 그릴 때도 하나씩 되돌릴 수 있다
@@ -352,7 +359,7 @@ export async function start(root) {
     touchable(pad, { pad: true, enabled: () => !over, start: (p, from) => { down(from); }, move: go, end: () => { if (begun) up(); }, tap: (p) => { down(p); up(); } });
     show(); chrome(layer, { line: look.line, plain: true, panel: '#e4ebe2' });
     if (book && !old) tellBook(book, 'start');
-    else say(...(old ? [SAY.again] : mode === 'free' ? [SAY.free] : tellOf(copy ? copyStart : paintStart, name)));
+    else say(...(old ? [SAY.again] : mode === 'free' ? [friends ? SAY.beside : SAY.free] : tellOf(copy ? copyStart : paintStart, name)));
     layer.sheet = () => ({ ...board.pos, w, h, strokes: strokes.length });
     const clock = setInterval(() => {
       if (!layer.isConnected || over) return clearInterval(clock);
@@ -406,6 +413,7 @@ export async function start(root) {
     function dance(world) {
       backdrop(world, look.bg, { ky: 1.53 });
       const all = seat(el('g', {}, world), (t) => fitIn(w, h, t ? [32, 140, 680, 740] : [93, 100, 947, 536]));
+      if (standing) put(all, standing).dataset.role = 'beside';
       const some = gather(strokes);
       for (const [i, s] of some.entries()) {
         const g = put(all, underlay(s.strokes, 13) + bake(s.strokes)), cx = (s.x1 + s.x2) / 2, cy = (s.y1 + s.y2) / 2, bw = s.x2 - s.x1, bh = s.y2 - s.y1, u = Math.min(1, 9 / some.length + 0.3);
