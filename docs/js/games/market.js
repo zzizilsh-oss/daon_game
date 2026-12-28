@@ -3,6 +3,7 @@ import { ART } from '../art.js';
 import { put, el, move, glide, wiggle, wait, touchable, onTap, shuffle, rand, pick, settings, sound, say, line, fade, nextTheme, seat, settle, either, local } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
 import { SAY, order as request } from '../lines.js';
+import { invite, portrait } from '../pals.js';
 import { stories } from '../stories.js';
 import { COUNT } from '../korean.js';
 
@@ -37,7 +38,8 @@ const SHIFT = [-335, 262]; // 세로에서는 가게가 화면 가운데로 내�
 export function start(root) {
   const name = nextTheme('market', ART.learn.shops), shop = ART.learn.shops[name];
   const { goods } = ART.learn;
-  const queue = shuffle(Object.values(ART.homes[shop.cast].cast)).slice(0, 3);
+  const guests = invite('market', 3); // 도감 친구들은 몸이 넓어 세로에서 조금 안쪽에 선다
+  const queue = guests?.map((a) => [portrait(a, 138, 150, true)]) ?? shuffle(Object.values(ART.homes[shop.cast].cast)).slice(0, 3);
   const cap = settings.market, orders = makeOrders(cap);
   playRounds(root, 3, (layer, round) => new Promise((done) => {
     either(layer, shop.bg, `<rect width="744" height="1133" fill="${shop.floor}"/><g transform="translate(${SHIFT})">${shop.bg}</g><rect width="744" height="372" fill="${shop.outside}"/><path d="M0 372H744" stroke="#a08163" stroke-width="10"/>`);
@@ -45,7 +47,7 @@ export function start(root) {
     const visitors = queue.slice(round).map((who, i) => {
       const n = put(layer, who[0]), tall = -n.getBBox().y; // 귀나 뿔이 긴 친구도 말풍선에 닿지 않게 키를 맞춘다
       const k = Math.min([1.1, 0.92, 0.8][i], 128 / tall);
-      return seat(n, (t) => (t ? [[190, 84, 10][i], 366, k * 1.15] : [[268, 150, 62][i], 524, k]));
+      return seat(n, (t) => (t ? guests ? [[218, 122, 54][i], 366, k * [1.15, 1.05, 1][i]] : [[190, 84, 10][i], 366, k * 1.15] : [[268, 150, 62][i], 524, k]));
     }).reverse();
     const customer = visitors.at(-1);
     const wants = shuffle(shop.goods), kinds = orders[round].length;

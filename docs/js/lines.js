@@ -3,7 +3,7 @@
 import { ART } from './art.js';
 import { SCENES, THINGS } from './boards.js';
 import { COUNT, BEFORE, LETTER_NAMES, josa, sino, isVowel } from './korean.js';
-import { stories, CROSSERS, SAILORS, DIGGERS, TALES } from './stories.js';
+import { stories, CROSSERS, VISIT, SAILORS, DIGGERS, TALES } from './stories.js';
 
 export const SAY = {
   who: '누구 집일까? 살짝 보이는 조각이랑 문 옆 그림을 잘 봐.',
@@ -61,8 +61,8 @@ export function everyLine(layer) {
   const tell = (story) => { story(layer).forEach(([str]) => told.push(str.replaceAll('\n', ' '))); layer.replaceChildren(); };
   const each = (o, f) => Object.keys(o).forEach(f);
   each(homes, (n) => tell(stories.friends(n)));
-  each(CROSSERS, (n) => tell(stories.maze(n)));
-  each(mirror, (n) => { tell(stories.mirror(n, false, false)); tell(stories.mirror(n, false, true)); tell(stories.mirror(n, true)); });
+  each(CROSSERS, (n) => tell(stories.maze(n))); tell(stories.maze('pond', { hero: '', goal: '' }));
+  each(mirror, (n) => { tell(stories.mirror(n, false, false)); tell(stories.mirror(n, false, true)); tell(stories.mirror(n, true)); [false, true].forEach((tall) => tell(stories.mirror(n, false, tall, {}))); });
   each(decks, (n) => tell(stories.cards(n)));
   SCENES.forEach((n) => tell(stories.hidden(n)));
   ['free', 'copy', 'paint'].forEach((m) => tell(stories.draw(m)));
@@ -76,8 +76,9 @@ export function everyLine(layer) {
   const skies = Object.values(trace.skies), words = [learn.words, learn.longWords, learn.blendWords, learn.blendLong].flatMap(Object.keys);
   const dinos = Object.values(ART.dig.dinos).map((d) => d.name);
   const tangrams = Object.keys({ ...ART.tangram.few, ...ART.tangram.shapes });
-  const story = [...told, ...Object.values(SAY), ...tangrams.flatMap((n) => [tangramStart(n), tangramDone(n)]), ...Object.values(FOSSILS), ...dinos.map(dinoFound), ...Object.values(ART.dig.dinos).filter((d) => d.baby).map((d) => babyBorn(d.name)), ...Object.values(CROSSERS).flatMap((c) => [mazeStart(c), mazeDone(c)]), ...skies.map(dotsStart),
-    ...Object.keys(trace.pictures).flatMap((p) => skies.map((s) => dotsDone(p, s))), ...Object.keys(trace.shapes).map(forksDone),
+  const story = [...told, ...Object.values(SAY), ...tangrams.flatMap((n) => [tangramStart(n), tangramDone(n)]), ...Object.values(FOSSILS), ...dinos.map(dinoFound), ...Object.values(ART.dig.dinos).filter((d) => d.baby).map((d) => babyBorn(d.name)), ...[...Object.values(CROSSERS), VISIT].flatMap((c) => [mazeStart(c), mazeDone(c)]), ...skies.map(dotsStart),
+    ...Object.keys(trace.pictures).flatMap((p) => skies.map((s) => dotsDone(p, s))), ...Object.keys(trace.shapes).map(forksDone), // 도감 친구는 이름을 따로 들려주고 '친구'라고 부른다
+    ...skies.map((s) => dotsDone('친구', s)), copyStart('친구'), ...['forest', 'farm', 'winter'].map((p) => copyDone('친구', p)), paintStart('친구'), paintDone('친구'),
     ...Object.entries(draw.models).flatMap(([n, m]) => [copyStart(n), copyDone(n, m.place)]), ...Object.keys(draw.scenes).flatMap((n) => [paintStart(n), paintDone(n)])];
   const clear = [...COUNT.slice(1), ...range(20, sino), ...range(20, dotsMore), ...Object.values(LETTER_NAMES), ...Object.values(THINGS).flat(),
     ...Object.values(learn.goods).map((g) => g[0]), ...words, ...words.flatMap((w) => [...w]), ...WAYS,

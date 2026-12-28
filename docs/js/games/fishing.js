@@ -3,6 +3,7 @@ import { ART } from '../art.js';
 import { put, el, move, place, line, wait, tween, glide, fade, everyFrame, settings, sound, say, note, nextTheme, touchable, adapt, either, seat, view, rand, pick, shuffle } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
 import { SAY } from '../lines.js';
+import { palSwimmers } from '../pals.js';
 import { stories } from '../stories.js';
 
 // 몇 마리를 부탁하는지, 부탁하지 않은 친구 수, 빠르기, 무는 거리, 놀라 달아나는지
@@ -24,10 +25,11 @@ async function splash(layer, x, y, k = 1.6) {
 const CALM = 1.5; // 판이 열리고 이만큼(초)은 아무도 물지 않는다. 그 사이 친구들이 바다로 헤엄쳐 들어온다
 
 export function start(root) {
-  const { cast, seas, hook: HOOK, tub: TUB } = ART.fishing;
+  const { seas, hook: HOOK, tub: TUB } = ART.fishing;
   const opening = nextTheme('fishing', seas);
   playRounds(root, 3, (layer, round) => new Promise((finish) => {
     const level = LEVELS[settings.fishing], name = round ? nextTheme('fishing', seas) : opening, sea = seas[name], deep = name === 'deep';
+    const guests = palSwimmers(level.ask === 5 ? 3 : 4) ?? {}, cast = { ...ART.fishing.cast, ...guests };
     let box = area(view.tall), over = false;
     either(layer, sea.wide, sea.tall);
 
@@ -42,7 +44,7 @@ export function start(root) {
 
     swimmers.dataset.swim = '';
     // ---- 바다 친구들 ----
-    const kinds = shuffle(sea.cast), wanted = kinds.slice(0, level.ask), others = kinds.slice(level.ask);
+    const pals = Object.keys(guests), sorted = shuffle(sea.cast), kinds = [...shuffle([...pals, ...sorted.slice(0, level.ask - pals.length)]), ...sorted.slice(level.ask - pals.length)], wanted = kinds.slice(0, level.ask), others = kinds.slice(level.ask);
     const crowd = [...wanted, ...Array.from({ length: level.extra }, (_, i) => others[i % others.length])];
     const spread = shuffle(crowd.map((_, i) => (i + 0.5) / crowd.length));
     const dusk = deep ? put(layer, '<radialGradient id="lamp" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="250"><stop offset="0" stop-color="#14223c" stop-opacity="0"/><stop offset=".55" stop-color="#14223c" stop-opacity=".12"/><stop offset="1" stop-color="#14223c" stop-opacity=".66"/></radialGradient>') : null;
@@ -165,7 +167,7 @@ export function start(root) {
         over = caught === level.ask;
         fish.splice(fish.indexOf(f), 1);
         layer.insertBefore(f.n, tubBack.nextSibling.nextSibling); move(f.n, f.x, f.y, f.k, f.rot);
-        sound.good(); if (!over) say(cast[f.kind].name);
+        sound.good(); if (!over) say(...(cast[f.kind].told ?? [cast[f.kind].name]));
         const gone = wish[i]; glide(gone, gone.pos.x, gone.pos.y - 20, gone.pos.k * 1.15, 500); fade(gone, 1, 0, 500).then(() => gone.setAttribute('display', 'none'));
         await hop(f.n, spot(view.tall), 90, 900, 0);
         f.n.dataset.home = ''; aboard.append(f.n); seat(f.n, spot); f.state = 'home'; splash(layer, f.n.pos.x, f.n.pos.y + 20, 1.1);

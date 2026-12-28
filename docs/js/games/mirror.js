@@ -4,6 +4,7 @@ import { ART } from '../art.js';
 import { put, el, move, wiggle, touchable, onTap, rand, settings, sound, say, nextTheme, tween, seat, settle, either, view } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
 import { SAY } from '../lines.js';
+import { palGarden } from '../pals.js';
 import { stories } from '../stories.js';
 
 const MID = 566.5, HALF = 236; // 가운데 울타리에서 두 꽃밭 한가운데까지
@@ -11,8 +12,9 @@ export function start(root) {
   const free = settings.mirror === 0;
   const rows = settings.mirror === 2 ? 2 : 3;
   const first = nextTheme('mirror', ART.mirror);
+  const guests = free && rand(2) ? null : palGarden(); // 도감 친구들은 첫째와 둘째 판에, 마음대로 꾸밀 때는 번갈아 나온다
   playRounds(root, free ? 1 : 3, (layer, round) => new Promise((done) => {
-    const theme = ART.mirror[round ? nextTheme('mirror', ART.mirror) : first];
+    const theme = { ...ART.mirror[round ? nextTheme('mirror', ART.mirror) : first], ...(round < 2 ? guests : null) };
     either(layer, theme.bg, theme.tall);
     chrome(layer, { line: '#94ad92', sun: '#dfb878' });
     const cols = !free && (settings.mirror === 4 || (settings.mirror === 3 && round === 2)) ? 5 : 4, gap = cols === 5 ? 86 : 104, big = cols === 5 ? 0.84 : 1;
@@ -88,5 +90,5 @@ export function start(root) {
       });
     }
     if (round === 0) say(free ? SAY.decorate : view.tall ? SAY.plantTall : SAY.plant);
-  }), stories.mirror(first, free));
+  }), stories.mirror(first, free, undefined, guests));
 }

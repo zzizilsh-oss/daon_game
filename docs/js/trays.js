@@ -40,6 +40,6 @@ export function helpAt(slot, friend) {
   slot.misses = (slot.misses ?? 0) + 1;
   if (slot.misses < 2) return;
   slot.glow ??= put(slot.hole, `<rect x="-52" y="-58" width="104" height="116" rx="28" fill="#f3d58c" opacity=".5"/><rect x="-52" y="-58" width="104" height="116" rx="28" fill="none" stroke="#d9a85c" stroke-width="6"/>${line('M-24 -10v20h12l16 14v-48l-16 14z', '#8a6a34', 5)}${line('M16 -12q10 12 0 24M26 -22q18 22 0 44', '#8a6a34', 5)}`);
-  say(slot.syllable);
+  say(...(slot.told ?? [slot.syllable]));
   if (slot.misses >= 4) wiggle(friend(slot.want), 14);
 }

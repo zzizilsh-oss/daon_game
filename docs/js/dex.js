@@ -1,4 +1,5 @@
 // 내 도감: 어른이 골라 넣은 파일의 그림을 넘겨 보고 이름과 설명을 듣는다.
+// 파일에 놀이용 그림(cut)도 들어 있으면 다른 놀이에도 나온다(pals.js).
 // 앱에는 그림도 이름도 들어 있지 않다. 넣은 파일은 이 기기 안에만 저장하고 어디로도 보내지 않는다.
 import { adapt, backdrop, say, hush, sound, view, ownVoice } from './core.js';
 import { chrome } from './ui.js';
@@ -16,10 +17,13 @@ const short = (s, max) => typeof s === 'string' && s.trim() !== '' && s.length <
 export function readPack(str) {
   const p = JSON.parse(str);
   const groups = Array.isArray(p?.groups) ? p.groups : [], ids = groups.map((q) => q?.id);
-  if (p?.kind !== 'calm-play-dex' || p.version !== 1 || !short(p.title, 20) || groups.length > 4 || !groups.every((q) => short(q?.id, 20) && short(q.label, 8))) throw new Error('도감 파일이 아니에요');
+  if (p?.kind !== 'calm-play-dex' || ![1, 2].includes(p.version) || !short(p.title, 20) || groups.length > 4 || !groups.every((q) => short(q?.id, 20) && short(q.label, 8))) throw new Error('도감 파일이 아니에요');
   if (!Array.isArray(p.items) || !p.items.length || p.items.length > 300) throw new Error('그림이 없어요');
   for (const a of p.items) {
     if (!short(a?.name, 20) || !PICTURE.test(a.picture) || !(a.about === undefined || short(a.about, 80)) || !(a.group === undefined || ids.includes(a.group))) throw new Error('그림이 잘못됐어요');
+    if (a.cut !== undefined && !PICTURE.test(a.cut)) throw new Error('그림이 잘못됐어요');
+    if (![a.line, a.edge, a.ratio].every((v) => v === undefined) && !(PICTURE.test(a.line) && a.ratio > 0.2 && a.ratio < 4 && Array.isArray(a.edge) && a.edge.length >= 60 && a.edge.length <= 1200 && a.edge.length % 2 === 0 && a.edge.every((v) => Number.isFinite(v) && v > -1 && v < 5))) throw new Error('선 그림이 잘못됐어요');
+    if (a.parts !== undefined && !(Array.isArray(a.parts) && a.parts.length === a.name.length && a.parts.every((v) => VOICE.test(v)))) throw new Error('소리가 잘못됐어요');
     if ([a.voice, a.aboutVoice].some((v) => v !== undefined && !VOICE.test(v))) throw new Error('소리가 잘못됐어요');
   }
   return p;
@@ -39,7 +43,7 @@ export const hasPack = () => { try { return localStorage.getItem(FLAG) === '1'; 
 const bytes = (uri) => Uint8Array.from(atob(uri.slice(uri.indexOf(',') + 1)), (c) => c.charCodeAt(0)).buffer;
 function use(p) {
   pack = p; group = null; at = 0; scroll = 0;
-  ownVoice(p ? (key) => { const [i, k] = key.split(':'), v = p.items[i]?.[k]; return v && bytes(v); } : null);
+  ownVoice(p ? (key) => { const [i, k, j] = key.split(':'), v = j === undefined ? p.items[i]?.[k] : p.items[i]?.[k]?.[j]; return v && bytes(v); } : null);
 }
 export async function loadPack() {
   const str = await store('readonly', (s) => s.get('now'));

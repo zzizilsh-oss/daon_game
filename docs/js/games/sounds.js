@@ -5,26 +5,28 @@ import { chrome, playRounds, fitted } from '../ui.js';
 import { SAY } from '../lines.js';
 import { stories } from '../stories.js';
 import { initial, BASIC_CONSONANTS } from '../korean.js';
+import { palWords, nameOf } from '../pals.js';
 import { letterFriend, letterTray, helpAt } from '../trays.js';
 
 /** 카드에 쓸 낱말과 글자 친구. 최근에 나온 낱말은 한 바퀴 돌 때까지 다시 나오지 않는다. */
 export function makeRound(count) {
-  const { words, longWords } = ART.learn, chosen = [];
+  // 도감 친구들이 있으면 몇 장은 그 친구들의 이름이다. 원래 낱말도 늘 섞는다
+  const { words, longWords } = ART.learn, friends = palWords(Math.max(1, Math.floor(count / 2) + (count === 3 ? 1 : 0))) ?? [], chosen = friends.map((f) => f.word);
   while (chosen.length < count) {
-    const long = count === 4 && chosen.length >= 2;
+    const long = count === 4 && chosen.filter((w) => w.length === 3).length < 2;
     const w = long ? nextTheme('sounds-long', longWords) : nextTheme('sounds-word', words);
     if (!chosen.includes(w)) chosen.push(w);
   }
-  const need = [...new Set(chosen.flatMap((w) => [...w].map(initial)))];
+  const need = [...new Set(chosen.flatMap((w) => [...w].slice(0, friends.find((f) => f.word === w)?.given ? -1 : undefined).map(initial)))];
   const size = Math.max({ 2: 6, 3: 8, 4: 10 }[count], need.length + 2);
   const extra = shuffle(BASIC_CONSONANTS.filter((ch) => !need.includes(ch))).slice(0, size - need.length);
-  return { words: shuffle(chosen), letters: shuffle([...need, ...extra]) };
+  return { friends, words: shuffle(chosen), letters: shuffle([...need, ...extra]) };
 }
 
 export function start(root) {
   const name = nextTheme('sounds', ART.learn.letters), look = ART.learn.letters[name];
   playRounds(root, 3, (layer, round) => new Promise((done) => {
-    const count = settings.sounds, { words, letters } = makeRound(count);
+    const count = settings.sounds, { words, letters, friends } = makeRound(count);
     backdrop(layer, look.bg, { ky: 1.53 });
     chrome(layer, { line: look.line });
     const wide = count === 4 ? 244 : 300, gap = count === 4 ? 266 : 354;
@@ -36,10 +38,11 @@ export function start(root) {
       const card = seat(el('g', {}, layer), (t) => (t ? [372, 500 + (i - (count - 1) / 2) * pitch] : [x, 0]));
       either(card, `<rect x="${-half}" y="126" width="${wide}" height="456" rx="34" fill="${look.edge}"/><rect x="${-half}" y="118" width="${wide}" height="456" rx="34" fill="#fbf7ea"/><rect x="${24 - half}" y="142" width="${wide - 48}" height="232" rx="24" fill="#e6ebe0"/>`,
         `<rect x="-332" y="${8 - tallH / 2}" width="664" height="${tallH}" rx="34" fill="${look.edge}"/><rect x="-332" y="${-tallH / 2}" width="664" height="${tallH}" rx="34" fill="#fbf7ea"/><rect x="-312" y="${20 - tallH / 2}" width="250" height="${tallH - 40}" rx="24" fill="#e6ebe0"/>`);
-      const art = put(card, ART.learn.words[word] ?? ART.learn.longWords[word]), fit = fitted(art);
+      const friend = friends.find((f) => f.word === word), name = friend ? nameOf(friend.pal) : [word];
+      const art = put(card, friend?.art ?? ART.learn.words[word] ?? ART.learn.longWords[word]), fit = fitted(art);
       seat(art, (t) => (t ? fit([-187, 0, artK], 250, tallH - 40) : fit([0, 258, count === 4 ? 1.75 : 2.1], wide - 48, 232)));
       card.dataset.word = word;
-      onTap(card, () => { wiggle(art, 3); say(word); });
+      onTap(card, () => { wiggle(art, 3); say(...name); });
       const step = word.length === 3 ? 74 : count === 4 ? 100 : 122, k = word.length === 3 ? 0.62 : count === 4 ? 0.78 : 0.86;
       const mine = [...word].map((syllable, j) => {
         const mid = j - (word.length - 1) / 2, sx = mid * step, tallStep = word.length === 3 ? 122 : 170;
@@ -48,9 +51,15 @@ export function start(root) {
         const hole = put(card, `<rect x="-52" y="-58" width="104" height="116" rx="28" fill="none" stroke="${look.slot}" stroke-width="5" stroke-dasharray="2 12" stroke-linecap="round"/>`);
         seat(hole, spot).dataset.hole = initial(syllable);
         const mark = seat(put(card, '<circle r="7" fill="none" stroke="#b9c0b4" stroke-width="3"/>'), under);
-        return { syllable, want: initial(syllable), card, hole, mark, spot, under, full: false, reach: (t) => (t ? tallStep : step) / 2 + 14 };
+        return { syllable, told: !friend ? [syllable] : friend.pal.parts ? [`own:${friend.pal.i}:parts:${j}`] : [], name, want: initial(syllable), card, hole, mark, spot, under, full: false, reach: (t) => (t ? tallStep : step) / 2 + 14 };
       });
       mine.forEach((s) => { s.word = word; s.mates = mine; });
+      if (friend?.given) { // 이름마다 똑같은 끝 글자는 미리 채워 둔다
+        const s = mine.at(-1);
+        s.full = true; s.hole.remove(); s.mark.remove();
+        seat(letterFriend(card, look.body, s.want, 0, 0, 1), s.spot);
+        text(seat(put(card, ''), s.under), s.syllable, 0, 14, 40);
+      }
       slots.push(...mine);
     });
 
@@ -66,7 +75,7 @@ export function start(root) {
       const at = local(s.card, p), n = letterFriend(s.card, look.body, ch, at.x, at.y, 0.8);
       s.hole.remove(); s.mark.remove();
       const whole = s.mates.every((q) => q.full), last = slots.every((q) => q.full);
-      sound.good(); say(s.syllable, ...(whole ? [s.word] : []));
+      sound.good(); say(...s.told, ...(whole ? s.name : []));
       text(seat(put(s.card, ''), s.under), s.syllable, 0, 14, 40);
       await slide(n, 220, s.spot);
       if (whole) seat(put(s.card, `<circle r="24" fill="#7f9f7f"/>${line('M-11 0l8 8l15 -17', '#fffaf0', 6)}`), (t) => (t ? [304, 28 - tallH / 2] : [wide / 2 - 28, 146]));
