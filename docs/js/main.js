@@ -17,6 +17,7 @@ import * as fishing from './games/fishing.js';
 import * as dig from './games/dig.js';
 import * as tangram from './games/tangram.js';
 import * as dex from './dex.js';
+import { hasBook, loadBook } from './book.js';
 
 const SCENES = { home: pages.home, sleep: pages.sleep, end: pages.end, friends: friends.start, maze: maze.start, mirror: mirror.start, cards: cards.start, hidden: hidden.start, draw: draw.start, market: market.start, blend: blend.start, sounds: sounds.start, trace: trace.start, fishing: fishing.start, dig: dig.start, tangram: tangram.start, dex: dex.start };
 const GRACE = 180; // 시간이 다 돼도 하던 판은 이만큼(초) 마저 할 수 있다
@@ -74,6 +75,7 @@ if (dex.hasPack()) {
   await Promise.race([loaded, new Promise((go) => setTimeout(go, 1500))]);
   if (!dex.dexPack()) loaded.then(() => { if (dex.dexPack() && now === 'home' && document.getElementById('adult').hidden) app.go('home'); });
 }
+if (hasBook()) loadBook().catch(() => {}); // 그림책은 그림 그리기에서만 쓰므로 기다리지 않는다
 app.go('home');
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   const updating = Boolean(navigator.serviceWorker.controller);
