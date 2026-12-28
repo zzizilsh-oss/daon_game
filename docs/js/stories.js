@@ -4,6 +4,7 @@ import { THINGS, card } from './boards.js';
 import { put, el, move, glide, wiggle, wait, fade, tween, shuffle, pick, line, text, everyFrame, view, W, H } from './core.js';
 import { josa } from './korean.js';
 import { letterFriend } from './trays.js';
+import { buddy, into } from './blocks.js';
 
 /** 천천히 내리는 비나 눈 */
 export function weather(layer, kind, count = 26, sky = { W, H }) {
@@ -288,6 +289,18 @@ export const stories = {
         await Promise.all([glide(lid, 34, -92, 0.9, 520, 50).then(() => fade(lid, 1, 0, 250)), glide(inside, 4, 20, 0.8, 620)]);
         await hop(inside, 3);
       }],
+    ];
+  },
+  numbers: (look) => (layer) => {
+    put(layer, ART.learn.numbers.looks[look].bg);
+    const stand = (n, x) => { const g = buddy(layer, n); return move(g, ...into(g, x, 430, 220, 280)); };
+    const a = stand(3, -160), b = stand(4, 1290), at = (g, x) => glide(g, g.pos.x + x, g.pos.y, g.pos.k, 1700);
+    const cube = (i, c) => { const g = put(layer, `<rect x="-29" y="-29" width="58" height="58" rx="13" fill="${c}"/>`, 356 + i * 70 + (i > 2 ? 20 : 0), 590, 0); text(g, i + 1, 0, 13, 38, '#fbf7ea').setAttribute('opacity', 0); return g; };
+    const cubes = Array.from({ length: 7 }, (_, i) => cube(i, i < 3 ? '#d9b27a' : '#8fa9b8'));
+    return [
+      ['블록 친구들이 놀러 왔어.\n둘이 만나면 모두 몇 개일까?', () => Promise.all([at(a, 560), at(b, -540)])],
+      ['블록을 하나씩 눌러서\n하나, 둘, 셋 세어 보자.', async () => { for (const n of cubes) { await glide(n, n.pos.x, 590, 1, 160); n.lastChild.setAttribute('opacity', 1); await wait(n, 230); } }],
+      ['친구가 집에 가면\n남은 블록만 세면 돼.', () => Promise.all([at(b, 700), ...cubes.slice(3).map((n) => fade(n, 1, 0, 1200))])],
     ];
   },
   tangram: (tale) => (layer) => {

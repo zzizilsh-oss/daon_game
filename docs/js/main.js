@@ -16,10 +16,11 @@ import * as trace from './games/trace.js';
 import * as fishing from './games/fishing.js';
 import * as dig from './games/dig.js';
 import * as tangram from './games/tangram.js';
+import * as numbers from './games/numbers.js';
 import * as dex from './dex.js';
-import { hasBook, loadBook } from './book.js';
+import { PARTS } from './source.js';
 
-const SCENES = { home: pages.home, sleep: pages.sleep, end: pages.end, friends: friends.start, maze: maze.start, mirror: mirror.start, cards: cards.start, hidden: hidden.start, draw: draw.start, market: market.start, blend: blend.start, sounds: sounds.start, trace: trace.start, fishing: fishing.start, dig: dig.start, tangram: tangram.start, dex: dex.start };
+const SCENES = { home: pages.home, sleep: pages.sleep, end: pages.end, friends: friends.start, maze: maze.start, mirror: mirror.start, cards: cards.start, hidden: hidden.start, draw: draw.start, market: market.start, blend: blend.start, sounds: sounds.start, trace: trace.start, fishing: fishing.start, dig: dig.start, tangram: tangram.start, numbers: numbers.start, dex: dex.start };
 const GRACE = 180; // 시간이 다 돼도 하던 판은 이만큼(초) 마저 할 수 있다
 const isGame = (n) => !['home', 'sleep', 'end'].includes(n);
 let now = null, root = null, warned = false;
@@ -69,13 +70,14 @@ document.addEventListener('focusout', () => setTimeout(turned, 300));
 for (const t of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(t, (e) => e.preventDefault());
 
 turnScreen();
-// 도감을 넣어 둔 기기에서만 첫 화면을 잠깐 기다린다. 오래 걸리면 먼저 열고, 다 읽은 뒤에 칸을 더한다
-if (dex.hasPack()) {
-  const loaded = dex.loadPack().catch(() => {});
+// 소스파일을 넣어 둔 기기에서만 첫 화면을 잠깐 기다린다. 오래 걸리면 먼저 열고, 다 읽은 뒤에 첫 화면을 다시 그린다
+const packs = PARTS.filter((p) => p.has());
+if (packs.length) {
+  let ready = false;
+  const loaded = Promise.all(packs.map((p) => p.load().catch(() => {}))).then(() => { ready = true; });
   await Promise.race([loaded, new Promise((go) => setTimeout(go, 1500))]);
-  if (!dex.dexPack()) loaded.then(() => { if (dex.dexPack() && now === 'home' && document.getElementById('adult').hidden) app.go('home'); });
+  if (!ready) loaded.then(() => { if (now === 'home' && document.getElementById('adult').hidden) app.go('home'); });
 }
-if (hasBook()) loadBook().catch(() => {}); // 그림책은 그림 그리기에서만 쓰므로 기다리지 않는다
 app.go('home');
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   const updating = Boolean(navigator.serviceWorker.controller);

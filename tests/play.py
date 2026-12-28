@@ -241,8 +241,17 @@ def tangram(pg):
         drag(pg, ask(pg, spot), to); pg.wait_for_timeout(60)
 
 
-PLAY = dict(friends=friends, maze=maze, mirror=mirror, cards=cards, hidden=hidden, draw=draw, market=market, blend=blend, sounds=sounds, trace=trace, fishing=fishing, dig=dig, tangram=tangram)
-ROUNDS = dict(friends=3, maze=3, mirror=3, cards=2, hidden=1, draw=2, market=3, blend=4, sounds=3, trace=3, fishing=3, dig=3, tangram=3)
+def numbers(pg):
+    """블록을 모두 세고 맞는 친구를 고른다"""
+    q = ask(pg, "return L.sum")
+    if q['op'] == '-': until(pg, '() => {' + LAYER + "return L.querySelectorAll('[data-gone]').length === %d}" % q['b'])
+    for x, y in ask(pg, "return [...L.querySelectorAll('[data-block]')].map(at)"): tap(pg, x, y)
+    assert ask(pg, "return Math.max(0, ...[...L.querySelectorAll('[data-counted]')].map(n => Number(n.dataset.counted)))") == q['answer']
+    tap(pg, *ask(pg, f"return at(L.querySelector('[data-pick=\"{q['answer']}\"]'))"))
+
+
+PLAY = dict(friends=friends, maze=maze, mirror=mirror, cards=cards, hidden=hidden, draw=draw, market=market, blend=blend, sounds=sounds, trace=trace, fishing=fishing, dig=dig, tangram=tangram, numbers=numbers)
+ROUNDS = dict(friends=3, maze=3, mirror=3, cards=2, hidden=1, draw=2, market=3, blend=4, sounds=3, trace=3, fishing=3, dig=3, tangram=3, numbers=4)
 
 
 def solve_quiz(pg):

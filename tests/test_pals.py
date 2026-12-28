@@ -89,8 +89,8 @@ def test_a_name_is_read_by_its_own_voice(page):
 
 @pytest.mark.parametrize('change', [dict(cut='https://example.com/a.webp'), dict(line=None), dict(edge=[0.1] * 59), dict(edge=['0"/><script>'] * 80), dict(ratio=0), dict(parts=['x', 'y', 'z']), dict(parts=[])])
 def test_a_wrong_part_is_refused(page, change):
-    put_in(page, pals_file(**change)); until(page, "document.querySelector('.dexbar span').textContent === '도감 파일이 아니에요'")
-    page.click('#adult .close'); assert page.locator('[data-game]').count() == 13
+    put_in(page, pals_file(**change)); until(page, "!['', '소스파일', '넣는 중이에요'].includes(document.querySelector('.dexbar span').textContent)")
+    page.click('#adult .close'); assert page.locator('[data-game]').count() == 14
 
 
 def test_a_kept_drawing_of_a_guest(page):

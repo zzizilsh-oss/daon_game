@@ -6,6 +6,7 @@ import { SAY, order as request } from '../lines.js';
 import { invite, portrait } from '../pals.js';
 import { stories } from '../stories.js';
 import { COUNT } from '../korean.js';
+import { numberGuests } from '../blocks.js';
 
 /** 손님 셋의 주문. 여러 가지를 조금씩: 한 물건은 다섯 개까지, 바구니 전체는 cap개까지. 네 가지일 때도 첫 손님은 10개 이하로 몸을 푼다. */
 export function makeOrders(cap) {
@@ -38,16 +39,20 @@ const SHIFT = [-335, 262]; // 세로에서는 가게가 화면 가운데로 내�
 export function start(root) {
   const name = nextTheme('market', ART.learn.shops), shop = ART.learn.shops[name];
   const { goods } = ART.learn;
-  const guests = invite('market', 3); // 도감 친구들은 몸이 넓어 세로에서 조금 안쪽에 선다
-  const queue = guests?.map((a) => [portrait(a, 138, 150, true)]) ?? shuffle(Object.values(ART.homes[shop.cast].cast)).slice(0, 3);
+  // 어른이 넣은 그림이 있으면 그 친구들이 손님으로 온다. 도감과 친구들 자료의 친구(두 자료가 다 있으면 번갈아) 둘과 숫자 친구 하나가 섞이고, 모자라면 동물이 함께 온다
+  const numbers = shuffle(numberGuests(3)), pals = (invite('market', 3) ?? []).map((a) => [portrait(a, 138, 150, true)]);
+  const guests = numbers.length && pals.length ? [numbers[0], ...pals.slice(0, 2)] : [...numbers, ...pals];
+  const queue = shuffle([...guests, ...shuffle(Object.values(ART.homes[shop.cast].cast))].slice(0, 3));
   const cap = settings.market, orders = makeOrders(cap);
   playRounds(root, 3, (layer, round) => new Promise((done) => {
     either(layer, shop.bg, `<rect width="744" height="1133" fill="${shop.floor}"/><g transform="translate(${SHIFT})">${shop.bg}</g><rect width="744" height="372" fill="${shop.outside}"/><path d="M0 372H744" stroke="#a08163" stroke-width="10"/>`);
     chrome(layer, { panel: '#e4ebe2', line: '#97b09c', sun: '#d9a85c' });
     const visitors = queue.slice(round).map((who, i) => {
-      const n = put(layer, who[0]), tall = -n.getBBox().y; // 귀나 뿔이 긴 친구도 말풍선에 닿지 않게 키를 맞춘다
+      const n = put(layer, who[0]), size = n.getBBox(), tall = -size.y; // 귀나 뿔이 긴 친구도 말풍선에 닿지 않게 키를 맞춘다
       const k = Math.min([1.1, 0.92, 0.8][i], 128 / tall);
-      return seat(n, (t) => (t ? guests ? [[218, 122, 54][i], 366, k * [1.15, 1.05, 1][i]] : [[190, 84, 10][i], 366, k * 1.15] : [[268, 150, 62][i], 524, k]));
+      // 넣은 그림은 옆으로 넓은 모습도 있어, 서로 겹치거나 화면 밖으로 나가지 않게 너비도 맞춘다
+      if (guests.length) return seat(n, (t) => (t ? [[194, 88, 30][i], 366, Math.min(k * 1.4, [130, 74, 46][i] / size.width)] : [[268, 150, 56][i], 524, Math.min(k, [120, 100, 80][i] / size.width)]));
+      return seat(n, (t) => (t ? [[190, 84, 10][i], 366, k * 1.15] : [[268, 150, 62][i], 524, k]));
     }).reverse();
     const customer = visitors.at(-1);
     const wants = shuffle(shop.goods), kinds = orders[round].length;

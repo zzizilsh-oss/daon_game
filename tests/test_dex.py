@@ -33,7 +33,7 @@ def name(page): return page.inner_text('#dex h2')
 
 @pytest.mark.parametrize('side', ['wide', 'tall'])
 def test_put_in_browse_and_take_out(page, side):
-    assert page.locator('[data-game]').count() == 13  # 넣기 전에는 아이에게 보이지 않는다
+    assert page.locator('[data-game]').count() == 14  # 넣기 전에는 아이에게 보이지 않는다
     if side == 'tall': turn(page)
     install(page)
     x, y = page.evaluate("(() => { const r = document.querySelector('[data-game=dex]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()")
@@ -48,11 +48,11 @@ def test_put_in_browse_and_take_out(page, side):
     turn(page); assert name(page) == '네모9'; turn(page)
     page.click('#dex .all'); assert page.locator('#dex .card').count() == 5
     tap(page, 62, 62); until(page, "document.getElementById('stage').dataset.scene === 'home'"); assert page.is_hidden('#dex')
-    page.reload(); until(page, 'Boolean(window.testing)'); assert page.locator('[data-game]').count() == 14  # 다시 열어도 남는다
+    page.reload(); until(page, 'Boolean(window.testing)'); assert page.locator('[data-game]').count() == 15  # 다시 열어도 남는다
     tap(page, 681 if tall(page) else 1070, 62); page.wait_for_selector('.quiz'); solve_quiz(page)
     page.click('.drop'); page.click('.drop'); until(page, "document.querySelector('.drop').hidden")
-    page.click('#adult .close'); until(page, "document.querySelectorAll('[data-game]').length === 13")
-    page.reload(); until(page, 'Boolean(window.testing)'); assert page.locator('[data-game]').count() == 13
+    page.click('#adult .close'); until(page, "document.querySelectorAll('[data-game]').length === 14")
+    page.reload(); until(page, 'Boolean(window.testing)'); assert page.locator('[data-game]').count() == 14
 
 
 def test_everything_fits_on_the_screen(page):
@@ -73,8 +73,8 @@ def test_a_wrong_file_changes_nothing(page, bad):
     if bad == 'remote': data['items'][1]['picture'] = 'https://example.com/a.jpg'
     if bad == 'group': data['items'][1]['group'] = 'x'
     put_in(page, data if bad in ('script', 'remote', 'group') else bad)
-    until(page, "document.querySelector('.dexbar span').textContent === '도감 파일이 아니에요'")
-    page.click('#adult .close'); assert page.locator('[data-game]').count() == 13
+    until(page, "document.querySelector('.dexbar span').textContent === '" + {'script': '그림이 잘못됐어요', 'remote': '그림이 잘못됐어요', 'group': '그림이 잘못됐어요'}.get(bad, '소스파일이 아니에요') + "'")
+    page.click('#adult .close'); assert page.locator('[data-game]').count() == 14
 
 
 def test_names_are_text_not_markup(page):

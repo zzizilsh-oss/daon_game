@@ -27,9 +27,9 @@ html, body {
 #adult .close { position: absolute; right: 40px; top: 26px; width: 60px; height: 60px; border-radius: 50%; background: #cdd8ca; font-size: 30px; }
 .panel { position: absolute; background: #f6f3ea; border-radius: 26px; }
 .rows { left: 48px; top: 246px; width: 1037px; padding: 6px 24px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 36px; }
-.row { display: flex; align-items: center; height: 60px; gap: 12px; }
+.row { display: flex; align-items: center; height: 52px; gap: 12px; }
 .row:nth-child(n+3) { border-top: 2px solid #e2ddcd; }
-.row svg { width: 48px; height: 48px; flex: none; }
+.row svg { width: 44px; height: 44px; flex: none; }
 .row b { font-weight: 400; font-size: 25px; flex: 1; word-break: keep-all; }
 .row small { display: block; font-size: 17px; color: #5a6a61; }
 .seg { display: flex; width: 286px; padding: 3px; border-radius: 25px; background: #e4e2d4; }
@@ -62,13 +62,13 @@ html, body {
 #adult.tall { width: 744px; height: 1133px; }
 #adult.tall h1 { left: 40px; top: 30px; }
 #adult.tall .close { right: 32px; top: 24px; }
-#adult.tall .opt { left: 32px; width: 680px; height: 64px; }
-#adult.tall .o1 { top: 96px; }
-#adult.tall .o2 { top: 167px; }
-#adult.tall .o3 { top: 238px; }
-#adult.tall .o4 { top: 309px; }
-#adult.tall .rows { left: 32px; top: 380px; width: 680px; grid-template-columns: 1fr; padding: 4px 22px; }
-#adult.tall .row { height: 52px; }
+#adult.tall .opt { left: 32px; width: 680px; height: 60px; }
+#adult.tall .o1 { top: 92px; }
+#adult.tall .o2 { top: 158px; }
+#adult.tall .o3 { top: 224px; }
+#adult.tall .o4 { top: 290px; }
+#adult.tall .rows { left: 32px; top: 356px; width: 680px; grid-template-columns: 1fr; padding: 4px 22px; }
+#adult.tall .row { height: 46px; }
 #adult.tall .row:nth-child(n+2) { border-top: 2px solid #e2ddcd; }
 #adult.tall .seg { width: 380px; padding: 1px 3px; }
 #adult.tall .note { left: 40px; right: 36px; top: 1070px; bottom: auto; font-size: 17px; line-height: 1.4; }
@@ -126,8 +126,7 @@ html, body {
 .dexbar .switch::after { width: 30px; height: 30px; }
 .dexbar .switch[aria-checked=true]::after { left: 31px; }
 #adult .dexbar button { height: 46px; padding: 0 16px; border-radius: 23px; background: #dfe6d6; font-size: 21px; white-space: nowrap; }
-/* 가로는 표의 빈 마지막 칸에, 세로는 표 아래에 놓는다 */
-.panel.dexbar { left: 584px; top: 612px; width: 477px; padding: 0 0 0 6px; background: none; }
-#adult.tall .panel.dexbar { left: 32px; top: 1017px; width: 680px; height: 50px; padding: 0 12px 0 24px; background: #f6f3ea; }
-#adult.tall .row { height: 48px; }
-#adult.tall .row svg { width: 44px; height: 44px; }
+/* 게임 표 바로 아래에 놓는다 */
+.panel.dexbar { left: 48px; top: 628px; width: 1037px; height: 50px; }
+#adult.tall .panel.dexbar { left: 32px; top: 1014px; width: 680px; }
+#adult.tall .dexbar span { white-space: normal; max-height: 48px; font-size: 16px; line-height: 16px; }

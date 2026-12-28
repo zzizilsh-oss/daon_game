@@ -47,8 +47,9 @@ def test_market_shows_how_many_with_pictures(page):
                 assert all(a >= edge[0] and b >= edge[1] and c <= edge[2] and d <= edge[3] for a, b, c, d in goods)
 
 def test_nothing_asks_for_addition(page):
+    """더하기와 빼기는 숫자 친구에만 있다"""
     r = page.evaluate("""async () => { const out = []; for (const g of ['friends', 'maze', 'mirror', 'cards', 'hidden', 'draw', 'market', 'blend', 'sounds', 'trace', 'train', 'fishing', 'dig', 'tangram']) { const s = await (await fetch(`js/games/${g}.js`)).text(); if (/adding|numberTray|makeSums/.test(s)) out.push(g); }
-      const m = await import('./js/lines.js'), c = await import('./js/core.js'), l = m.everyLine(c.el('g', {}, c.stage)); return [out, [...l.story, ...l.clear].filter((s) => /더하기|모두 몇/.test(s))]; }""")
+      const m = await import('./js/lines.js'), c = await import('./js/core.js'), l = m.everyLine(c.el('g', {}, c.stage)); return [out, [...l.story, ...l.clear].filter((s) => /더하기|모두 몇/.test(s) && s !== '모두 몇 개일까?' && !s.includes('둘이 만나면 모두'))]; }""")
     assert r == [[], []]
 
 def test_wrong_letter_goes_home_and_right_letter_stays_available(page):
