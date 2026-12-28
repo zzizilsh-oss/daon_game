@@ -93,8 +93,8 @@ function dots(layer, sky, finish, guest) {
   const tell = caption(layer);
   let reached = -1, spoke = 0, over = false;
   // 넣은 그림이 있으면 다음에 이을 숫자의 친구가 구석에서 알려 준다. 점 옆은 좁아서 숫자를 그대로 둔다
-  const guest = seat(el('g', {}, layer), (t) => (t ? [660, 955] : [1035, 610]));
-  const invite = (n) => { guest.replaceChildren(); if (looksOf(n).length) { const g = el('g', {}, guest), small = numeral(g, n, [150, 180]); adapt(small, (t) => move(small, 0, 0, t ? 0.55 : 1)); wiggle(guest, 4); } };
+  const helper = seat(el('g', {}, layer), (t) => (t ? [660, 955] : [1035, 610]));
+  const invite = (n) => { helper.replaceChildren(); if (looksOf(n).length) { const g = el('g', {}, helper), small = numeral(g, n, [150, 180]); adapt(small, (t) => move(small, 0, 0, t ? 0.55 : 1)); wiggle(helper, 4); } };
   const point = (i) => { const j = i < count ? stops[i] : 0; move(ring, pts[j].x, pts[j].y); };
   const reach = (i) => {
     reached = i;
@@ -112,7 +112,7 @@ function dots(layer, sky, finish, guest) {
     if (walk.done && !over) { over = true; end(); }
   });
   const end = async () => {
-    ring.remove(); guest.remove(); sound.good();
+    ring.remove(); helper.remove(); sound.good();
     const pic = put(board, art, ...at); board.insertBefore(pic, lines[0].parentNode); pic.setAttribute('pointer-events', 'none');
     labels.forEach((l) => fade(l, 1, 0, 400)); guide.remove();
     await fade(pic, 0, 1, 900);
