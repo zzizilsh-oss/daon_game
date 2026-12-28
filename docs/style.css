@@ -119,10 +119,15 @@ html, body {
 #dex.tall .next { right: 44px; }
 .dexbar { height: 60px; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 24px; font-size: 24px; }
 .dexbar span { flex: 1; white-space: nowrap; overflow: hidden; }
-.dexbar [hidden] { display: none; }
+.dexbar [hidden], .dexbar .join[hidden] { display: none; }
+.dexbar .join { display: flex; align-items: center; gap: 8px; font-size: 21px; white-space: nowrap; }
+#adult .dexbar .switch { width: 66px; height: 40px; padding: 0; background: #c9c8ba; }
+#adult .dexbar .switch[aria-checked=true] { background: #5f7f6c; }
+.dexbar .switch::after { width: 30px; height: 30px; }
+.dexbar .switch[aria-checked=true]::after { left: 31px; }
 #adult .dexbar button { height: 46px; padding: 0 16px; border-radius: 23px; background: #dfe6d6; font-size: 21px; white-space: nowrap; }
 /* 가로는 표의 빈 마지막 칸에, 세로는 표 아래에 놓는다 */
-.panel.dexbar { left: 584px; top: 612px; width: 477px; background: none; }
-#adult.tall .panel.dexbar { left: 32px; top: 1017px; width: 680px; height: 50px; background: #f6f3ea; }
+.panel.dexbar { left: 584px; top: 612px; width: 477px; padding: 0 0 0 6px; background: none; }
+#adult.tall .panel.dexbar { left: 32px; top: 1017px; width: 680px; height: 50px; padding: 0 12px 0 24px; background: #f6f3ea; }
 #adult.tall .row { height: 48px; }
 #adult.tall .row svg { width: 44px; height: 44px; }

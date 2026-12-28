@@ -4,6 +4,7 @@ import { ART } from '../art.js';
 import { put, el, fade, wiggle, wait, touchable, onTap, everyFrame, settings, session, sketch, sound, say, line, text, nextTheme, backdrop, seat, settle, adapt, either, local, view, stage, shuffle } from '../core.js';
 import { chrome, playRounds, caption, chooser } from '../ui.js';
 import { SAY, copyStart, copyDone, paintStart, paintDone } from '../lines.js';
+import { palDrawings, nameOf } from '../pals.js';
 import { stories, weather } from '../stories.js';
 import { bookPack, bookPage, bookLines, bookWhole, tellBook, fitBook, pickPage } from '../book.js';
 
@@ -192,7 +193,10 @@ function live(n, u, shape) {
 const underlay = (strokes, more) => [...new Set(strokes.map((s) => s.w))].map((w) => line(strokes.filter((s) => s.w === w).map((s) => smooth(s.pts)).join(''), CUT, w + more)).join('');
 
 export async function start(root) {
-  const { crayons, doodle, models, places, scenes, kinds } = ART.draw;
+  const { crayons, doodle, places } = ART.draw, guests = palDrawings(ART.draw.scenes);
+  const models = { ...ART.draw.models, ...guests?.models }, scenes = { ...ART.draw.scenes, ...guests?.scenes }, kinds = { ...ART.draw.kinds, ...(guests && { pal: { copy: guests.names, paint: guests.names } }) };
+  /** 화면에 적는 이름과 들려주는 말. 도감 친구는 이름을 따로 들려주고 말에서는 '친구'라고 한다 */
+  const label = (name) => name.replace(/^pal:/, ''), tellOf = (make, name, ...more) => { const pal = models[name]?.pal; return pal ? [...nameOf(pal), make('친구', ...more)] : [make(name, ...more)]; };
   const sheet = (inner) => `<rect x="-126" y="-115" width="252" height="230" rx="28" fill="${PAPER}"/>${inner}`;
   const fox = models['여우'].art, faint = fox.replace(/fill="#[0-9a-f]{6}"/g, `fill="${PAPER}" stroke="#a99f8d" stroke-width="2.4" stroke-dasharray=".1 5" stroke-linecap="round"`);
   const beach = (() => { const id = 'mini'; return `<clipPath id="${id}"><rect width="897" height="496" rx="60"/></clipPath><g transform="translate(-112 -62) scale(.25)" clip-path="url(#${id})">${scenes['바다'].map(({ move: how, wide: [x, y, k, art] }, i) => `<g transform="translate(${x} ${y}) scale(${k})">${(!i || how === 'hero' || how === 'spin' || how === 'sail' ? art : art.replace(/fill="#(?!33413f)[0-9a-f]{6}"/g, `fill="${PAPER}" stroke="${INKED}" stroke-width="${n1(5 / k)}"`))}</g>`).join('')}</g>`; })();
@@ -210,7 +214,7 @@ export async function start(root) {
   const cover = mode === 'paint' && bookPack()?.items[0], [cx, cy, ck] = cover ? fitBook(cover, [-105, -100, 210, 200]) : [], bookTile = cover ? [['book', bookPack().title, sheet(`<g transform="translate(${cx} ${cy}) scale(${ck})">${bookWhole(cover)}</g>`)]] : [];
   const kind = mode === 'free' ? '' : again ? again.book ? 'book' : Object.keys(kinds).find((q) => kinds[q][mode].includes(again.name)) : await chooser(root, SAY.which, [
     ['dino', '공룡', face(models['아기 공룡'].art, 6, 98, 0.92)], ['number', '숫자', face(models['숫자 이'].art, 0, 104, 0.84)],
-    ['letter', '글자', face(models['기역'].art, -6, 104, 0.9)], ['animal', mode === 'copy' ? '동물' : '동물과 마을', face(models['곰'].art, 0, 92, 1.45)], ...bookTile], 36);
+    ['letter', '글자', face(models['기역'].art, -6, 104, 0.9)], ['animal', mode === 'copy' ? '동물' : '동물과 마을', face(models['곰'].art, 0, 92, 1.45)], ...(guests ? [['pal', '도감 친구', face(guests.face, 0, 98, 1.45)]] : []), ...bookTile], 36);
   const some = (all) => Object.fromEntries(kinds[kind][mode].map((n) => [n, all[n]]));
   playRounds(root, 2, (layer, round) => new Promise(async (finish) => { const old = round ? null : again; page(layer, mode, finish, old, kind === 'book' ? (old ? bookPage(old.name) : await pickPage(layer)) : null); }), again ? null : stories.draw(mode));
 
@@ -248,6 +252,7 @@ export async function start(root) {
       [model.x, model.y, model.k] = into(46, 30, w - 92, h - 60); model.box = b;
       model.guide = put(under, model.art, model.x, model.y, model.k);
       if (settings.draw) dotted(model.guide, model.k, settings.draw); else model.guide.replaceChildren();
+      for (const n of model.guide.querySelectorAll('image')) { n.setAttribute('href', models[name].guide); n.setAttribute('opacity', settings.draw === 2 ? 0.5 : 0.28); }
     } else if (mode === 'paint') {
       name = old?.name ?? nextTheme(`draw-scene-${kind}`, some(scenes));
       parts = scenery(under, scenes[name], born);
@@ -258,7 +263,7 @@ export async function start(root) {
 
     // 색칠할 때 보고 고를 완성 그림. 작은 카드를 누르면 크게 펼치고, 아무 데나 누르면 접는다
     if (mode === 'paint' && !spread) {
-      const paint = book ? (to) => { const q = put(to, `<rect width="${w}" height="${h}" rx="26" fill="#fff"/>`); put(q, bookWhole(book), ...spot); return q; } : (to) => { const id = `peek${++clips}`, q = put(to, `<clipPath id="${id}"><rect width="${w}" height="${h}" rx="26"/></clipPath>`), body = el('g', { 'clip-path': `url(#${id})` }, q); for (const { [born ? 'tall' : 'wide']: [x, y, k, art] } of scenes[name]) inkUp(put(body, art, x, y, k), n1(4.6 / k)); return q; };
+      const paint = book ? (to) => { const q = put(to, `<rect width="${w}" height="${h}" rx="26" fill="#fff"/>`); put(q, bookWhole(book), ...spot); return q; } : (to) => { const id = `peek${++clips}`, q = put(to, `<clipPath id="${id}"><rect width="${w}" height="${h}" rx="26"/></clipPath>`), body = el('g', { 'clip-path': `url(#${id})` }, q); for (const { full, [born ? 'tall' : 'wide']: [x, y, k, art] } of scenes[name]) inkUp(put(body, full ?? art, x, y, k), n1(4.6 / k)); return q; };
       const card = seat(el('g', {}, desk), (t) => (t ? [516, 866] : [1074, 398]));
       card.dataset.role = 'peek';
       const [cw, ch] = born ? [82, 83] : [104, 57.5];
@@ -347,7 +352,7 @@ export async function start(root) {
     touchable(pad, { pad: true, enabled: () => !over, start: (p, from) => { down(from); }, move: go, end: () => { if (begun) up(); }, tap: (p) => { down(p); up(); } });
     show(); chrome(layer, { line: look.line, plain: true, panel: '#e4ebe2' });
     if (book && !old) tellBook(book, 'start');
-    else say(old ? SAY.again : { free: SAY.free, copy: copyStart(name), paint: paintStart(name) }[mode]);
+    else say(...(old ? [SAY.again] : mode === 'free' ? [SAY.free] : tellOf(copy ? copyStart : paintStart, name)));
     layer.sheet = () => ({ ...board.pos, w, h, strokes: strokes.length });
     const clock = setInterval(() => {
       if (!layer.isConnected || over) return clearInterval(clock);
@@ -360,7 +365,7 @@ export async function start(root) {
       if (begun) up();
       over = true; sketch.clear(); sound.good();
       const world = el('g', { opacity: 0 }, layer);
-      const hello = { free: SAY.awake, copy: copyDone(name, model?.place), paint: paintDone(name) }[mode];
+      const hello = { free: SAY.awake, copy: copyDone(label(name), model?.place), paint: paintDone(label(name)) }[mode];
       if (book || mode !== 'paint') {
         if (book) comeOut(world); else if (copy) comeAlive(world); else dance(world);
         await fade(world, 0, 1, 700);
@@ -374,7 +379,7 @@ export async function start(root) {
         parts.forEach(({ inner, how, k, i }) => { if (how) live(inner, 1 / k, (t) => MOVES[how](t, Math.min(1, t / 1.5), i, 1 / k, w)); });
       }
       const tell = caption(world); tell(hello);
-      if (book) tellBook(book, 'done'); else say(hello);
+      if (book) tellBook(book, 'done'); else say(...(mode === 'free' ? [hello] : tellOf(copy ? copyDone : paintDone, name, model?.place)));
       chrome(world, { line: look.line, plain: true, ...(mode === 'paint' && !book ? { panel: '#e4ebe2' } : {}) });
       const skip = new Promise((next) => {
         const b = seat(put(world, `<circle r="54" fill="transparent"/><circle cy="5" r="44" fill="#4a6656"/><circle r="44" fill="#5f7f6c"/>${line('M-20 2L-6 16L21 -14', '#fbf8ee', 9)}`), (t) => (t ? [662, 948] : [1030, 688]));
@@ -441,6 +446,7 @@ export async function start(root) {
       // 눈을 안 그렸으면 눈만 붙여 준다
       const face = put(body, '', x, y, k), seen = strokes.flatMap((s) => dense(s, 6).map(wide));
       for (const { n, mid: a, r } of shapes) if (n.getAttribute('fill') === DARK && !seen.some((q) => Math.hypot(q[0] - a[0], q[1] - a[1]) < Math.max(9, r * 1.8))) face.append(n);
+      if (help && models[name].inked) put(body, models[name].inked, x, y, k).setAttribute('opacity', 0.7); // 도감 친구는 선 그림도 남겨 누구인지 알아보게 한다
       const s0 = () => spot.pos.k;
       live(fig, 1.5, (t) => {
         const come = Math.min(1, t / 3), far = (1 - come) * 760 / s0();

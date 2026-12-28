@@ -3,6 +3,7 @@ import { ART } from './art.js';
 import { settings, saveSettings, session, rand, setPaused, dropTouch, hush, setMusic, line, view, quest } from './core.js';
 import { app } from './ui.js';
 import { dexPack, keepPack, dropPack } from './dex.js';
+import { hasPals } from './pals.js';
 import { ORDER, card } from './boards.js';
 
 const box = document.getElementById('adult');
@@ -72,7 +73,7 @@ function panel() {
     <div class="panel opt o3"><span>이름 부르기</span><input maxlength="10" placeholder="아이 이름" aria-label="아이 이름" autocomplete="off"><button class="switch" role="switch" data-sw="callName" aria-label="이름 부르기"></button></div>
     <div class="panel opt o4"><span>말소리</span><button class="switch" role="switch" data-sw="voice" aria-label="말소리"></button><span>배경음악</span><button class="switch" role="switch" data-sw="music" aria-label="배경음악"></button></div>
     <div class="panel rows">${ROWS.map(([id, label, icon, opts, more]) => `<div class="row">${icon}<b>${label}${more ? `<small>${more()}</small>` : ''}</b><div class="seg" role="group" aria-label="${label}">${opts.map(([v, t]) => `<button data-set="${id}" data-v="${v}">${t}</button>`).join('')}</div></div>`).join('')}</div>
-    <div class="panel dexbar"><span></span><button class="put"></button><button class="drop">빼기</button><input type="file" hidden></div>
+    <div class="panel dexbar"><span></span><label class="join">놀이에도 <button class="switch" role="switch" data-sw="pals" aria-label="도감 친구들이 놀이에도 나오기"></button></label><button class="put"></button><button class="drop">빼기</button><input type="file" hidden></div>
     <p class="note"><span class="off">오프라인 준비를 확인하고 있어요.</span> 이름과 그림은 이 기기에만 저장돼요. 말소리와 숨은그림의 그림은 AI로 만들었어요.</p>`);
   const paint = () => {
     box.querySelectorAll('[data-set]').forEach((b) => b.setAttribute('aria-pressed', settings[b.dataset.set] === Number(b.dataset.v)));
@@ -89,7 +90,7 @@ function panel() {
     const p = dexPack();
     $('.dexbar span').textContent = str ?? (p ? `${p.title} ${p.items.length}` : '내 도감');
     $('.put').textContent = p ? '바꾸기' : '파일 넣기';
-    $('.drop').hidden = !p;
+    $('.drop').hidden = !p; $('.join').hidden = !hasPals();
   };
   const file = $('[type=file]');
   $('.put').onclick = () => file.click();

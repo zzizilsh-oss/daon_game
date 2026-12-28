@@ -3,6 +3,7 @@ import { ART } from '../art.js';
 import { put, el, move, text, fade, wiggle, wait, touchable, onTap, everyFrame, pick, settings, sound, say, line, nextTheme, backdrop, seat, settle, adapt, either, local, view, INK } from '../core.js';
 import { app, chrome, playRounds, caption, chooser } from '../ui.js';
 import { SAY, WAYS, TEENS, dotsStart, dotsMore, dotsDone, forksDone, stroke, glyphDone, teenStart } from '../lines.js';
+import { palPicture, nameOf } from '../pals.js';
 import { stories } from '../stories.js';
 import { josa, sino } from '../korean.js';
 import { train } from './train.js';
@@ -80,8 +81,8 @@ const glow = (layer, ink) => [line('', ink, 24, 'opacity=".22"'), line('', ink, 
 const draw = (lines, pts) => lines.forEach((l) => l.setAttribute('d', pts.length > 1 ? pathOf(pts) : ''));
 
 // ---------- 그림: 점 차례로 잇기 ----------
-function dots(layer, sky, finish) {
-  const name = nextTheme('trace-picture', ART.trace.pictures), { path, at, art } = ART.trace.pictures[name], count = settings.trace;
+function dots(layer, sky, finish, guest) {
+  const name = guest?.name ?? nextTheme('trace-picture', ART.trace.pictures), { path, at, art } = guest ?? ART.trace.pictures[name], count = settings.trace;
   const pts = Array.from({ length: path.length / 2 }, (_, i) => ({ x: path[i * 2], y: path[i * 2 + 1] }));
   pts.push(pts[0]);
   const { stops, marks } = layDots(pts, count);
@@ -112,7 +113,7 @@ function dots(layer, sky, finish) {
     labels.forEach((l) => fade(l, 1, 0, 400)); guide.remove();
     await fade(pic, 0, 1, 900);
     const hello = dotsDone(name, sky);
-    tell(hello); say(hello);
+    tell(hello); say(...(guest ? [...nameOf(guest.pal), dotsDone('친구', sky)] : [hello]));
     await wiggle(pic, 3);
     await wait(layer, 1500);
     finish();
@@ -263,7 +264,9 @@ export async function start(root) {
     const kind = mode === 'number' ? NUMBERS[round] : mode;
     if (kind === 'train') { train(layer, finish); chrome(layer); return; }
     backdrop(layer, sky.bg, { ky: 1.53 });
-    if (kind === 'picture') (settings.trace === 30 ? forks : dots)(layer, sky, finish); else letters(layer, sky, name, kind, finish);
+    if (kind === 'picture' && settings.trace === 30) forks(layer, sky, finish);
+    else if (kind === 'picture') dots(layer, sky, finish, round % 2 ? null : palPicture()); // 도감 친구는 첫째와 셋째 판에 나온다
+    else letters(layer, sky, name, kind, finish);
     chrome(layer, sky.chrome); // 단추가 손가락 받는 판보다 위에 있어야 눌린다
   }), stories.trace(first, mode, settings.trace === 30));
 }

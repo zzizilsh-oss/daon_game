@@ -3,7 +3,8 @@ import { ART } from '../art.js';
 import { put, el, move, wiggle, wait, tween, everyFrame, settings, sound, say, line, nextTheme, touchable, adapt, either, seat, view, rand } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
 import { SAY, mazeStart, mazeDone } from '../lines.js';
-import { stories, CROSSERS } from '../stories.js';
+import { stories, CROSSERS, VISIT } from '../stories.js';
+import { invite, portrait } from '../pals.js';
 
 export const SIZES = { 1: [8, 5], 2: [11, 7], 3: [14, 9] }; // 쉬움, 보통, 어려움의 칸 수
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]], STUCK = 40; // 이만큼(초) 나아가지 못하면 갈 길이 반짝인다
@@ -127,8 +128,11 @@ export function drawMaze(maze, look, m) {
 
 export function start(root) {
   const first = nextTheme('maze', ART.crossing);
+  /** 도감 친구들이 있으면 한 친구가 다른 친구를 만나러 간다 */
+  const pair = () => { const two = invite('maze', 2); return two && { hero: portrait(two[0], 108, 100), goal: portrait(two[1], 112, 104) }; };
+  const opening = pair();
   playRounds(root, 3, (layer, round) => new Promise((finish) => {
-    const name = round ? nextTheme('maze', ART.crossing) : first, theme = ART.crossing[name], look = theme.maze;
+    const name = round ? nextTheme('maze', ART.crossing) : first, visit = round ? pair() : opening, theme = { ...ART.crossing[name], ...visit }, who = visit ? VISIT : CROSSERS[name], look = theme.maze;
     const maze = makeMaze(...SIZES[settings.maze]), walk = walker(maze);
     let map = null, over = false, last = null, near = walk.left().length, since = 0, lit = 0;
     either(layer, theme.bg, theme.tall);
@@ -172,7 +176,7 @@ export function start(root) {
       end: () => walk.drop(),
       tap: () => { wiggle(walk.head === maze.enter ? hero : dot, 12); sound.soft(); },
     });
-    say(mazeStart(CROSSERS[name]));
+    say(mazeStart(who));
 
     /** 지금 자리에서 갈 길 세 칸을 반짝인다. 막다른 길이면 되돌아가는 쪽이 반짝이고, 움직이면 따라 옮겨 간다. */
     function light() {
@@ -198,7 +202,7 @@ export function start(root) {
         move(hero, x, y - 4 * map.k - Math.abs(Math.sin(u * Math.PI)) * 7, size, Math.sin(u * Math.PI) * 5);
       });
       seat(hero, () => [...map.goal, map.k * 1.05]);
-      say(mazeDone(CROSSERS[name]));
+      say(mazeDone(who));
       wiggle(flag, 14); wiggle(goal, 3);
       await wiggle(hero, 8);
       await wait(layer, 1400);
@@ -207,5 +211,5 @@ export function start(root) {
     layer.maze = () => ({ way: walk.left().map((c) => map.at(c)), tip: map.at(walk.tip), head: walk.head, cell: map.s });
     layer.stuck = () => { since = lit - STUCK; }; // 자동 점검에서 오래 막힌 것으로 친다
     chrome(layer, { line: theme.line, sun: theme.done });
-  }), stories.maze(first));
+  }), stories.maze(first, opening));
 }
