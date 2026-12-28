@@ -55,6 +55,8 @@ export function start(root) {
     mark.setAttribute('pointer-events', 'none');
     /** 큰 카드 안에 친구를 놓는다. 누르면 이름을 말한다 */
     const stand = (box, n, spot) => { const g = buddy(box, n); seat(g, (t) => into(g, ...spot(t))); onTap(g, () => { sound.soft(); wiggle(g, 3); say(COUNT[n]); }, () => !over); return g; };
+    /** 친구 옆에 숫자를 크게 적는다. spot은 [가로, 세로, 크기] */
+    const digit = (box, n, spot) => { const label = text(box, n, 0, 0, 60, '#5f7f6c'); label.setAttribute('pointer-events', 'none'); label.dataset.digit = n; adapt(label, (t) => { const [x, y, size] = spot(t); label.setAttribute('x', x); label.setAttribute('y', y); label.setAttribute('font-size', size); }); };
     let over = false, counted = 0;
     const blocks = [];
     const pile = (box, n, color, top) => Array.from({ length: n }, (_, i) => {
@@ -63,21 +65,26 @@ export function start(root) {
     });
     const count = (q) => { // 아무 블록이나 하나씩 누르면 차례로 센다
       if (q.no) { wiggle(q.g, 4); say(COUNT[q.no]); return; }
-      q.no = ++counted; numeral(q.g, q.no, [52, 54], (g) => text(g, q.no, 0, 11, 36, '#fbf7ea')); q.g.dataset.counted = q.no;
+      q.no = ++counted; 
+      if (looksOf(q.no).length) { move(numeral(q.g, q.no, [32, 50]), -11, -1); text(q.g, q.no, 17, 10, 29, '#fbf7ea'); } else text(q.g, q.no, 0, 11, 36, '#fbf7ea');
+      q.g.dataset.counted = q.no;
       sound.soft(); say(COUNT[q.no]); wiggle(q.g, 4);
     };
     const ready = (list) => list.forEach((q) => { blocks.push(q); q.g.dataset.block = ''; onTap(q.g, () => count(q), () => !over); });
     let leaving = null;
     if (plus) {
       [a, b].forEach((n, i) => {
-        stand(boxes[i], n, (t) => (t ? [0, -84, 266, 274] : [0, -62, 330, 186]));
+        stand(boxes[i], n, (t) => (t ? [-30, -84, 168, 274] : [-48, -62, 230, 186]));
+        digit(boxes[i], n, (t) => (t ? [110, -70, 88] : [130, -44, 96]));
         ready(pile(boxes[i], n, i ? '#8fa9b8' : '#d9b27a', (t) => (t ? 96 : 68)));
       });
     } else {
-      stand(boxes[0], a, (t) => (t ? [0, 0, 266, 430] : [0, 0, 330, 300]));
+      stand(boxes[0], a, (t) => (t ? [-44, 0, 196, 430] : [-48, 0, 240, 300]));
+      digit(boxes[0], a, (t) => (t ? [108, -70, 88] : [134, -60, 96]));
       const all = pile(boxes[1], a, '#d9b27a', (t) => (t ? -180 : -122)), stay = all.slice(0, a - b), go = all.slice(a - b);
       ready(stay);
-      const guest = stand(boxes[1], b, (t) => (t ? [50, 128, 170, 200] : [70, 78, 170, 150]));
+      const guest = stand(boxes[1], b, (t) => (t ? [0, 128, 140, 200] : [30, 78, 140, 150]));
+      digit(boxes[1], b, (t) => (t ? [108, 150, 72] : [140, 104, 72]));
       // 떠나는 만큼 블록이 친구를 따라가고, 빈자리만 남는다
       leaving = async () => {
         await wait(layer, 1700);
@@ -95,10 +102,9 @@ export function start(root) {
     const picks = makeChoices(answer).map((n, i) => {
       const g = seat(el('g', {}, layer), (t) => [PICK.x[+t][i], PICK.y[+t]]);
       either(g, card(PICK.w[0], PICK.h[0]), card(PICK.w[1], PICK.h[1]));
-      // 넣은 그림에는 숫자가 함께 있어 친구만 크게 보여 준다. 우리 블록 친구 옆에는 숫자를 적는다
-      const alone = looksOf(n).length > 0, pal = buddy(g, n);
-      seat(pal, (t) => into(pal, ...(alone ? (t ? [0, 0, 186, 270] : [0, 0, 180, 174]) : t ? [0, -38, 180, 196] : [-38, 0, 116, 168])));
-      if (!alone) { const label = text(g, n, 0, 0, 62, '#5f7f6c'); adapt(label, (t) => { label.setAttribute('x', t ? 0 : 64); label.setAttribute('y', t ? 128 : 22); }); }
+      const pal = buddy(g, n);
+      seat(pal, (t) => into(pal, ...(t ? [0, -38, 180, 196] : [-38, 0, 116, 168])));
+      digit(g, n, (t) => (t ? [0, 130, 72] : [62, 25, 72]));
       g.dataset.pick = n;
       onTap(g, () => choose(n, g), () => !over);
       return g;

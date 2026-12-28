@@ -52,8 +52,12 @@ def test_everything_fits_and_can_be_tapped(page, side, own):
         w, h = page.evaluate('[innerWidth, innerHeight]')
         cards = ask(page, "return [...L.querySelectorAll('[data-face]')].map(n=>n.getBoundingClientRect()).filter(r=>r.width).map(r=>[r.left,r.top,r.right,r.bottom])")
         assert len(cards) == 5 and all(l >= 0 and t >= 90 and r <= w and b_ <= h for l, t, r, b_ in cards)
-        for l, t, r, b_ in ask(page, "return [...L.querySelectorAll('[data-block],[data-buddy]')].map(n=>n.getBoundingClientRect()).map(r=>[r.left,r.top,r.right,r.bottom])"):
+        for l, t, r, b_ in ask(page, "return [...L.querySelectorAll('[data-block],[data-buddy],[data-digit]')].map(n=>n.getBoundingClientRect()).map(r=>[r.left,r.top,r.right,r.bottom])"):
             assert any(l >= c[0] - 2 and t >= c[1] - 2 and r <= c[2] + 2 and b_ <= c[3] + 2 for c in cards), (op, a, b)
+        # 더하기와 빼기 표시에 숫자나 친구가 가려지지 않는다
+        x, y = (372, 440) if side == 'tall' else (566.5, 356)
+        for l, t, r, b_ in ask(page, "return [...L.querySelectorAll('[data-buddy],[data-digit]')].map(n=>n.getBoundingClientRect()).map(r=>[r.left,r.top,r.right,r.bottom])"):
+            assert (max(l - x, 0, x - r) ** 2 + max(t - y, 0, y - b_) ** 2) ** .5 >= 34, (op, a, b)
         for bw, bh in ask(page, "return [...L.querySelectorAll('[data-block]')].map(n=>n.getBoundingClientRect()).map(r=>[r.width,r.height])"): assert min(bw, bh) >= 44
         assert ask(page, "return L.querySelectorAll('[data-pick] image').length") == (3 if own else 0)
 
@@ -119,7 +123,7 @@ def test_numerals_are_shown_as_friends(page):
     fast(page, 12); enter(page, 'trace', mode='number'); ready(page); assert ask(page, "return L.querySelectorAll('image').length") == 0
     give(page, pictures(), '네모 숫자 22')
     enter(page, 'numbers'); ready(page); tap(page, *ask(page, "return at(L.querySelector('[data-block]'))")); page.wait_for_timeout(100)
-    assert ask(page, "return [L.querySelectorAll('[data-counted] image').length, L.querySelectorAll('[data-pick] image').length, L.querySelectorAll('[data-pick] text').length]") == [1, 3, 0]
+    assert ask(page, "return [L.querySelectorAll('[data-counted] image').length, L.querySelectorAll('[data-pick] image').length, L.querySelectorAll('[data-pick] [data-digit]').length, L.querySelectorAll('[data-counted] text').length, L.querySelectorAll('[data-digit]').length]") == [1, 3, 3, 1, 5]  # 숫자 친구에서는 친구와 숫자를 함께 보여 준다
     enter(page, 'trace', mode='number')
     for i in range(3):
         ready(page); assert ask(page, "return L.querySelectorAll('[data-numeral] image').length") >= 1
