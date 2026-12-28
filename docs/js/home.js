@@ -4,6 +4,7 @@ import { put, el, move, text, onTap, tween, wait, fade, shuffle, calling, say, s
 import { app, sunTrack, lockButton } from './ui.js';
 import { SAY } from './lines.js';
 import { dexPack } from './dex.js';
+import { lookOf } from './blocks.js';
 
 const drawn = (name, u, x, y) => { const { kinds, colors, base, shapes } = ART.tangram, q = shapes[name]; return q.slots.map(([i, a, b, turn, flip]) => `<polygon transform="translate(${x + a * u} ${y + b * u}) rotate(${turn * 45}) scale(${flip ? -u : u} ${u})" points="${base[kinds[i]].join(' ')}" fill="${colors[i]}" stroke="#fbf7ea" stroke-width=".045" stroke-linejoin="round"/>`).join('') + q.eyes.map(([a, b]) => `<circle cx="${x + a * u}" cy="${y + b * u}" r="${u * 0.1}" fill="#33413f"/>`).join(''); };
 const at = (svg, x, y, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})">${svg}</g>`;
@@ -23,6 +24,7 @@ const GAMES = [
   ['fishing', '바다 낚시', () => { const { seas, cast, hook } = ART.fishing; return seas.coral.wide + at(seas.coral.reef[0], 330, 610, 1.5) + at(seas.coral.reef[4], 790, 616, 1.2) + `<path d="M560 176V330" stroke="#f6f3e8" stroke-width="5"/>` + at(hook, 566, 330, 1.7) + at(cast.tang.art, 720, 400, 1.5) + at(cast.octopus.art, 424, 380, 1.5) + at(cast.clown.art, 590, 520, 1.4); }, 310, 232, 520],
   ['dig', '공룡 발굴', () => { const { sites, dinos, brush } = ART.dig, q = sites.desert; return `<rect width="1133" height="744" fill="${q.soil}"/><path d="M0 0H1133V744H0ZM250 250Q300 190 420 205T690 200Q800 230 790 370T720 560Q560 610 420 580T250 520Q190 380 250 250Z" fill="${q.crust[0]}" fill-rule="evenodd" stroke="${q.line}" stroke-width="10"/>` + at(dinos.trike.bones.skull, 770, 712, 2.05) + at(brush, 660, 520, 1.6); }, 230, 190, 560],
   ['tangram', '칠교 놀이', () => `<rect width="1133" height="744" fill="#d9c7a3"/><path d="M0 250H1133M0 430H1133" stroke="#cdb98f" stroke-width="5"/>` + drawn('고양이', 72, 520, 330), 236, 146, 560],
+  ['numbers', '숫자 친구', () => ART.bg.meadow + [[2, 250], [3, 400]].map(([n, x]) => at(lookOf(n), x, 560, n === 3 && lookOf(3).startsWith('<image') ? 1.5 : 1.3)).join(''), 130, 330, 390],
 ];
 /** 넣어 둔 도감이 있으면 맨 뒤에 한 칸 더 보여 준다. 그림은 도감의 첫 그림이다. */
 const dexTile = () => {
@@ -38,12 +40,12 @@ export function home(root) {
     text(root, who ? `${who}, 뭐 하고 놀까?` : '오늘은 뭐 하고 놀까?', mid, tall ? 168 : 161, 24, '#5f7a68');
     sunTrack(root);
     lockButton(root);
-    // 가로는 일곱, 여섯 칸 두 줄, 세로는 셋과 둘을 엇갈려 다섯 줄. 벽돌처럼 놓아 빈칸이 생기지 않는다
-    const w = tall ? 184 : 134, h = tall ? 112 : 113, m = tall ? 8 : 7, games = [...GAMES, ...dexTile()], rows = games.length > 13 ? (tall ? [3, 3, 2, 3, 3] : [7, 7]) : tall ? [3, 2, 3, 2, 3] : [7, 6];
+    // 가로는 일곱 칸 두 줄, 세로는 다섯 줄. 도감까지 열다섯 칸이면 가로는 다섯 칸 세 줄로 놓아 빈칸이 생기지 않는다
+    const w = tall ? 184 : 134, h = tall ? 112 : 113, m = tall ? 8 : 7, games = [...GAMES, ...dexTile()], full = games.length > 14, rows = tall ? (full ? [3, 3, 3, 3, 3] : [3, 3, 2, 3, 3]) : full ? [5, 5, 5] : [7, 7];
     games.forEach((game, i) => {
       let row = 0, first = 0;
       while (i >= first + rows[row]) first += rows[row++];
-      const gap = tall ? 226 : 156, x = (tall ? 372 : 566.5) + (i - first - (rows[row] - 1) / 2) * gap - w / 2, y = tall ? 196 + row * 184 : 196 + row * 218;
+      const gap = tall ? 226 : full ? 190 : 156, x = (tall ? 372 : 566.5) + (i - first - (rows[row] - 1) / 2) * gap - w / 2, y = tall ? 196 + row * 184 : full ? 190 + row * 182 : 196 + row * 218;
       const [id, label, art, vx, vy, vw] = game;
       const box = `${vx} ${vy} ${vw} ${(vw * h) / w}`;
       const b = put(root, `<rect x="${-m}" y="-3" width="${w + 2 * m}" height="${h + (tall ? 52 : 56)}" rx="28" fill="#93ab90"/><rect x="${-m}" y="${-m}" width="${w + 2 * m}" height="${h + (tall ? 52 : 56)}" rx="28" fill="#f1eadb"/>`

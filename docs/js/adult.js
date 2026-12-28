@@ -2,7 +2,7 @@
 import { ART } from './art.js';
 import { settings, saveSettings, session, rand, setPaused, dropTouch, hush, setMusic, line, view, quest } from './core.js';
 import { app } from './ui.js';
-import { dexPack, keepPack, dropPack } from './dex.js';
+import { inside, keepSource, dropSource } from './source.js';
 import { ORDER, card } from './boards.js';
 
 const box = document.getElementById('adult');
@@ -62,6 +62,7 @@ const ROWS = [
   ['trace', '한붓그리기', g(line('M-30 26L-30 -6L0 -34L30 -6L30 26Z', '#c97f5f', 7) + [[-30, 26], [-30, -6], [0, -34], [30, -6], [30, 26]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="8" fill="#fbf7ea" stroke="#8a7462" stroke-width="3"/>`).join(''), 0, 2, 1), [[10, '점 10개'], [20, '점 20개'], [30, '갈림길']]],
   ['fishing', '바다 낚시', g(ART.fishing.cast.tang.art, -4, 0, 0.95), [[1, '아무나'], [2, '7마리'], [3, '9마리']]],
   ['dig', '공룡 발굴', g(ART.dig.dinos.trike.baby, -4, 34, 0.7), [[1, '뼈 5개'], [2, '7개'], [3, '9개']]],
+  ['numbers', '숫자 친구', g(ART.learn.numbers.friends[2], 0, 48, 0.8), [[5, '5까지'], [9, '9까지']]],
   ['tangram', '칠교 놀이', g(ART.tangram.few['하트'].slots.map(([i, x, y, turn]) => `<polygon transform="translate(${x * 100} ${y * 100}) rotate(${turn * 45})" points="${ART.tangram.base[ART.tangram.kinds[i]].map((v) => v.map((n) => n * 100).join(' ')).join(' ')}" fill="${ART.tangram.colors[i]}"/>`).join(''), 0, 4, 74 / 100 / Math.max(ART.tangram.few['하트'].w, ART.tangram.few['하트'].h)), [[1, '쉬움'], [2, '보통'], [3, '어려움']]],
 ];
 function panel() {
@@ -85,11 +86,12 @@ function panel() {
   box.querySelectorAll('[data-sw]').forEach((b) => { b.onclick = () => { settings[b.dataset.sw] = !settings[b.dataset.sw]; if (b.dataset.sw === 'callName') changed = true; save(); }; });
   $('.less').onclick = () => { settings.minutes = Math.max(5, settings.minutes - 5); save(); };
   $('.more').onclick = () => { settings.minutes = Math.min(60, settings.minutes + 5); save(); };
+  // 따로 넣는 자료는 소스파일 하나에 모두 들어 있다. 무엇이 몇 개 들었는지 보여 준다
   const bar = (str) => {
-    const p = dexPack();
-    $('.dexbar span').textContent = str ?? (p ? `${p.title} ${p.items.length}` : '내 도감');
-    $('.put').textContent = p ? '바꾸기' : '파일 넣기';
-    $('.drop').hidden = !p;
+    const all = inside();
+    $('.dexbar span').textContent = str ?? (all.map((p) => `${p.title} ${p.items.length}`).join(', ') || '소스파일');
+    $('.put').textContent = all.length ? '소스파일 바꾸기' : '소스파일 넣기';
+    $('.drop').hidden = !all.length; $('.drop').textContent = '빼기';
   };
   const file = $('[type=file]');
   $('.put').onclick = () => file.click();
@@ -98,11 +100,17 @@ function panel() {
     file.value = '';
     if (!f) return;
     bar('넣는 중이에요');
-    try { await keepPack(f); changed = true; bar(); } catch (e) { if ($('.dexbar')) bar(e.message); }
+    const before = inside();
+    let says;
+    try { if (await keepSource(f)) says = '앱을 새로 고친 뒤 다시 넣어 주세요'; } catch (e) { says = e.message; } // 더 새로운 앱에서 쓰는 자료가 들어 있다
+    const after = inside();
+    if (after.length !== before.length || after.some((p, i) => p !== before[i])) changed = true;
+    if ($('.dexbar')) bar(says);
   };
   $('.drop').onclick = async () => {
     if ($('.drop').textContent === '빼기') { $('.drop').textContent = '정말 빼기'; return; } // 두 번 눌러야 빠진다
-    try { await dropPack(); changed = true; $('.drop').textContent = '빼기'; bar(); } catch { bar('빼지 못했어요'); }
+    changed = true;
+    try { await dropSource(); bar(); } catch { bar('빼지 못했어요'); }
   };
   bar();
   const name = $('input');
