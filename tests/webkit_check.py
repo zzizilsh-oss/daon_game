@@ -51,12 +51,12 @@ def main(games):
         pg.mouse.click(566, 175); d.set_script_timeout(20)
         ms = d.execute_async_script("const done=arguments[0];import('/js/core.js').then(async c=>{const t=performance.now();await c.say('하나','둘','셋','넷','다섯');done(performance.now()-t)}).catch(e=>done(String(e)))")
         print('다섯까지 세기', ms, 'ms'); assert isinstance(ms, (int, float)) and 2000 < ms < 9000
-        for side, g, mode in [(side, g, mode) for side in ('가로', '세로') for g in games for mode in {'draw': MODES['draw'], 'trace': ['picture', 'number']}.get(g, [None])]:
+        for side, g, mode in [(side, g, mode) for side in ('가로', '세로') for g in games for mode in {'draw': MODES['draw'], 'trace': ['picture', 'number'], 'puzzle': MODES['puzzle']}.get(g, [None])]:
             t = time.time(); d.set_window_size(*((1180, 860) if side == '가로' else (800, 1330))); time.sleep(.3)
             m[:] = d.execute_script('const m=stage.getScreenCTM();return [m.a,m.e,m.f]'); assert tall(pg) == (side == '세로')
             pg.mouse.at = (60, 60)  # 앞 화면의 손가락 자리는 새 창 밖일 수 있다
             enter(pg, g, mode=mode)
-            total = 4 if mode == 'number' else ROUNDS[g]
+            total = 4 if mode == 'number' else 2 if (g, mode) == ('puzzle', 'picture') else ROUNDS[g]
             for i in range(total):
                 ready(pg); mark_done(pg); PLAY[g](pg)
                 if i < total - 1: until(pg, '() => {' + LAYER + "return Boolean(L && L.id !== 'done')}", 25)

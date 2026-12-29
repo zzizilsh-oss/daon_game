@@ -19,7 +19,7 @@ def test_music_follows_the_screen_and_can_be_turned_off(page):
     now = "async () => (await import('./js/music.js')).nowPlaying()"
     assert page.evaluate(now) is None  # 손가락이 닿기 전에는 소리를 내지 않는다
     tap(page, 150, 240); page.wait_for_timeout(500)
-    assert scene(page) == page.evaluate(now) == 'friends'
+    assert scene(page) == page.evaluate(now) == 'puzzle'
     enter(page, 'cards'); assert page.evaluate(now) == 'cards'
     tap(page, 1070, 62); page.wait_for_selector('.quiz'); assert page.evaluate(now) is None
     solve_quiz(page); page.click('[data-sw=music]'); page.click('.close')

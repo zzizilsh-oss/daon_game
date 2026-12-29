@@ -2,7 +2,7 @@
 from play import *
 import pytest
 
-LEVELS = [('friends', 'friends', v) for v in (4, 6, 8)] + [('maze', 'maze', v) for v in (1, 2, 3)] + [('mirror', 'mirror', v) for v in (2, 3, 4)] \
+LEVELS = [('puzzle', 'puzzle', v) for v in (1, 2)] + [('maze', 'maze', v) for v in (1, 2, 3)] + [('mirror', 'mirror', v) for v in (2, 3, 4)] \
     + [('cards', 'cards', v) for v in (12, 16, 20, 24)] + [('hidden', 'seek', v) for v in (15, 24, 36, 48)] \
     + [('market', 'market', v) for v in (5, 10, 15)] + [('sounds', 'sounds', v) for v in (2, 3, 4)] \
     + [('draw', 'draw', v) for v in (0, 1, 2)] + [('blend', 'blend', v) for v in (1, 2, 3)] + [('trace', 'trace', v) for v in (10, 20, 30)] + [('fishing', 'fishing', v) for v in (1, 2, 3)] + [('dig', 'dig', v) for v in (1, 2, 3)] + [('tangram', 'tangram', v) for v in (1, 2, 3)] + [('numbers', 'numbers', v) for v in (5, 9)]
@@ -16,12 +16,6 @@ def test_play_to_the_end(page, game, key, level):
         PLAY[game](page)
         if i < ROUNDS[game] - 1: until(page, '() => {' + LAYER + "return L && L.id !== 'done'}")
     until(page, "document.getElementById('stage').dataset.scene === 'home'")
-
-def test_wrong_home_sends_friend_back(page):
-    enter(page, 'friends'); ready(page)
-    who, home, wrong = ask(page, "const p=L.querySelector('[data-pet]'),w=p.dataset.pet,d=[...L.querySelectorAll('[data-door]')].find(d=>d.dataset.door!==w);return [w,[p.pos.x,p.pos.y],[d.pos.x,d.pos.y]]")
-    drag(page, (home[0], home[1] - 40), (wrong[0], wrong[1] - 60)); page.wait_for_timeout(900)
-    assert ask(page, f"const p=L.querySelector('[data-pet={who}]').pos;return [p.x,p.y]") == pytest.approx(home)
 
 def test_mirror_mistake_can_be_fixed(page):
     configure(page, mirror=2); fast(page); enter(page, 'mirror'); ready(page)
@@ -48,23 +42,6 @@ def test_mismatched_cards_turn_back_and_third_tap_is_ignored(page):
     shown = lambda: ask(page, '''return [...L.querySelectorAll('[data-card]')].filter(c=>c.querySelector('rect[fill="#f1eadb"]')).length''')
     assert shown() == 2
     until(page, '() => {' + LAYER + '''return [...L.querySelectorAll('[data-card]')].every(c=>!c.querySelector('rect[fill="#f1eadb"]'))}''')
-
-def test_second_finger_is_ignored(page):
-    enter(page, 'friends'); ready(page)
-    x, y = ask(page, "const p=L.querySelector('[data-pet]').pos;return [p.x,p.y]")
-    page.mouse.move(x, y - 40); page.mouse.down(); page.mouse.move(500, 400, steps=4)
-    page.evaluate("""() => { for (const t of ['pointerdown', 'pointermove', 'pointerup']) document.querySelector('[data-role=home]').dispatchEvent(new PointerEvent(t, { pointerId: 77, clientX: 62, clientY: 62, bubbles: true })) }""")
-    assert scene(page) == 'friends'
-    page.mouse.up()
-
-def test_grabbing_a_wiggling_friend_does_not_snap_back(page):
-    enter(page, 'friends'); ready(page)
-    x, y = ask(page, "const p=L.querySelector('[data-pet]');p.id='pet';return [p.pos.x,p.pos.y]")
-    tap(page, x, y - 40); page.wait_for_timeout(100)
-    page.mouse.move(x, y - 40); page.mouse.down(); page.mouse.move(560, 300, steps=4); page.wait_for_timeout(900)
-    pos = page.evaluate("({ ...document.getElementById('pet').pos })")
-    page.mouse.up()
-    assert (round(pos['x']), round(pos['y']), pos['rot']) == (560, 355, 0)
 
 def test_interrupted_drag_returns_piece_to_tray(page):
     enter(page, 'blend'); ready(page)

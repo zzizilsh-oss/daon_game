@@ -3,7 +3,7 @@ import { stage, el, fade, session, setPaused, setSpeed, dropTouch, hush, speakin
 import { app, lastCall } from './ui.js';
 import * as pages from './home.js';
 import * as adult from './adult.js';
-import * as friends from './games/friends.js';
+import * as puzzle from './games/puzzle.js';
 import * as maze from './games/maze.js';
 import * as mirror from './games/mirror.js';
 import * as cards from './games/cards.js';
@@ -20,7 +20,7 @@ import * as numbers from './games/numbers.js';
 import * as dex from './dex.js';
 import { PARTS } from './source.js';
 
-const SCENES = { home: pages.home, sleep: pages.sleep, end: pages.end, friends: friends.start, maze: maze.start, mirror: mirror.start, cards: cards.start, hidden: hidden.start, draw: draw.start, market: market.start, blend: blend.start, sounds: sounds.start, trace: trace.start, fishing: fishing.start, dig: dig.start, tangram: tangram.start, numbers: numbers.start, dex: dex.start };
+const SCENES = { home: pages.home, sleep: pages.sleep, end: pages.end, puzzle: puzzle.start, maze: maze.start, mirror: mirror.start, cards: cards.start, hidden: hidden.start, draw: draw.start, market: market.start, blend: blend.start, sounds: sounds.start, trace: trace.start, fishing: fishing.start, dig: dig.start, tangram: tangram.start, numbers: numbers.start, dex: dex.start };
 const GRACE = 180; // 시간이 다 돼도 하던 판은 이만큼(초) 마저 할 수 있다
 const isGame = (n) => !['home', 'sleep', 'end'].includes(n);
 let now = null, root = null, warned = false;

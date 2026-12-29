@@ -136,10 +136,3 @@ def test_turning_in_the_middle_of_animations(page, game):
         for _ in range(4): turn(page); page.wait_for_timeout(35)
         until(page, '() => {' + LAYER + "return !L || L.id !== 'done'}")
     turn(page); page.wait_for_timeout(100)
-
-
-def test_turning_while_a_friend_walks_back(page):
-    configure(page, friends=6); enter(page, 'friends'); ready(page); page.wait_for_timeout(300)
-    x, y = ask(page, "const p=L.querySelector('[data-pet]');p.id='pet';return at(p)")
-    drag(page, (x, y - 40), (500, 640)); turn(page); page.wait_for_timeout(900)
-    u, v = ask(page, "return at(document.getElementById('pet'))"); assert 0 < u < 744 and v > 900

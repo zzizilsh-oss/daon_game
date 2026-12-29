@@ -6,7 +6,7 @@ import { COUNT, BEFORE, LETTER_NAMES, josa, sino, isVowel } from './korean.js';
 import { stories, CROSSERS, VISIT, SAILORS, DIGGERS, TALES } from './stories.js';
 
 export const SAY = {
-  who: '누구 집일까? 살짝 보이는 조각이랑 문 옆 그림을 잘 봐.',
+  puzzle: '무엇을 맞춰 볼까?', bones: '흩어진 뼈를 끌어다 제자리에 맞춰 보자.', bonesTwo: '두 친구의 뼈가 섞였어! 누구 뼈인지 잘 보고 맞춰 보자.', picture: '조각을 끌어다 그림을 완성해 보자.', pictureDone: '우와, 그림이 완성됐어!',
   shine: '반짝이는 쪽으로 가 볼까?',
   plant: '왼쪽 꽃밭이랑 똑같이 만들어 보자.', plantTall: '위쪽 꽃밭이랑 똑같이 만들어 보자.', decorate: '마음대로 꾸며 보자.',
   find: '아래 그림과 똑같은 것을 찾아보자.', resume: '아까 찾던 그림이야. 이어서 찾아보자!',
@@ -63,10 +63,10 @@ export const glyphDone = (ch) => {
 
 /** 음성으로 만들 말 전부. 갈래마다 말투가 다르다: story는 이야기와 반응, clear는 또박또박 읽는 배우는 소리. */
 export function everyLine(layer) {
-  const { learn, trace, draw, homes, mirror, decks } = ART, told = [];
+  const { learn, trace, draw, mirror, decks } = ART, told = [];
   const tell = (story) => { story(layer).forEach(([str]) => told.push(str.replaceAll('\n', ' '))); layer.replaceChildren(); };
   const each = (o, f) => Object.keys(o).forEach(f);
-  each(homes, (n) => tell(stories.friends(n)));
+  ['bones', 'picture'].forEach((m) => tell(stories.puzzle(m)));
   each(CROSSERS, (n) => tell(stories.maze(n))); tell(stories.maze('pond', { hero: '', goal: '' }));
   each(mirror, (n) => { tell(stories.mirror(n, false, false)); tell(stories.mirror(n, false, true)); tell(stories.mirror(n, true)); [false, true].forEach((tall) => tell(stories.mirror(n, false, tall, {}))); });
   each(decks, (n) => tell(stories.cards(n)));

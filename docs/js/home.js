@@ -11,7 +11,7 @@ const at = (svg, x, y, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})
 const face = (who, theme = 'forest') => ART.homes[theme].cast[who][0];
 // 이름, 조각 그림, 보여 줄 부분(x, y, 너비)
 const GAMES = [
-  ['friends', '숲속 친구들', () => ART.homes.forest.bg + at(ART.homes.forest.door, 640, 548) + at(face('fox'), 520, 640) + at(face('rabbit'), 770, 640), 430, 390, 430],
+  ['puzzle', '퍼즐 맞추기', () => ART.puzzle.tile, 0, 38, 400],
   ['maze', '미로 빠져나가기', () => { const { floor, wall, light, ink } = ART.crossing.pond.maze, d = 'M190 100V250H330V170M470 100V330H330M190 330V470M330 470V400H470M610 400V250'; return `<rect width="800" height="560" fill="${floor}"/>${line(d, wall, 26)}${line(d, light, 9)}${line('M120 180V290H260V435M260 290H400V210', ink, 20, 'opacity=".25"')}${line('M120 210V290H260V360H540V200', ink, 18)}` + at(ART.crossing.pond.hero, 126, 196, 1.15) + at(ART.flag, 520, 190, 1.5); }, 60, 64, 560],
   ['mirror', '쌍둥이 꽃밭', () => ART.mirror.garden.bg + '<rect x="553" y="232" width="28" height="362" fill="#8f7663"/>' + [[350, 330, 0], [460, 330, 4], [674, 330, 0], [784, 330, 4], [350, 460, 2], [460, 460, 1], [674, 460, 2], [784, 460, 1]].map(([x, y, k]) => at(ART.mirror.garden.kinds[k], x, y)).join('') + at(ART.mirror.garden.guide, 566, 300, 1.2), 300, 240, 532],
   ['cards', '짝꿍 카드', () => ART.bg.table + [['#f1eadb', 'bear'], ['#6f8f93'], ['#6f8f93'], ['#f1eadb', 'bear']].map(([f, who], i) => at(`<rect x="-90" y="-66" width="180" height="132" rx="18" fill="${f}"/>` + (who ? at(face(who), 0, 52, 0.88) : ART.petals), 400 + (i % 2) * 196, 300 + Math.floor(i / 2) * 148)).join(''), 292, 226, 412],

@@ -48,7 +48,7 @@ def test_market_shows_how_many_with_pictures(page):
 
 def test_nothing_asks_for_addition(page):
     """더하기와 빼기는 숫자 친구에만 있다"""
-    r = page.evaluate("""async () => { const out = []; for (const g of ['friends', 'maze', 'mirror', 'cards', 'hidden', 'draw', 'market', 'blend', 'sounds', 'trace', 'train', 'fishing', 'dig', 'tangram']) { const s = await (await fetch(`js/games/${g}.js`)).text(); if (/adding|numberTray|makeSums/.test(s)) out.push(g); }
+    r = page.evaluate("""async () => { const out = []; for (const g of ['puzzle', 'maze', 'mirror', 'cards', 'hidden', 'draw', 'market', 'blend', 'sounds', 'trace', 'train', 'fishing', 'dig', 'tangram']) { const s = await (await fetch(`js/games/${g}.js`)).text(); if (/adding|numberTray|makeSums/.test(s)) out.push(g); }
       const m = await import('./js/lines.js'), c = await import('./js/core.js'), l = m.everyLine(c.el('g', {}, c.stage)); return [out, [...l.story, ...l.clear].filter((s) => /더하기|모두 몇/.test(s) && s !== '모두 몇 개일까?' && !s.includes('둘이 만나면 모두'))]; }""")
     assert r == [[], []]
 
@@ -137,18 +137,3 @@ def test_touching_anywhere_ends_the_story(page, side):
 def test_story_is_not_ended_by_the_touch_that_chose_the_game(page):
     enter(page, 'maze', story=True); tap(page, 500, 300); page.wait_for_timeout(500)
     assert page.evaluate("Boolean(document.querySelector('[data-story]'))")
-
-
-def test_every_home_shows_who_lives_there(page):
-    enter(page, 'friends'); ready(page)
-    assert ask(page, "return [...L.querySelectorAll('[data-door]')].every(d => d.querySelector('[clip-path] *'))")
-
-def test_only_a_small_piece_of_the_owner_shows(page):
-    r = page.evaluate("""async () => { const { ART } = await import('./js/art.js'); const { lookInside } = await import('./js/stories.js'); const { put } = await import('./js/core.js');
-      const g = put(document.getElementById('stage')), out = [];
-      for (const h of Object.values(ART.homes)) for (const [who, c] of Object.entries(h.cast)) for (let i = 0; i < 4; i++) {
-        const n = lookInside(g, who, c[4]), s = n.lastChild.firstChild, b = s.getBBox(), p = s.pos;
-        const x0 = Math.max(-62, p.x + b.x * p.k), x1 = Math.min(62, p.x + (b.x + b.width) * p.k), y0 = Math.max(-132, p.y + b.y * p.k), y1 = Math.min(0, p.y + (b.y + b.height) * p.k);
-        out.push([who, (x1 - x0) * (y1 - y0) / (b.width * b.height * p.k * p.k)]); n.remove();
-      } g.remove(); return out; }""")
-    assert len({w for w, _ in r}) == 24 and all(.1 < v < .25 for _, v in r), r

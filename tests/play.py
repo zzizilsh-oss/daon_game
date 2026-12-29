@@ -45,7 +45,7 @@ def finger(pg, kind, n, x, y):
     pg.evaluate("""([kind, n, x, y]) => (document.elementFromPoint(x, y) ?? document.body).dispatchEvent(new PointerEvent('pointer' + kind, { pointerId: 100 + n, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true }))""", [kind, n, x, y])
 
 
-MODES = dict(trace=['picture', 'hangul', 'number'], draw=['free', 'copy', 'paint'])
+MODES = dict(trace=['picture', 'hangul', 'number'], draw=['free', 'copy', 'paint'], puzzle=['bones', 'picture'])
 
 
 KINDS = ['dino', 'number', 'letter', 'animal']  # 보고 그리기와 색칠하기에서 고르는 묶음
@@ -56,7 +56,8 @@ def enter(pg, game, story=False, mode=None, kind='animal'):
     pg.evaluate("g => testing.app.go(g)", game)
     if game in MODES:
         until(pg, "document.querySelectorAll('#stage > g').length === 1 && Boolean(document.querySelector('[data-mode]'))")
-        at = MODES[game].index(mode or MODES[game][0]); tap(pg, *((372, 306 + at * 290) if tall(pg) else (240 + at * 326.5, 345)))
+        at = MODES[game].index(mode or MODES[game][0]); two = len(MODES[game]) == 2
+        tap(pg, *(((372, 400 + at * 380) if two else (372, 306 + at * 290)) if tall(pg) else (404 + at * 326, 345) if two else (240 + at * 326.5, 345)))
         if game == 'draw' and mode in ('copy', 'paint'):
             until(pg, f"document.querySelectorAll('#stage > g').length === 1 && Boolean(document.querySelector('[data-mode={kind}]'))")
             at = KINDS.index(kind); tap(pg, *((200 + at % 2 * 344, 390 + at // 2 * 380) if tall(pg) else (168 + at * 265.7, 355)))
@@ -75,12 +76,12 @@ def mark_done(pg): ask(pg, "L.id = 'done'")
 def ready(pg): until(pg, '() => {' + LAYER + "return Boolean(L) && L.parentNode.children.length === 1 && L.id !== 'done'}")
 
 
-def friends(pg):
-    doors = dict(ask(pg, "return [...L.querySelectorAll('[data-door]')].map(d=>[d.dataset.door,at(d)])"))
-    for who, (x, y) in doors.items():
-        px, py, k = ask(pg, f"const p=L.querySelector('[data-pet={who}]'); return [...at(p),p.pos.k]")
-        drag(pg, (px, py - 45 * k), (x, y - 60))
-        pg.wait_for_timeout(120)
+def puzzle(pg):
+    """남은 조각을 하나씩 제자리로 끌어다 놓는다. 그림 퍼즐은 자리가 나면 다음 조각이 나온다"""
+    end = time.time() + 60; ask(pg, "L.dataset.now = ''")
+    while (left := ask(pg, "return L && 'now' in L.dataset ? L.peek() : []")):
+        assert time.time() < end, f'퍼즐이 끝나지 않음: {left}'
+        q = left[0]; drag(pg, (q['x'], q['y']), q['to'][:2]); pg.wait_for_timeout(50)
 
 
 def packet(pg, i): return (112 + i * 130, 1050) if tall(pg) else (322 + i * 122, 690)
@@ -250,8 +251,8 @@ def numbers(pg):
     tap(pg, *ask(pg, f"return at(L.querySelector('[data-pick=\"{q['answer']}\"]'))"))
 
 
-PLAY = dict(friends=friends, maze=maze, mirror=mirror, cards=cards, hidden=hidden, draw=draw, market=market, blend=blend, sounds=sounds, trace=trace, fishing=fishing, dig=dig, tangram=tangram, numbers=numbers)
-ROUNDS = dict(friends=3, maze=3, mirror=3, cards=2, hidden=1, draw=2, market=3, blend=4, sounds=3, trace=3, fishing=3, dig=3, tangram=3, numbers=4)
+PLAY = dict(puzzle=puzzle, maze=maze, mirror=mirror, cards=cards, hidden=hidden, draw=draw, market=market, blend=blend, sounds=sounds, trace=trace, fishing=fishing, dig=dig, tangram=tangram, numbers=numbers)
+ROUNDS = dict(puzzle=3, maze=3, mirror=3, cards=2, hidden=1, draw=2, market=3, blend=4, sounds=3, trace=3, fishing=3, dig=3, tangram=3, numbers=4)
 
 
 def solve_quiz(pg):

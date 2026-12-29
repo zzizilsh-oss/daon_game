@@ -6,29 +6,10 @@ from parts import *  # noqa: F403 (그림 부품)
 from friends import *  # noqa: F403
 from village import *  # noqa: F403
 from learning import LEARN, butterfly
-import dinos, drawing, fishing, tangram, themes, traces
+import dinos, drawing, fishing, puzzles, tangram, themes, traces
 
 SITE = pathlib.Path(__file__).resolve().parent.parent / 'docs'
-FOOT = '#7b6653'
-
-
 ANIMALS = dict(rabbit=rabbit, bear=bear, fox=fox, squirrel=squirrel, owl=owl, hedgehog=hedgehog, frog=frog, mouse=mouse)
-LIKES = dict(rabbit=carrot, bear=honey, fox=grapes, squirrel=acorn, owl=moon, hedgehog=mush, frog=lily, mouse=cheese)
-
-
-def dots(points, r): return ''.join(c(x, y, r, FOOT) for x, y in points)
-def rays(points, w=4): return ''.join(ln(f'M0 5L{x} {y}', FOOT, w) for x, y in points)
-
-
-FEET = dict(
-    rabbit=el(-9, -6, 5, 13, FOOT) + el(9, -6, 5, 13, FOOT) + dots([(-5, 16), (5, 16)], 4.5),
-    bear=el(0, 6, 15, 11, FOOT) + dots([(-15, -8), (-5, -13), (6, -13), (16, -8)], 4.5),
-    fox=p('M0 0Q12 6 9 14Q0 18 -9 14Q-12 6 0 0Z', FOOT) + ''.join(el(x, y, 4, 6, FOOT) for x, y in ((-12, -2), (-5, -11), (5, -11), (12, -2))),
-    squirrel=el(0, 6, 7, 8, FOOT) + dots([(-9, -5), (-3, -10), (4, -10), (10, -5)], 3),
-    owl=ln('M0 16V-13M0 6L-13 -8M0 6L13 -8', FOOT, 5),
-    hedgehog=c(0, 6, 6, FOOT) + rays([(-13, -4), (-7, -12), (0, -14), (7, -12), (13, -4)], 3.5),
-    frog=rays([(-15, -8), (0, -13), (15, -8)], 5) + dots([(-15, -8), (0, -13), (15, -8), (0, 8)], 5.5),
-    mouse=dots([(-9, -8), (0, -13), (9, -8)], 2.6) + c(0, 0, 4.5, FOOT) + ln('M0 6Q6 12 0 18', FOOT, 3))
 
 
 # ---------- 배경 ----------
@@ -41,8 +22,6 @@ def forest():
 
 
 def door(): return (p('M-76 4V-60Q-72 -146 0 -146Q72 -146 76 -60V4Z', '#6f8060') + p('M-62 0V-60Q-58 -132 0 -132Q58 -132 62 -60V0Z', '#4f4a3f') + el(0, 4, 86, 7, '#73875f'))
-def quilt(): return p('M-62 0V-34Q0 -14 62 -34V0Z', '#a9826f') + ln('M-58 -26Q0 -6 58 -26', '#c4a18d', 4)
-def sign(): return rr(18, -44, 7, 48, 2, '#7b695b') + rr(-2, -130, 46, 90, 9, '#e0d0ae')
 
 
 def pond():
@@ -111,24 +90,16 @@ def stars():
     return ''.join(c(random.randint(30, 1100), random.randint(24, 250), random.choice([1.8, 2.4, 3]), '#dfe3da') for _ in range(24)) + p('M250 96A46 46 0 1 0 300 160A38 38 0 1 1 250 96Z', '#e6dcc0')
 
 
-def tones(svg):
-    """문 안에 어렴풋이 비치는 모습: 색은 빼고 밝고 어두움만 남긴다"""
-    def tone(m):
-        r, g_, b = (int(m[0][i:i + 2], 16) for i in (1, 3, 5)); v = (.3 * r + .59 * g_ + .11 * b) / 255
-        return '#' + ''.join(f'{round(a + (z - a) * v):02x}' for a, z in ((0x4a, 0xd8), (0x42, 0xcb), (0x36, 0xac)))
-    return re.sub('#[0-9a-f]{6}', tone, svg)
-
-
 ART = dict(
-    learn=LEARN, trace=traces.trace(), draw=drawing.DRAW, fishing=fishing.FISHING, dig=dinos.DIG, tangram=tangram.TANGRAM,
+    learn=LEARN, trace=traces.trace(), draw=drawing.DRAW, fishing=fishing.FISHING, dig=dinos.DIG, puzzle=puzzles.PUZZLE, tangram=tangram.TANGRAM,
     village=village(),  # 첫 화면의 숨은그림 칸
     stars=stars(),
-    sign=sign(), petals=petals(), flag=ln('M0 0V-54', '#8a7462', 6) + p('M2 -54Q18 -64 32 -54T56 -54V-28Q42 -20 30 -28T2 -28Z', '#c96f5f'),
+    petals=petals(), flag=ln('M0 0V-54', '#8a7462', 6) + p('M2 -54Q18 -64 32 -54T56 -54V-28Q42 -20 30 -28T2 -28Z', '#c96f5f'),
     bg=dict(table=table(), night=night(), meadow=meadow()),
     # 주제 묶음: 게임마다 이 가운데 하나를 고른다
     homes=dict(
-        forest=dict(bg=forest(), line='#e7e2d0', door=door(), quilt=quilt(), cast={n: [f(0), f(1), LIKES[n](), FEET[n], tones(f(0))] for n, f in ANIMALS.items()}),
-        **{t: dict(bg=themes.DOORS[t][0], ground={'farm': '#c2b183', 'winter': '#d3dde0'}[t], line=themes.DOORS[t][2], door=recolor(door(), to=themes.DOORS[t][1]), quilt=quilt(), cast={n: [f(0), f(1), like(), mark, tones(f(0))] for n, (f, like, mark) in cast.items()}) for t, cast in (('farm', themes.FARM), ('winter', themes.WINTER))}),
+        forest=dict(bg=forest(), line='#e7e2d0', door=door(), cast={n: [f(0), f(1)] for n, f in ANIMALS.items()}),
+        **{t: dict(bg=themes.DOORS[t][0], ground={'farm': '#c2b183', 'winter': '#d3dde0'}[t], line=themes.DOORS[t][2], door=recolor(door(), to=themes.DOORS[t][1]), cast={n: [f(0), f(1)] for n, (f, *_) in cast.items()}) for t, cast in (('farm', themes.FARM), ('winter', themes.WINTER))}),
     crossing=dict(
         pond=dict(bg=pond(), goal=nest(), hero=duck(), line='#8d9d74', done='#e6c98c', maze=dict(ground='#b9c89d', floor='#8db3b6', wall='#74925f', light='#93b07c', ink='#f6e3a6')),
         **{t: {**{k: v for k, v in d.items() if k != 'water'}, 'bg': recolor(pond(), to=d['water'])} for t, d in themes.MAZE.items()}),

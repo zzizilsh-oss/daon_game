@@ -6,7 +6,7 @@
 
 | 놀이 | 하는 일 | 난이도 | 그림 주제 |
 |---|---|---|---|
-| 숲속 친구들 | 문 옆 단서로 친구의 집 찾기 | 4, 6, 8마리 | 숲, 농장, 겨울 |
+| 퍼즐 맞추기 | 공룡 뼈 맞추기(흩어진 뼈를 끌어다 뼈대를 완성하면 살아 있던 모습으로 바뀜)와 그림 퍼즐(맞물리는 조각을 끌어다 그림을 완성하면 친구들이 움직임) 가운데 고르기. 소스파일을 넣으면 그 친구들이 그림에 나옴 | 쉬움(뼈 자리가 보임, 12조각), 보통(그림자만, 20조각), 어려움(두 마리 뼈가 섞임, 30조각에 밑그림 없음) | 공룡 15종, 성, 마당, 언덕, 호수, 바닷가, 눈밭 |
 | 미로 빠져나가기 | 손가락으로 길을 따라 선을 그어 출구까지 가기. 미로는 할 때마다 새로 만들어짐 | 쉬움(8x5칸), 보통(11x7칸), 어려움(14x9칸) | 연못, 겨울, 가을 |
 | 쌍둥이 꽃밭 | 왼쪽을 보고 똑같이 심기 | 자유, 2줄, 3줄, 넓게(3줄 5칸) | 꽃밭, 바닷가, 채소밭 |
 | 짝꿍 카드 | 같은 그림 두 장 찾기 | 12, 16, 20, 24장 | 숲, 농장, 바다, 겨울, 물건 |
@@ -50,6 +50,7 @@
 - 그림 그리기의 그림: 친구와 소품은 `tools/storybook.py`, 숫자와 글자 친구의 몸은 `tools/glyphs.py`가 그리고, `tools/drawing.py`의 `MODELS`(보고 그리기)와 `SCENES`(색칠하기)에 한 줄씩 더하면 게임에 나옵니다. 색은 크레용 12색만 쓰고, 24픽셀보다 작은 조각은 처음부터 칠해져 나옵니다. 새 이름은 말로도 들려주므로 `tools/voice.py`도 실행합니다.
 - 큰 그림을 바꾸거나 더하려면: 2496x1664 그림(이름.png)을 한 폴더에 두고 `tools/dense_masks.py`로 앞 물건의 윤곽(이름.pkl)을 만든 뒤, `tools/painted.py`에 얼굴 자리를, `tools/hides.py`와 `tools/trinkets/이름.py`에 숨길 물건을, `tools/nooks/`에 놓을 자리와 `POSES`를, `tools/scenes.py`에 차례를, `docs/js/stories.js`의 `PLACES`에 이야기를 적습니다. 그다음 `tools/dense.py --art 폴더`, `tools/voice.py`, `tools/build.py`를 차례로 실행합니다. `tools/dense.py`에 `--sheet 폴더`를 붙이면 자리마다 물건을 놓아 본 그림과 첫 판을 볼 수 있습니다. 이미 있는 그림은 건너뜁니다(`--redo 이름`으로 다시 만듦). 판 번호는 진행 기록이므로 `SCENES`의 순서는 바꾸지 않습니다. 이미 나간 판의 물건 자리를 바꾸면 `tools/dense.py`의 `EDITION`을 올립니다.
 - 오프라인 저장: `docs/sw.js`에 파일마다 지문이 있어, 받다가 끊기면 남은 것만 이어서 받고 새 버전에서는 바뀐 파일만 받습니다.
+- 퍼즐 맞추기: `docs/js/games/puzzle.js`(고르기, 공룡 뼈), `docs/js/games/jigsaw.js`(그림 퍼즐), `docs/js/cut.js`(조각 자르는 선), 배경 그림은 `tools/puzzles.py`. 뼈는 `tools/dinos.py`의 것을 함께 씁니다.
 - `docs/js/lines.js`, `docs/js/stories.js`: 게임이 들려주는 말. 말을 고치거나 더하면 `python3 tools/voice.py`(새 말만 음성으로 만듦) → `python3 tools/voice_check.py`(받아쓰기로 발음 확인) → `python3 tools/build.py` 차례로 실행합니다. 말투의 빠르기와 쉼은 `tools/voice.py`의 `MOODS`에서 바꿉니다.
 - `tests/`: 모든 난이도를 끝까지 해 보는 자동 점검. `pip install playwright pytest pytest-xdist` 뒤 `python3 -m pytest tests -n 4`
 - `tests/webkit_check.py`: 사파리와 같은 계열의 엔진에서 해 보는 점검

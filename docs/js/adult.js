@@ -51,7 +51,7 @@ function quiz(misses) {
 
 const g = (svg, x, y, k) => `<svg viewBox="-60 -60 120 120"><circle r="58" fill="#dfe6d6"/><g transform="translate(${x} ${y}) scale(${k})">${svg}</g></svg>`;
 const ROWS = [
-  ['friends', '숲속 친구들', g(ART.homes.forest.cast.fox[0], -6, 46, 0.8), [[4, '4마리'], [6, '6마리'], [8, '8마리']]],
+  ['puzzle', '퍼즐 맞추기', g('<rect x="-34" y="-34" width="68" height="68" rx="8" fill="#8fb3c6"/><circle cx="38" r="14" fill="#8fb3c6"/><circle cy="-38" r="14" fill="#8fb3c6"/><circle cx="-26" r="13" fill="#dfe6d6"/><circle cy="26" r="13" fill="#dfe6d6"/>', -4, 6, 0.95), [[1, '쉬움'], [2, '보통'], [3, '어려움']]],
   ['maze', '미로 빠져나가기', g(ART.crossing.pond.hero, -4, 28, 0.95), [[1, '쉬움'], [2, '보통'], [3, '어려움']]],
   ['mirror', '쌍둥이 꽃밭', g(ART.mirror.garden.kinds[0], 0, 42, 1.05), [[0, '자유'], [2, '2줄'], [3, '3줄'], [4, '넓게']]],
   ['cards', '짝꿍 카드', g(ART.petals, 0, 0, 1), [[12, '12장'], [16, '16장'], [20, '20장'], [24, '24장']]],

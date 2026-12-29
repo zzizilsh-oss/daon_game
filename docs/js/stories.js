@@ -3,6 +3,7 @@ import { ART } from './art.js';
 import { THINGS, card } from './boards.js';
 import { put, el, move, glide, wiggle, wait, fade, tween, shuffle, pick, line, text, everyFrame, view, W, H } from './core.js';
 import { josa } from './korean.js';
+import { cutUp } from './cut.js';
 import { letterFriend } from './trays.js';
 import { buddy, into } from './blocks.js';
 
@@ -19,38 +20,55 @@ export function weather(layer, kind, count = 26, sky = { W, H }) {
   }));
   return g;
 }
-let doors = 0;
-// 그 친구다운 조각이 있는 쪽: t는 귀나 뿔처럼 위, r은 꼬리처럼 오른쪽, l은 왼쪽
-const PEEK = {
-  rabbit: 't', bear: 't', fox: 'tr', squirrel: 'r', owl: 't', hedgehog: 'r', frog: 't', mouse: 'r', cow: 't', pig: 'r', sheep: 't', horse: 't', dog: 'l', cat: 'tr', goat: 't', hen: 'tr',
-  polarbear: 't', arcticfox: 'tr', snowyowl: 't', hare: 't', penguin: 'l', seal: 'r', reindeer: 't', walrus: 'r',
-};
-/** 문 안에 숨은 친구. 귀 끝이나 꼬리처럼 아주 작은 조각만 보인다. */
-export function lookInside(door, who, shadow) {
-  const id = `door${++doors}`;
-  const inside = put(door, `<clipPath id="${id}"><path d="M-62 0V-60Q-58 -132 0 -132Q58 -132 62 -60V0Z"/></clipPath><g clip-path="url(#${id})"><g>${shadow}</g></g>`);
-  const shape = inside.lastChild.firstChild, box = shape.getBBox(), fit = Math.min(112 / box.height, 120 / box.width);
-  const side = pick([...PEEK[who]]), w = box.width * fit;
-  if (side === 't') move(shape, -(box.x + box.width / 2) * fit, -box.y * fit - box.height * fit * 0.2, fit);
-  else move(shape, side === 'r' ? -62 + w * 0.22 - (box.x + box.width) * fit : 62 - w * 0.22 - box.x * fit, -3, fit);
-  inside.dataset.side = side;
-  return inside;
-}
 const bob = async (n, times = 2) => { for (let i = 0; i < times; i++) await wiggle(n, 4); };
 
 export const stories = {
-  friends: (name) => (layer) => {
-    const theme = ART.homes[name], snow = name === 'winter';
-    put(layer, theme.bg);
-    const cast = shuffle(Object.keys(theme.cast)).slice(0, 4);
-    const home = put(layer, theme.door, 880, 560, 1.35), inside = lookInside(home, cast[3], theme.cast[cast[3]][4]);
-    const sign = put(layer, ART.sign, 988, 560, 1.35);
-    put(sign, theme.cast[cast[3]][2], 21, -107, 0.52); put(sign, theme.cast[cast[3]][3], 21, -62, 0.82);
-    const pets = cast.map((who, i) => put(layer, theme.cast[who][0], 150 + i * 150, 570, 1.1));
+  puzzle: (mode) => (layer) => {
+    const tip = '<circle r="34" fill="#fffaf0" stroke="#54442f" stroke-width="5" opacity=".92"/><circle r="15" fill="#d9785f"/>';
+    /** 손가락이 조각들을 차례로 제자리에 끌어다 놓는다 */
+    const fix = async (pieces, spot) => {
+      const hand = put(layer, tip, 566, 700); fade(hand, 0, 1, 250);
+      for (const [i, n] of pieces.entries()) {
+        const q = i ? 0.6 : 1; await glide(hand, ...spot(n), 1, 420 * q);
+        const [x, y, k] = n.home, dx = x - n.pos.x, dy = y - n.pos.y; await Promise.all([glide(n, x, y, k, 800 * q, 0), glide(hand, hand.pos.x + dx, hand.pos.y + dy, 1, 800 * q)]);
+      }
+      fade(hand, 1, 0, 250).then(() => hand.remove());
+    };
+    if (mode === 'bones') {
+      const { dinos, order } = ART.dig, d = dinos.trike, K = 1.25, all = order.filter((n) => d.bones[n]);
+      put(layer, ART.puzzle.hall[0]); put(layer, '<rect x="206" y="612" width="720" height="64" rx="16" fill="#8a7358"/><rect x="206" y="602" width="720" height="60" rx="16" fill="#c3a67e"/>');
+      const probe = put(layer, all.map((n) => d.bones[n]).join('')), b = probe.getBBox(); probe.remove();
+      const X = 566 - (b.x + b.width / 2) * K, Y = 604 - (b.y + b.height) * K, loose = [['tail', 'tip'], ['ribs', 'plates'], ['skull']], away = [[150, 470, -24], [980, 330, 20], [180, 250, 16]];
+      const fixed = put(layer, all.filter((n) => !loose.flat().includes(n)).map((n) => d.bones[n]).join(''), X, Y, K);
+      const pieces = loose.map((some) => {
+        const n = put(layer, ''), art = put(n, all.filter((q) => some.includes(q)).map((q) => d.bones[q]).join('')), q = art.getBBox(), x = q.x + q.width / 2, y = q.y + q.height / 2;
+        move(art, -x, -y); move(n, X + x * K, Y + y * K, K); n.home = [n.pos.x, n.pos.y, K]; return n;
+      });
+      return [
+        ['박물관에 있던 뼈대가\n와르르 흩어져 버렸어!', async () => { await wait(layer, 500); await Promise.all(pieces.map((n) => wiggle(n, 3))); await Promise.all(pieces.map((n, i) => glide(n, away[i][0], away[i][1], K * 0.8, 900, away[i][2]))); }],
+        ['뼈를 손가락으로 끌어서\n맞는 자리에 놓아 줘.', () => fix(pieces, (n) => [n.pos.x, n.pos.y])],
+        ['모두 맞추면 짠!\n살아 있던 모습으로 변신해!', async () => {
+          await wait(layer, 400);
+          const { far, body, near, head } = d.live, live = put(layer, far.map((l) => l[2]).join('') + body + near.map((l) => l[2]).join('') + head, X, Y, K);
+          await Promise.all([fade(live, 0, 1, 900), ...[fixed, ...pieces].map((n) => fade(n, 1, 0, 1000))]);
+          for (let i = 0; i < 3; i++) await tween(live, 420, (t) => move(live, X, Y - Math.sin(Math.PI * t) * 24, K));
+        }],
+      ];
+    }
+    const { art, cast } = ART.puzzle.places.castle, K = 0.86, X = 566 - 320 * K, Y = 112, who = ['bear', 'rabbit', 'fox'], stand = [[180, 446], [330, 460], [480, 446]];
+    const scene = `${art}${who.map((n, i) => `<g transform="translate(${stand[i]}) scale(1.4)">${ART.homes[cast].cast[n][0]}</g>`).join('')}`, cut = cutUp(3, 2, 640, 480);
+    put(layer, `<rect width="1133" height="744" fill="#a9bfb3"/>${line('M0 110H1133M0 230H1133M0 350H1133M0 470H1133M0 590H1133M0 710H1133', '#9fb6aa', 4)}<rect x="${X - 14}" y="${Y - 14}" width="${640 * K + 28}" height="${480 * K + 28}" rx="20" fill="#c3a67e"/><rect x="${X}" y="${Y}" width="${640 * K}" height="${480 * K}" fill="#ece4d0"/>`);
+    const pieces = cut.map((p, i) => { const n = put(layer, `<clipPath id="tale${i}"><path d="${p.d}"/></clipPath><g transform="translate(${-p.x} ${-p.y})"><g clip-path="url(#tale${i})">${scene}</g><path d="${p.d}" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="2.4"/></g>`, X + p.x * K, Y + p.y * K, K); n.home = [n.pos.x, n.pos.y, K]; return n; });
+    const loose = [0, 2, 4].map((i) => pieces[i]), away = [[140, 480, -14], [996, 260, 12], [985, 480, -10]];
     return [
-      [snow ? '친구들이 신나게 놀고 있는데\n어머, 어머! 눈이 펑펑 와!' : '친구들이 신나게 놀고 있는데\n어머, 어머! 비가 와!', async () => { bob(pets[1], 1); await wait(layer, 900); const sky = weather(layer, snow ? 'snow' : 'rain', 34); home.before(sky); fade(sky, 0, 1, 900); await Promise.all(pets.map((p) => bob(p))); }],
-      [`빨리빨리! ${snow ? '꽁꽁 얼기' : '비에 흠뻑 젖기'} 전에\n저마다 자기 집에 데려다주자!`, () => bob(pets[0], 1)],
-      ['문틈으로 살짝 보이는 조각이랑\n문 옆 그림을 함께 보면 알 수 있어.', async () => { await wiggle(sign, 3); await wait(layer, 500); await glide(pets[3], home.pos.x, 556, 1.05, 1500); inside.remove(); pets[3].innerHTML = theme.cast[cast[3]][1]; }],
+      ['친구들 그림이\n퍼즐 조각으로 흩어져 버렸어!', async () => { await wait(layer, 500); await Promise.all(loose.map((n) => wiggle(n, 3))); await Promise.all(loose.map((n, i) => glide(n, ...away[i].slice(0, 2), K, 900, away[i][2]))); }],
+      ['조각을 손가락으로 끌어서\n꼭 맞는 자리에 끼워 줘.', () => fix(loose, (n) => [n.pos.x, n.pos.y])],
+      ['모두 맞추면 짠!\n그림 속 친구들이 움직여!', async () => {
+        await wait(layer, 400);
+        const all = put(layer, `<clipPath id="tale"><rect width="640" height="480"/></clipPath><g clip-path="url(#tale)">${art}</g>`, X, Y, K), pets = who.map((n, i) => put(all, ART.homes[cast].cast[n][0], ...stand[i], 1.4));
+        await fade(all, 0, 1, 700);
+        await tween(all, 1900, (t) => pets.forEach((n, i) => move(n, stand[i][0], stand[i][1] - Math.abs(Math.sin(t * 9 + i)) * 22 * Math.min(1, 6 * (1 - t)), 1.4)));
+      }],
     ];
   },
   maze: (name, visit) => (layer) => {
