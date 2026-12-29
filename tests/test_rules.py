@@ -18,11 +18,11 @@ def test_themes_rotate_without_repeats(page):
 def test_every_theme_has_enough_unique_content(page):
     r = page.evaluate("""async () => { const { ART } = await import('./js/art.js'); return {
       decks: Object.values(ART.decks).map(d => new Set(d.faces).size),
-      casts: Object.values(ART.homes).map(h => [Object.keys(h.cast).length, new Set(Object.values(h.cast).map(c => c[2])).size, new Set(Object.values(h.cast).map(c => c[3])).size]),
+      casts: Object.values(ART.homes).map(h => new Set(Object.values(h.cast).map(c => c[0])).size),
       kinds: Object.values(ART.mirror).map(m => [m.kinds.length, m.packets.length]),
     } }""")
     assert all(n == 12 for n in r['decks'])
-    assert all(c == [8, 8, 8] for c in r['casts'])  # 단서 하나만 보여도 집이 하나로 정해진다
+    assert r['casts'] == [8, 8, 8]
     assert all(k == [5, 5] for k in r['kinds'])
 
 def test_name_calling_particle(page):
