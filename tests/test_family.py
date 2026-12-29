@@ -84,10 +84,10 @@ def test_blank_paper_has_no_friends(page):
 
 
 def test_number_friends_come_too(page):
-    """세 자료가 다 있으면 마트 손님 셋이 저마다 다른 자료에서 오고, 숨은그림의 남은 개수도 숫자 친구가 보여 준다"""
+    """세 자료가 다 있으면 마트 손님 셋이 저마다 다른 자료에서 오고, 숨은그림의 남은 개수는 그대로 숫자로 적는다"""
     bring(page, pals_file(), pictures(), family_file()); close(page); fast(page); enter(page, 'market'); ready(page)
     assert ask(page, "return L.querySelectorAll('image[href^=\"data:\"]').length") == 3
     page.evaluate("testing.app.go('home')"); until(page, "document.querySelectorAll('#stage > g').length === 1 && document.getElementById('stage').dataset.scene === 'home'")
     enter(page, 'hidden'); ready(page)
-    cards = ask(page, "return [...L.querySelectorAll('[data-find]')].map(c => [c.dataset.left, c.querySelector('[data-numeral]')?.dataset.numeral, c.querySelectorAll('text').length])")
-    assert cards and all(left == shown and not texts for left, shown, texts in cards)
+    cards = ask(page, "return [...L.querySelectorAll('[data-find]')].map(c => [c.dataset.left, c.querySelector('text')?.textContent, c.querySelectorAll('[data-numeral]').length])")
+    assert cards and all(left == shown and not friends for left, shown, friends in cards)

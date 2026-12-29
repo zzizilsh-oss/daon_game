@@ -5,7 +5,6 @@ import { app, chrome, playRounds } from '../ui.js';
 import { SAY } from '../lines.js';
 import { stories } from '../stories.js';
 import { CUT, paint } from './hide.js';
-import { looksOf, numeral } from '../blocks.js';
 
 const W = 2496, H = 1664, EACH = 3; // 큰 그림의 크기, 종류마다 개수
 const CLOSE = 3.2, PAD = 104, TAP = 12, HOLD = 700, REST = 700; // 가장 크게 볼 때의 배율, 위아래로 더 끌 수 있는 여유, 톡으로 보는 거리와 시간, 가만히 있는 손바닥으로 보는 시간
@@ -103,7 +102,7 @@ export async function start(root) {
     for (let i = 0; i < kinds; i++) {
       const kind = items[i * EACH][0], label = names[kind];
       const card = seat(el('g', {}, hud), (t) => { const p = place(i, t); return [p.x, p.y]; });
-      const face = el('g', {}, card), badge = el('g', {}, card);
+      const face = el('g', {}, card), badge = put(card, '<circle r="15.5" fill="#54442f"/>'), number = text(badge, '', 0, 7.5, 22, '#fffaf0');
       adapt(face, (t) => {
         const { w, h } = place(i, t), a = w - 14, b = h - 24;
         face.innerHTML = `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="16" fill="#fffaf0" stroke="#54442f" stroke-width="3.5"/>${picture(name, kind, -a / 2, -h / 2 + 5, a, b)}`;
@@ -111,11 +110,7 @@ export async function start(root) {
       });
       card.dataset.find = label;
       const count = () => items.filter((it, j) => it[0] === kind && !found.has(j)).length;
-      // 숫자 그림을 넣은 기기에서는 남은 개수만큼의 숫자 친구가 서 있다
-      const show = () => {
-        const n = card.dataset.left = count(); badge.replaceChildren();
-        if (n && looksOf(n).length) move(numeral(badge, n, [40, 46]), 6, -10); else { put(badge, '<circle r="15.5" fill="#54442f"/>'); text(badge, n, 0, 7.5, 22, '#fffaf0'); }
-      };
+      const show = () => { card.dataset.left = number.textContent = count(); }; // 남은 개수는 숫자 그림을 넣은 기기에서도 숫자로 적는다
       show();
       if (!count()) { card.remove(); continue; }
       onTap(card, () => { say(label); wiggle(card, 5); });
