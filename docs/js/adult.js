@@ -90,7 +90,7 @@ function panel() {
   // 따로 넣는 자료는 소스파일 하나에 모두 들어 있다. 무엇이 몇 개 들었는지 보여 준다
   const bar = (str) => {
     const all = inside();
-    $('.dexbar span').textContent = str ?? (all.map((p) => `${p.title} ${p.items.length}`).join(', ') || '소스파일');
+    $('.dexbar span').textContent = str ?? (all.map((p) => `${p.title.replace(/ 도감$/, '')} ${p.items.length}`).join(', ') || '소스파일');
     $('.put').textContent = all.length ? '바꾸기' : '소스파일 넣기';
     $('.drop').hidden = !all.length; $('.drop').textContent = '빼기'; $('.join').hidden = !hasPals();
   };

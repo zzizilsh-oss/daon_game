@@ -88,6 +88,7 @@ html, body {
 #dex .grid { position: absolute; left: 0; right: 0; top: 176px; bottom: 0; padding: 6px 40px 40px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; display: grid; grid-template-columns: repeat(5, 1fr); gap: 18px; align-content: start; }
 #dex .card { background: #f1eadb; border-radius: 28px; padding: 9px 9px 12px; box-shadow: 0 5px 0 #93ab90; font-size: 24px; touch-action: pan-y; }
 #dex .card img { display: block; width: 100%; aspect-ratio: 1; border-radius: 21px; background: #fff; margin-bottom: 8px; }
+#dex img.clear { object-fit: contain; padding: 6%; }
 #dex .card span { display: block; white-space: nowrap; }
 #dex .one { position: absolute; inset: 112px 104px 24px; display: flex; align-items: center; gap: 36px; }
 #dex .one img { flex: none; width: 520px; height: 520px; background: #fff; border: 13px solid #f1eadb; border-radius: 50px; box-shadow: 0 7px 0 #93ab90; touch-action: none; }

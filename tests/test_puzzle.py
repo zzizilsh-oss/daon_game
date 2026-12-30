@@ -111,7 +111,7 @@ def test_pictures_come_from_the_source_file_only_when_put_in(page):
     """넣기 전에는 앱의 동물이, 넣은 뒤에는 넣은 친구들이 그림에 나온다. '놀이에도'를 끄면 다시 앱의 동물이 나온다"""
     begin(page, 'picture'); assert ask(page, 'return L.dataset.kind') == 'animals'
     page.evaluate("testing.app.go('home')"); page.wait_for_timeout(300)
-    put_in(page, source(sample(), pictures())); shows(page, '네모 도감 14, 네모 숫자 22'); close(page)
+    put_in(page, source(sample(), pictures())); shows(page, '네모 14, 네모 숫자 22'); close(page)
     seen = set()
     for _ in range(2): begin(page, 'picture', 1); seen.add(ask(page, 'return L.dataset.kind'))
     assert 'numbers' in seen and seen <= {'numbers', 'own'}

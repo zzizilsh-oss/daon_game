@@ -22,7 +22,7 @@ def pals_file(**change):
 
 
 def bring(pg, data=None):
-    put_in(pg, data or pals_file()); until(pg, "document.querySelector('.dexbar span').textContent === '동그라미 도감 11'")
+    put_in(pg, data or pals_file()); until(pg, "document.querySelector('.dexbar span').textContent === '동그라미 11'")
 
 
 def close(pg): pg.click('#adult .close'); until(pg, "Boolean(document.querySelector('[data-game=dex]')) && document.querySelectorAll('#stage > g').length === 1")
@@ -77,7 +77,7 @@ def test_switch_off_brings_the_old_games_back(page):
 
 
 def test_a_book_without_game_pictures_changes_no_game(page):
-    put_in(page, sample()); until(page, "document.querySelector('.dexbar span').textContent === '네모 도감 14'"); assert page.is_hidden('.dexbar .join')
+    put_in(page, sample()); until(page, "document.querySelector('.dexbar span').textContent === '네모 14'"); assert page.is_hidden('.dexbar .join')
     close(page); fast(page); enter(page, 'cards'); ready(page); assert guests(page) == 0
 
 

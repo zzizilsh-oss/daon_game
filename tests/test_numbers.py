@@ -74,10 +74,10 @@ def test_wrong_answer_asks_to_count_and_nothing_is_lost(page):
 
 def test_both_files_stay_together(page):
     """도감과 숫자 친구를 차례로 넣어도 서로 지우지 않고, 다시 열어도 남는다"""
-    give(page, sample(), '네모 도감 14'); give(page, pictures(), '네모 도감 14, 네모 숫자 22')
+    give(page, sample(), '네모 14'); give(page, pictures(), '네모 14, 네모 숫자 22')
     page.reload(); until(page, 'Boolean(window.testing)'); until(page, "document.querySelectorAll('[data-game]').length === 15")
     assert page.evaluate("document.querySelectorAll('[data-game=numbers] image').length") == 2
-    tap(page, 1070, 62); page.wait_for_selector('.quiz'); solve_quiz(page); assert page.inner_text('.dexbar span') == '네모 도감 14, 네모 숫자 22'
+    tap(page, 1070, 62); page.wait_for_selector('.quiz'); solve_quiz(page); assert page.inner_text('.dexbar span') == '네모 14, 네모 숫자 22'
     page.click('.drop'); page.click('.drop'); until(page, "document.querySelector('.drop').hidden"); page.click('#adult .close')
     until(page, "document.querySelectorAll('[data-game]').length === 14 && !document.querySelector('[data-game=numbers] image')")
 

@@ -1,8 +1,10 @@
-// 내 도감: 어른이 골라 넣은 파일의 그림을 넘겨 보고 이름과 설명을 듣는다.
+// 캐릭터 도감: 어른이 골라 넣은 파일의 그림을 넘겨 보고 이름과 설명을 듣는다. 숫자 그림도 넣었으면 함께 나온다.
 // 파일에 놀이용 그림(cut)도 들어 있으면 다른 놀이에도 나온다(pals.js).
 // 앱에는 그림도 이름도 들어 있지 않다. 넣은 파일은 이 기기 안에만 저장하고 어디로도 보내지 않는다.
 import { adapt, backdrop, say, hush, sound, view, ownVoice } from './core.js';
 import { chrome } from './ui.js';
+import { numberPack } from './blocks.js';
+import { readNumber, blocksIn } from './lines.js';
 
 const box = document.getElementById('dex');
 const FLAG = 'calm-play-dex';
@@ -73,17 +75,34 @@ export function fit() {
 }
 /** 다른 화면으로 갈 때 치운다. */
 export function hideDex() { box.hidden = true; box.replaceChildren(); }
-const shown = () => pack.items.map((a, i) => ({ ...a, i })).filter((a) => !group || a.group === group);
-const tell = (i) => { const a = pack.items[i]; say(...['voice', 'aboutVoice'].filter((k) => a[k]).map((k) => `own:${i}:${k}`)); };
+export const TITLE = '캐릭터 도감';
+const NUMBERS = 'numbers', FILE = 'file';
+/** 볼 것이 하나라도 있는지 */
+export const hasDex = () => Boolean(pack || numberPack());
+/** 도감 파일의 그림에 숫자 그림을 이어 붙인 목록. says는 들려줄 말이다 */
+const everyone = () => [
+  ...(pack?.items ?? []).map((a, i) => ({ ...a, group: a.group ?? FILE, says: ['voice', 'aboutVoice'].filter((k) => a[k]).map((k) => `own:${i}:${k}`) })),
+  ...(numberPack()?.items ?? []).map(({ n, picture }) => ({ name: String(n), picture, about: blocksIn(n), group: NUMBERS, clear: true, says: [...readNumber(n), blocksIn(n)] })),
+].map((a, i) => ({ ...a, i }));
+/** 위쪽 단추로 고를 묶음. 하나뿐이면 단추를 두지 않는다 */
+const groups = () => {
+  const kinds = pack ? [...(pack.groups?.length ? pack.groups : [{ id: FILE, label: pack.title }])] : [];
+  if (numberPack()) kinds.push({ id: NUMBERS, label: numberPack().title });
+  return kinds.length > 1 ? kinds : [];
+};
+let all = []; // 지금 펼친 도감의 그림 모두
+const shown = () => all.filter((a) => !group || a.group === group);
+const tell = (i) => say(...all[i].says);
 
 function list() {
   hush();
   box.replaceChildren();
   const top = make('div', 'top', box);
-  make('h1', '', top, pack.title);
-  if (pack.groups?.length) {
+  make('h1', '', top, TITLE);
+  const kinds = groups();
+  if (kinds.length) {
     const nav = make('div', 'tabs', top);
-    for (const q of [{ id: null, label: '모두' }, ...pack.groups]) {
+    for (const q of [{ id: null, label: '모두' }, ...kinds]) {
       const b = make('button', '', nav, q.label);
       b.ariaPressed = String(group === q.id);
       b.onclick = () => { if (group === q.id) return; group = q.id; scroll = 0; sound.soft(); list(); };
@@ -91,7 +110,7 @@ function list() {
   }
   const grid = make('div', 'grid', box);
   for (const a of shown()) {
-    const b = make('button', 'card', grid), img = make('img', '', b);
+    const b = make('button', 'card', grid), img = make('img', a.clear ? 'clear' : '', b);
     img.alt = ''; img.decoding = 'async'; img.src = a.picture;
     make('span', '', b, a.name);
     b.dataset.item = a.i;
@@ -102,13 +121,13 @@ function list() {
 }
 function open(i) {
   at = i;
-  const a = pack.items[i];
+  const a = all[i];
   box.replaceChildren();
-  const page = make('div', 'one', box), img = make('img', '', page), side = make('div', 'side', page);
+  const page = make('div', 'one', box), img = make('img', a.clear ? 'clear' : '', page), side = make('div', 'side', page);
   img.alt = a.name; img.src = a.picture; img.draggable = false;
   make('h2', '', side, a.name);
   if (a.about) { const p = make('p', '', side); a.about.split(/(?<=[.?!]) /).forEach((line) => make('span', '', p, line)); }
-  if (a.voice) button('say', '다시 듣기', '<path fill="currentColor" d="M4 9.500h3.500L12 6v12l-4.500-3.500H4z"/><path d="M15.500 9.500a4 4 0 0 1 0 5M18 7a8 8 0 0 1 0 10"/>', side, () => tell(at));
+  if (a.says.length) button('say', '다시 듣기', '<path fill="currentColor" d="M4 9.500h3.500L12 6v12l-4.500-3.500H4z"/><path d="M15.500 9.500a4 4 0 0 1 0 5M18 7a8 8 0 0 1 0 10"/>', side, () => tell(at));
   const step = (d) => { const all = shown().map((q) => q.i); sound.soft(); open(all[(all.indexOf(at) + d + all.length) % all.length]); };
   button('round prev', '앞 그림', '<path d="M15 5l-7 7 7 7"/>', box, () => step(-1));
   button('round next', '다음 그림', '<path d="M9 5l7 7-7 7"/>', box, () => step(1));
@@ -127,5 +146,7 @@ export function start(root) {
   chrome(root);
   box.hidden = false;
   adapt(root, fit);
+  all = everyone();
+  if (!groups().some((q) => q.id === group)) { group = null; scroll = 0; }
   list();
 }

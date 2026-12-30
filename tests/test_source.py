@@ -12,7 +12,7 @@ def close(page): page.click('#adult .close')
 
 
 def test_one_file_puts_everything_in(page):
-    put_in(page, source(sample(), pictures())); shows(page, '네모 도감 14, 네모 숫자 22'); close(page)
+    put_in(page, source(sample(), pictures())); shows(page, '네모 14, 네모 숫자 22'); close(page)
     until(page, "document.querySelectorAll('[data-game]').length === 15")
     page.reload(); until(page, 'Boolean(window.testing)')
     assert page.locator('[data-game]').count() == 15 and page.locator('[data-game=numbers] image').count() == 2
@@ -21,14 +21,14 @@ def test_one_file_puts_everything_in(page):
 def test_a_new_source_replaces_the_old_one(page):
     """먼저 따로 넣은 자료도 새 소스파일의 것으로 바뀌고, 겹쳐 남지 않는다"""
     old = sample(3); old['title'] = '옛 도감'
-    put_in(page, old); shows(page, '옛 도감 3'); close(page)
-    put_in(page, source(sample(), pictures())); shows(page, '네모 도감 14, 네모 숫자 22'); close(page)
+    put_in(page, old); shows(page, '옛 3'); close(page)
+    put_in(page, source(sample(), pictures())); shows(page, '네모 14, 네모 숫자 22'); close(page)
     put_in(page, source(pictures(skip=(5,)))); shows(page, '네모 숫자 21'); close(page)  # 새 소스파일에 없는 것은 빠진다
-    page.reload(); until(page, 'Boolean(window.testing)'); assert page.locator('[data-game]').count() == 14
+    page.reload(); until(page, 'Boolean(window.testing)'); assert page.locator('[data-game]').count() == 15  # 숫자 그림만 있어도 도감은 있다
 
 
 def test_a_wrong_part_changes_nothing(page):
-    put_in(page, source(sample(), pictures())); shows(page, '네모 도감 14, 네모 숫자 22'); close(page)
+    put_in(page, source(sample(), pictures())); shows(page, '네모 14, 네모 숫자 22'); close(page)
     bad = pictures(); bad['items'][2]['picture'] = 'https://example.com/a.png'
     put_in(page, source(sample(2), bad)); shows(page, '그림이 잘못됐어요'); close(page)
     page.reload(); until(page, 'Boolean(window.testing)')
@@ -57,7 +57,7 @@ def test_tool_joins_files_and_the_last_one_wins(tmp_path):
 def test_market_mixes_both_kinds_of_guests(page):
     """도감 친구와 숫자 친구가 다 있으면 손님으로 섞여 온다"""
     from test_pals import pals_file
-    put_in(page, source(pals_file(), pictures())); shows(page, '동그라미 도감 11, 네모 숫자 22'); close(page)
+    put_in(page, source(pals_file(), pictures())); shows(page, '동그라미 11, 네모 숫자 22'); close(page)
     page.evaluate("document.fonts.ready.then(() => 1)"); enter(page, 'market'); ready(page)
     art = ask(page, "return [...L.querySelectorAll('image')].map((n) => n.getAttribute('href'))")
     numbers = {a['picture'] for a in pictures()['items']}

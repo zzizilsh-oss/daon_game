@@ -3,8 +3,8 @@ import { ART } from './art.js';
 import { put, el, move, text, onTap, tween, wait, fade, shuffle, calling, say, sound, session, line, adapt, seat, backdrop, view } from './core.js';
 import { app, sunTrack, lockButton } from './ui.js';
 import { SAY } from './lines.js';
-import { dexPack } from './dex.js';
-import { lookOf } from './blocks.js';
+import { dexPack, hasDex, TITLE } from './dex.js';
+import { lookOf, looksOf } from './blocks.js';
 
 const drawn = (name, u, x, y) => { const { kinds, colors, base, shapes } = ART.tangram, q = shapes[name]; return q.slots.map(([i, a, b, turn, flip]) => `<polygon transform="translate(${x + a * u} ${y + b * u}) rotate(${turn * 45}) scale(${flip ? -u : u} ${u})" points="${base[kinds[i]].join(' ')}" fill="${colors[i]}" stroke="#fbf7ea" stroke-width=".045" stroke-linejoin="round"/>`).join('') + q.eyes.map(([a, b]) => `<circle cx="${x + a * u}" cy="${y + b * u}" r="${u * 0.1}" fill="#33413f"/>`).join(''); };
 const at = (svg, x, y, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})">${svg}</g>`;
@@ -26,10 +26,11 @@ const GAMES = [
   ['tangram', '칠교 놀이', () => `<rect width="1133" height="744" fill="#d9c7a3"/><path d="M0 250H1133M0 430H1133" stroke="#cdb98f" stroke-width="5"/>` + drawn('고양이', 72, 520, 330), 236, 146, 560],
   ['numbers', '숫자 친구', () => ART.bg.meadow + [[2, 250], [3, 400]].map(([n, x]) => at(lookOf(n), x, 560, n === 3 && lookOf(3).startsWith('<image') ? 1.5 : 1.3)).join(''), 130, 330, 390],
 ];
-/** 넣어 둔 도감이 있으면 맨 뒤에 한 칸 더 보여 준다. 그림은 도감의 첫 그림이다. */
+/** 넣어 둔 도감이 있으면 맨 뒤에 한 칸 더 보여 준다. 그림은 도감의 첫 그림과 숫자 1의 친구다. */
 const dexTile = () => {
-  const p = dexPack();
-  return p ? [['dex', p.title, () => `<rect width="400" height="400" fill="#fff"/><image href="${p.items[0].picture}" x="60" y="0" width="280" height="280"/>`, 0, 0, 400]] : [];
+  if (!hasDex()) return [];
+  const first = dexPack()?.items[0].picture, one = looksOf(1)[0], both = first && one;
+  return [['dex', TITLE, () => '<rect width="400" height="400" fill="#fff"/>' + (first ? `<image href="${first}" x="${both ? 6 : 60}" y="${both ? 10 : 0}" width="${both ? 226 : 280}" height="${both ? 226 : 280}"/>` : '') + (one ? at(one, both ? 310 : 200, 232, both ? 1.2 : 1.45) : ''), 0, 0, 400]];
 };
 export function home(root) {
   adapt(root, (tall) => {

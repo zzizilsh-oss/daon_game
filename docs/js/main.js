@@ -27,7 +27,7 @@ let now = null, root = null, warned = false;
 let stale = false; // 새 버전을 다 받았다. 놀이를 끊지 않고 첫 화면에서만 바꾼다.
 
 app.go = (name) => {
-  if (name === 'dex' && !dex.dexPack()) name = 'home'; // 도감을 뺀 뒤에는 첫 화면으로
+  if (name === 'dex' && !dex.hasDex()) name = 'home'; // 도감을 뺀 뒤에는 첫 화면으로
   if (name !== 'sleep' && name !== 'end') {
     if (session.ended) name = 'end';
     else if (session.over) name = 'sleep';
