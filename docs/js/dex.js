@@ -4,7 +4,7 @@
 import { adapt, backdrop, say, hush, sound, view, ownVoice } from './core.js';
 import { chrome } from './ui.js';
 import { numberPack } from './blocks.js';
-import { readNumber, blocksIn } from './lines.js';
+import { readNumber, blocksIn, stillN } from './lines.js';
 
 const box = document.getElementById('dex');
 const FLAG = 'calm-play-dex';
@@ -79,10 +79,19 @@ export const TITLE = '캐릭터 도감';
 const NUMBERS = 'numbers', FILE = 'file';
 /** 볼 것이 하나라도 있는지 */
 export const hasDex = () => Boolean(pack || numberPack());
+/** 숫자마다 한 칸. 모양이 여럿이면 looks에 모아 한 화면에서 함께 보여 준다 */
+const numbers = () => {
+  const by = new Map();
+  for (const a of numberPack()?.items ?? []) by.set(a.n, [...(by.get(a.n) ?? []), a]);
+  return [...by].sort(([a], [b]) => a - b).map(([n, looks]) => {
+    const many = looks.length > 1 && n > 0, about = [blocksIn(n), ...(many ? [stillN(n)] : [])];
+    return { name: String(n), picture: looks[0].picture, looks, about: about.join(' '), lines: about, group: NUMBERS, clear: true, says: [...readNumber(n), ...about] };
+  });
+};
 /** 도감 파일의 그림에 숫자 그림을 이어 붙인 목록. says는 들려줄 말이다 */
 const everyone = () => [
   ...(pack?.items ?? []).map((a, i) => ({ ...a, group: a.group ?? FILE, says: ['voice', 'aboutVoice'].filter((k) => a[k]).map((k) => `own:${i}:${k}`) })),
-  ...(numberPack()?.items ?? []).map(({ n, picture }) => ({ name: String(n), picture, about: blocksIn(n), group: NUMBERS, clear: true, says: [...readNumber(n), blocksIn(n)] })),
+  ...numbers(),
 ].map((a, i) => ({ ...a, i }));
 /** 위쪽 단추로 고를 묶음. 하나뿐이면 단추를 두지 않는다 */
 const groups = () => {
@@ -119,14 +128,27 @@ function list() {
   grid.scrollTop = scroll;
   grid.onscroll = () => { scroll = grid.scrollTop; };
 }
+/** 여러 모양을 한 줄에 모두 들어가는 크기로 놓는다. 하나씩 차례로 나타나고, 누르면 다시 뛰어오른다 */
+function parade(page, a) {
+  const panel = make('div', 'looks', page), [W, H] = view.tall ? [590, 470] : [850, 350], gap = view.tall ? 14 : 34;
+  const h = Math.min(H, (W - gap * (a.looks.length - 1)) / a.looks.reduce((sum, q) => sum + q.w / q.h, 0));
+  panel.style.gap = `${gap}px`;
+  a.looks.forEach((q, j) => {
+    const img = make('img', 'look', panel);
+    img.alt = `${a.name}, ${j + 1}번째 모양`; img.src = q.picture; img.draggable = false;
+    img.style.width = `${(h * q.w) / q.h}px`; img.style.height = `${h}px`; img.style.animationDelay = `${j * 0.45}s`;
+    img.onclick = () => { sound.soft(); img.style.animation = 'none'; img.getBoundingClientRect(); img.style.animation = ''; img.style.animationDelay = '0s'; };
+  });
+  return panel;
+}
 function open(i) {
   at = i;
   const a = all[i];
   box.replaceChildren();
-  const page = make('div', 'one', box), img = make('img', a.clear ? 'clear' : '', page), side = make('div', 'side', page);
-  img.alt = a.name; img.src = a.picture; img.draggable = false;
+  const many = a.looks?.length > 1, page = make('div', many ? 'one many' : 'one', box), img = many ? parade(page, a) : make('img', a.clear ? 'clear' : '', page), side = make('div', 'side', page);
+  if (!many) { img.alt = a.name; img.src = a.picture; img.draggable = false; }
   make('h2', '', side, a.name);
-  if (a.about) { const p = make('p', '', side); a.about.split(/(?<=[.?!]) /).forEach((line) => make('span', '', p, line)); }
+  if (a.about) { const p = make('p', '', side); (a.lines ?? a.about.split(/(?<=[.?!]) /)).forEach((line) => make('span', '', p, line)); }
   if (a.says.length) button('say', '다시 듣기', '<path fill="currentColor" d="M4 9.500h3.500L12 6v12l-4.500-3.500H4z"/><path d="M15.500 9.500a4 4 0 0 1 0 5M18 7a8 8 0 0 1 0 10"/>', side, () => tell(at));
   const step = (d) => { const all = shown().map((q) => q.i); sound.soft(); open(all[(all.indexOf(at) + d + all.length) % all.length]); };
   button('round prev', '앞 그림', '<path d="M15 5l-7 7 7 7"/>', box, () => step(-1));
@@ -134,7 +156,7 @@ function open(i) {
   button('round all', '모두 보기', '<path fill="currentColor" stroke="none" d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/>', box, () => { sound.soft(); list(); const c = box.querySelector(`[data-item="${at}"]`); c?.scrollIntoView({ block: 'nearest' }); });
   // 그림을 옆으로 밀어도 넘어간다
   let from = null;
-  img.onpointerdown = (e) => { from = e.clientX; try { img.setPointerCapture(e.pointerId); } catch { /* 이미 뗀 손가락 */ } };
+  img.onpointerdown = (e) => { from = e.clientX; if (!many) try { img.setPointerCapture(e.pointerId); } catch { /* 이미 뗀 손가락 */ } };
   img.onpointercancel = () => { from = null; };
   img.onpointerup = (e) => { const d = from === null ? 0 : e.clientX - from; from = null; if (Math.abs(d) > 40) step(d < 0 ? 1 : -1); };
   tell(i);

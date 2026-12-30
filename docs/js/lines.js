@@ -65,6 +65,8 @@ export const glyphDone = (ch) => {
 /** 캐릭터 도감에서 숫자를 읽고 블록 수를 말한다 */
 export const readNumber = (n) => (n ? [sino(n), COUNT[n]] : ['영']);
 export const blocksIn = (n) => (n ? `블록이 ${n === 20 ? '스무' : `${n > 10 ? '열' : ''}${n === 10 ? '열' : BEFORE[n % 10]}`} 개야.` : '블록이 하나도 없어.');
+/** 모양이 여럿인 숫자에서, 모양이 바뀌어도 수는 그대로라고 말한다 */
+export const stillN = (n) => `변신! 모양이 달라져도 ${josa(COUNT[n], '이야', '야')}.`;
 export function everyLine(layer) {
   const { learn, trace, draw, mirror, decks } = ART, told = [];
   const tell = (story) => { story(layer).forEach(([str]) => told.push(str.replaceAll('\n', ' '))); layer.replaceChildren(); };
@@ -90,7 +92,7 @@ export function everyLine(layer) {
     ...Object.keys(trace.pictures).flatMap((p) => skies.map((s) => dotsDone(p, s))), ...Object.keys(trace.shapes).map(forksDone), // 도감 친구는 이름을 따로 들려주고 '친구'라고 부른다
     ...skies.map((s) => dotsDone('친구', s)), copyStart('친구'), ...['forest', 'farm', 'winter'].map((p) => copyDone('친구', p)), paintStart('친구'), paintDone('친구'),
     ...Object.entries(draw.models).flatMap(([n, m]) => [copyStart(n), copyDone(n, m.place)]), ...Object.keys(draw.scenes).flatMap((n) => [paintStart(n), paintDone(n)])];
-  const clear = [...COUNT.slice(1), ...range(21, (n) => [...readNumber(n - 1), blocksIn(n - 1)]).flat(), ...range(9, (n) => [...plusAsk(n, n), ...minusAsk(n, n)]).flat(), ...range(20, sino), ...range(20, dotsMore), ...Object.values(LETTER_NAMES), ...Object.values(THINGS).flat(),
+  const clear = [...COUNT.slice(1), ...range(21, (n) => [...readNumber(n - 1), blocksIn(n - 1)]).flat(), ...range(20, stillN), ...range(9, (n) => [...plusAsk(n, n), ...minusAsk(n, n)]).flat(), ...range(20, sino), ...range(20, dotsMore), ...Object.values(LETTER_NAMES), ...Object.values(THINGS).flat(),
     ...Object.values(learn.goods).map((g) => g[0]), ...words, ...words.flatMap((w) => [...w]), ...WAYS,
     ...Object.entries(trace.strokes).flatMap(([ch, s]) => [...s.map((_, i) => stroke(ch, i, s.length)), ...glyphDone(ch)]),
     ...TEENS.flatMap((ch) => [...teenStart(ch), ...glyphDone(ch)]), ...draw.crayons.map((q) => q[0]), ...Object.values(ART.fishing.cast).map((f) => f.name), ...dinos,

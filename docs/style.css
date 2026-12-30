@@ -103,6 +103,13 @@ html, body {
 #dex .prev { left: 16px; top: 354px; }
 #dex .next { right: 16px; top: 354px; }
 #dex .all { right: 26px; top: 116px; }
+#dex .many { flex-direction: column; justify-content: center; gap: 22px; }
+#dex .looks { position: relative; flex: none; width: 925px; height: 426px; display: flex; align-items: center; justify-content: center; background: #fff; border: 13px solid #f1eadb; border-radius: 50px; box-shadow: 0 7px 0 #93ab90; touch-action: none; }
+#dex .one .look { width: auto; height: auto; background: none; border: 0; border-radius: 0; box-shadow: none; animation: change .55s ease-out both; }
+@keyframes change { 0% { opacity: 0; transform: scale(.3) rotate(-14deg); } 65% { opacity: 1; transform: scale(1.08) rotate(3deg); } 100% { opacity: 1; transform: none; } }
+#dex:not(.tall) .many .side { flex: none; width: 100%; display: flex; align-items: center; justify-content: center; gap: 36px; }
+#dex:not(.tall) .many h2 { font-size: 92px; }
+#dex:not(.tall) .many .side p, #dex:not(.tall) .many .say { margin-top: 0; }
 #dex.tall { width: 744px; height: 1133px; }
 #dex.tall .top { left: 30px; right: 30px; }
 #dex.tall h1 { font-size: 34px; }
@@ -111,6 +118,7 @@ html, body {
 #dex.tall .card { font-size: 21px; }
 #dex.tall .one { inset: 112px 40px 40px; flex-direction: column; gap: 26px; }
 #dex.tall .one img { width: 528px; height: 528px; }
+#dex.tall .looks { width: 664px; height: 528px; }
 #dex.tall .side { flex: none; width: 100%; }
 #dex.tall h2 { font-size: 64px; }
 #dex.tall .side p { font-size: 32px; margin-top: 14px; }

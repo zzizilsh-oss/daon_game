@@ -98,23 +98,27 @@ def test_opens_offline(context, server):
 
 @pytest.mark.parametrize('side', ['wide', 'tall'])
 def test_number_friends_are_in_the_book_too(page, side):
-    """숫자 그림도 넣으면 도감의 묶음 하나로 나온다. 다른 모양은 저마다 한 칸이고, 숫자와 블록 수를 읽어 준다"""
+    """숫자 그림도 넣으면 도감의 묶음 하나로 나온다. 같은 숫자는 모양이 달라도 한 칸이고, 누르면 모든 모양이 함께 나온다"""
     from test_numbers import pictures
     if side == 'tall': turn(page)
     put_in(page, dict(kind='calm-play-source', version=1, parts=[sample(), pictures()])); until(page, "document.querySelector('.dexbar span').textContent === '네모 14, 네모 숫자 22'")
     page.click('#adult .close'); until(page, "Boolean(document.querySelector('[data-game=dex]')) && document.querySelectorAll('#stage > g').length === 1")
     assert '캐릭터 도감' in page.text_content('[data-game=dex]')
-    open_dex(page); assert page.inner_text('#dex h1') == '캐릭터 도감' and page.locator('#dex .card').count() == 14 + 22
+    open_dex(page); assert page.inner_text('#dex h1') == '캐릭터 도감' and page.locator('#dex .card').count() == 14 + 21
     top = page.evaluate("[...document.querySelectorAll('#dex .top > *, #dex .tabs button')].map(n => { const r = n.getBoundingClientRect(); return [r.left, r.right, n.scrollWidth <= n.clientWidth + 1] })")
     assert all(l >= 0 and r <= page.evaluate('innerWidth') and fits for l, r, fits in top) and top[0][1] <= top[1][0]
-    page.click("#dex .tabs button:has-text('네모 숫자')"); assert page.locator('#dex .card').count() == 22
-    page.evaluate(SPY); page.click('#dex .card >> nth=4'); assert name(page) == '4' and page.inner_text('#dex .side p') == '블록이 네 개야.'
-    until(page, 'played.length === 3')
-    page.click('#dex .next'); assert name(page) == '4'; page.click('#dex .next'); assert name(page) == '5'
+    page.click("#dex .tabs button:has-text('네모 숫자')"); assert page.locator('#dex .card').count() == 21
+    page.evaluate(SPY); page.click('#dex .card >> nth=4'); assert name(page) == '4' and page.inner_text('#dex .side p').split('\n') == ['블록이 네 개야.', '변신! 모양이 달라져도 넷이야.']
+    looks = page.evaluate("(() => { const p = document.querySelector('#dex .looks').getBoundingClientRect(); return [...document.querySelectorAll('#dex .look')].map(n => [n.offsetLeft, n.offsetLeft + n.offsetWidth, n.offsetTop, n.offsetTop + n.offsetHeight, n.parentNode.clientWidth, n.parentNode.clientHeight]) })()")
+    assert len(looks) == 2 and looks[0][1] <= looks[1][0] and all(q[0] >= 0 and q[1] <= q[4] and q[2] >= 0 and q[3] <= q[5] for q in looks)
+    until(page, 'played.length === 4')
+    page.click('#dex .look >> nth=1'); assert name(page) == '4'
+    page.click('#dex .next'); assert name(page) == '5' and page.locator('#dex .look').count() == 0 and page.inner_text('#dex .side p') == '블록이 다섯 개야.'
+    page.click('#dex .prev'); assert name(page) == '4' and page.locator('#dex .look').count() == 2
 
 
 def test_number_friends_alone_make_a_book(page):
     from test_numbers import pictures
     put_in(page, pictures()); until(page, "document.querySelector('.dexbar span').textContent === '네모 숫자 22'"); page.click('#adult .close')
-    until(page, "document.querySelectorAll('[data-game]').length === 15"); open_dex(page); assert page.locator('#dex .card').count() == 22 and page.locator('#dex .tabs').count() == 0
+    until(page, "document.querySelectorAll('[data-game]').length === 15"); open_dex(page); assert page.locator('#dex .card').count() == 21 and page.locator('#dex .tabs').count() == 0
     page.click('#dex .card >> nth=0'); assert page.inner_text('#dex .side p') == '블록이 하나도 없어.'
