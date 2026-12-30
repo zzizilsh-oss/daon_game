@@ -1,9 +1,12 @@
 // 배우는 놀이가 함께 쓰는 쟁반: 글자 친구들
 import { el, move, touchable, sound, say, text, wiggle, seat, settle, either, adapt, put, line } from './core.js';
 import { LETTER_NAMES } from './korean.js';
+import { letterLook } from './letters.js';
 
 export function letterFriend(parent, body, ch, x, y, k) {
-  const n = put(parent, body, x, y, k);
+  const n = put(parent, '', x, y, k);
+  if (letterLook(n, ch, 0, 0, 124, 132)) return n; // 어른이 넣은 그림이 있으면 그 친구가 나온다
+  n.innerHTML = body;
   text(n, ch, 0, 44, 72, '#f6f8f0');
   return n;
 }

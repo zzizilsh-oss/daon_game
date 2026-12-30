@@ -113,7 +113,9 @@ html, body {
 #dex.tall { width: 744px; height: 1133px; }
 #dex.tall .top { left: 30px; right: 30px; }
 #dex.tall h1 { font-size: 34px; }
-#dex.tall .tabs button { padding: 0 20px; }
+#dex.tall .tabs { gap: 6px; }
+#dex.tall .tabs button { padding: 0 13px; font-size: 19px; white-space: nowrap; }
+#dex.tall .top h1 { font-size: 30px; white-space: nowrap; }
 #dex.tall .grid { grid-template-columns: repeat(4, 1fr); gap: 16px; padding: 6px 30px 40px; }
 #dex.tall .card { font-size: 21px; }
 #dex.tall .one { inset: 112px 40px 40px; flex-direction: column; gap: 26px; }

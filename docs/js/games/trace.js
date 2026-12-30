@@ -8,6 +8,7 @@ import { stories } from '../stories.js';
 import { josa, sino } from '../korean.js';
 import { train } from './train.js';
 import { looksOf, into, numeral } from '../blocks.js';
+import { letterLook } from '../letters.js';
 
 const REACH = 62; // 손가락이 선에서 이만큼 벗어나도 따라오는 것으로 본다
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -230,6 +231,8 @@ function letters(layer, sky, skyName, mode, finish) {
     const whole = el('g', {}, board); whole.append(sheet, done); board.insertBefore(whole, ink.parentNode); move(whole, 0, 0);
     // 글자를 왼쪽(세로에서는 위쪽)으로 옮기고 그 옆에 낱말 그림을 놓는다
     await settle(whole, 800, (t) => (teen ? (t ? [172, -113, 0.72] : [-110, 89, 0.72]) : t ? [215, 21, 0.62] : [-145, 67, 0.82]));
+    const awake = mode === 'hangul' && letterLook(whole, ch, 566.5, 372, 430, 440); // 다 쓴 글자가 그 글자 친구로 깨어난다
+    if (awake) { fade(awake, 0, 1, 500); fade(sheet, 1, 0, 500); fade(done, 1, 0, 500); }
     const right = seat(el('g', {}, layer), (t) => (t && !teen ? [-497, 306, 1.1] : [0, 0, 1]));
     const photos = mode === 'hangul' ? [] : looksOf(Number(ch));
     if (photos.length) { // 어른이 넣은 그림이 있으면 그 숫자의 모든 모습이 나란히 나온다
