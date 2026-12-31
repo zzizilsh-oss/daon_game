@@ -1,7 +1,7 @@
-// 칠교 놀이: 일곱 조각을 손가락으로 옮기고, 톡 눌러 돌려서 그림을 맞춘다. 다 맞추면 둥근 그림으로 바뀌어 움직인다.
+// 칠교 놀이: 조각은 처음부터 맞는 방향으로 놓여 있어, 손가락으로 옮기기만 하면 그림이 맞는다(톡 누르면 돌기도 한다). 다 맞추면 둥근 그림으로 바뀌어 움직인다.
 // 조각을 두 개에서 여섯 개만 쓰는 모양이 대부분이고, 마지막 판에는 가끔 일곱 조각 모양이 나온다.
 import { ART } from '../art.js';
-import { put, el, move, wiggle, wait, tween, fade, everyFrame, pick, shuffle, settings, sound, say, line, nextTheme, touchable, adapt, seat, settle, view, rand, INK } from '../core.js';
+import { put, el, move, wiggle, wait, tween, fade, everyFrame, pick, shuffle, settings, sound, say, line, nextTheme, touchable, adapt, seat, settle, view, INK } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
 import { SAY, tangramStart, tangramDone } from '../lines.js';
 import { stories, TALES } from '../stories.js';
@@ -114,10 +114,7 @@ export function start(root) {
 
     const pieces = slots.map((slot) => {
       const { kind, i } = slot, given = !open.includes(slot);
-      const flips = kind === 'P' ? 2 : 1, piece = { kind, i, turn: 0, flip: 0, slot: null, spot: null, loose: false };
-      if (level === 1 || given) Object.assign(piece, { turn: slot.turn, flip: slot.flip });
-      // 처음부터 맞는 방향으로 놓인 조각이 없게 한다
-      else do { piece.turn = rand(8); piece.flip = rand(flips); } while (slots.some((s) => s.kind === kind && same(kind, s, piece)));
+      const piece = { kind, i, turn: slot.turn, flip: slot.flip, slot: null, spot: null, loose: false }; // 제자리와 같은 방향으로 시작한다
       const g = piece.g = put(set, '');
       g.dataset.piece = i;
       const spin = piece.spin = el('g', {}, g);
@@ -138,6 +135,7 @@ export function start(root) {
         if (level === 3) to = fits(kind, at, whole, others(), reach);
         else {
           const s = slots.filter((q) => q.kind === kind && !q.by && close(q) < reach * 1.3).sort((a, b) => close(a) - close(b))[0];
+          piece.near = s;
           if (s && same(kind, s, piece)) { to = { x: s.x, y: s.y, turn: piece.turn, flip: piece.flip }; s.by = piece; piece.slot = s; } else if (s) return 'turn';
         }
         if (!to) return null;
@@ -185,7 +183,10 @@ export function start(root) {
           piece.loose = true;
           const at = { x: (g.pos.x - cx) / unit, y: (g.pos.y - cy) / unit };
           seat(g, () => [cx + at.x * unit, cy + at.y * unit, unit / 100]);
-          if (check() === 'turn') hint(g.pos);
+          if (check() !== 'turn') return;
+          // 똑같이 생긴 조각과 자리가 바뀐 것이면, 돌리라고 하지 않고 이 자리에 맞는 조각이 흔들린다
+          const twin = pieces.find((q) => q !== piece && !q.spot && q.kind === kind && same(kind, piece.near, q));
+          if (twin) wiggle(twin.g, 9); else hint(g.pos);
         },
       });
       return piece;
@@ -204,7 +205,7 @@ export function start(root) {
       const done = (s) => pieces.some((p) => p.spot && p.kind === s.kind && Math.hypot(p.spot.x - s.x, p.spot.y - s.y) < 0.05 && same(s.kind, s, p));
       const wrong = pieces.find((p) => p.spot && !p.given && !slots.some((s) => s.kind === p.kind && Math.hypot(p.spot.x - s.x, p.spot.y - s.y) < 0.05));
       if (wrong) { wiggle(wrong.g, 8); return; }
-      const s = slots.find((q) => !done(q)), p = s && pieces.find((q) => !q.spot && q.kind === s.kind);
+      const s = slots.find((q) => !done(q)), rest = s ? pieces.filter((q) => !q.spot && q.kind === s.kind) : [], p = rest.find((q) => same(s.kind, s, q)) ?? rest[0];
       if (!p) return;
       const g = seat(el('g', {}, help), () => [cx + s.x * unit, cy + s.y * unit, unit / 100]);
       g.innerHTML = `<g transform="rotate(${s.turn * 45}) scale(${s.flip ? -1 : 1} 1)">${poly(s.kind, `fill="${COLORS[p.i]}" fill-opacity=".35" stroke="#5f7f6c" stroke-width="6" stroke-dasharray="14 12"`)}</g>`;
@@ -255,7 +256,8 @@ export function start(root) {
     }
     // 자동 점검에서 읽는 것
     layer.peek = () => pieces.map((p) => {
-      const s = p.slot || (level < 3 && open.find((q) => q.i === p.i && !q.by)) || open.find((q) => q.kind === p.kind && (level === 3 ? !pieces.some((o) => o.spot && Math.hypot(o.spot.x - q.x, o.spot.y - q.y) < 0.05) : !q.by));
+      const free = open.filter((q) => q.kind === p.kind && (level === 3 ? !pieces.some((o) => o.spot && Math.hypot(o.spot.x - q.x, o.spot.y - q.y) < 0.05) : !q.by));
+      const s = p.slot || free.find((q) => q.i === p.i) || free[0];
       let taps = 0;
       if (s && !p.spot) for (const t = { turn: p.turn, flip: p.flip, n: p.taps ?? 0 }; !same(p.kind, s, t) && taps < 9; taps++) { t.turn += 1; t.n += 1; if (p.kind === 'P' && t.n % 4 === 0) t.flip = 1 - t.flip; }
       return { i: p.i, kind: p.kind, done: Boolean(p.spot), x: p.g.pos?.x, y: p.g.pos?.y, taps, to: s && [cx + s.x * unit, cy + s.y * unit] };
