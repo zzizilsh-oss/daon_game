@@ -6,7 +6,7 @@ import { SAY, dinoFound } from '../lines.js';
 import { stories } from '../stories.js';
 import { start as jigsaw } from './jigsaw.js';
 
-const STUCK = 16, NEAR = 64; // 이만큼(초) 막히면 알려 주기, 이만큼 가까이 놓으면 붙는다
+const STUCK = 16, NEAR = 64, FAINT = 0.5; // 이만큼(초) 막히면 알려 주기, 이만큼 가까이 놓으면 붙는다, 뼈가 들어갈 자리를 이만큼 흐리게 보여 준다
 const EASEL = { 1: { wide: [[30, 112, 660, 602]], tall: [[26, 110, 692, 610]] }, 2: { wide: [[30, 112, 522, 330], [580, 112, 522, 330]], tall: [[26, 110, 338, 440], [380, 110, 338, 440]] } };
 const TRAY = { 1: { wide: [712, 112, 392, 602], tall: [26, 742, 692, 366] }, 2: { wide: [30, 460, 1072, 256], tall: [26, 574, 692, 534] } };
 const way = (t) => (t ? 'tall' : 'wide');
@@ -50,10 +50,10 @@ function bones(root) {
 
     // ---- 뼈대가 설 판. 그림자가 있고, 쉬움에서는 뼈의 자리도 흐리게 보인다 ----
     const boards = who.map((k, i) => {
-      const d = dinos[k], b = put(layer, `<g opacity="${level === 1 ? 0.42 : 0.62}">${shadow(d.live, i ? '#8fa39b' : '#a3957a')}</g>`), at = {};
+      const d = dinos[k], b = put(layer, `<g opacity=".42">${shadow(d.live, i ? '#8fa39b' : '#a3957a')}</g>`), at = {};
       for (const n of order) if (d.bones[n]) { at[n] = put(b, d.bones[n]); at[n].dataset.part = n; at[n].setAttribute('opacity', 1); }
       const whole = b.getBBox();
-      for (const n of Object.values(at)) n.setAttribute('opacity', level === 1 ? 0.45 : 0);
+      for (const n of Object.values(at)) n.setAttribute('opacity', FAINT);
       b.setAttribute('pointer-events', 'none');
       const spot = (t) => { const [x, y, w, h] = EASEL[count][way(t)][i], z = Math.min((w - 60) / whole.width, (h - 60) / whole.height, 1.6); return [x + w / 2 - (whole.x + whole.width / 2) * z, y + h / 2 - (whole.y + whole.height / 2) * z, z]; };
       return { k, d, g: seat(b, spot), at, whole, spot };
@@ -79,8 +79,8 @@ function bones(root) {
       return [way(t), layOut(pieces.map((p) => p.size), [x + 22, y + 22, w - 44, h - 44], Math.min(...boards.map((b) => b.spot(t)[2])) * (two ? 1.6 : 1), keys)];
     }));
     const target = (p) => { const [x, y, k] = p.b.spot(view.tall); return [x + p.cx * k, y + p.cy * k, k]; };
-    /** 뼈가 갈 자리를 잠깐 비춰 준다 */
-    const flash = (p) => p.names.forEach((n) => { const s = p.b.at[n]; tween(s, 2600, (t) => { if (!p.done) s.setAttribute('opacity', Math.max(level === 1 ? 0.45 : 0, 0.75 * Math.sin(Math.PI * t))); }); });
+    /** 뼈가 갈 자리를 세 번 또렷하게 비춰 준다 */
+    const flash = (p) => p.names.forEach((n) => { const s = p.b.at[n]; tween(s, 2600, (t) => { if (!p.done) s.setAttribute('opacity', FAINT + 0.45 * Math.sin(3 * Math.PI * t) ** 2); }); });
     pieces.forEach((p, i) => {
       const { g } = p, lay = (t) => spots[way(t)][i];
       seat(g, lay);
