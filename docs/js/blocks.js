@@ -15,10 +15,10 @@ export function readNumbers(str) {
   if (p?.kind !== KIND || p.version !== 1 || typeof p.title !== 'string' || !p.title.trim() || p.title.length > 20) throw new Error('숫자 친구 파일이 아니에요');
   if (!Array.isArray(p.items) || !p.items.length || p.items.length > 100) throw new Error('그림이 없어요');
   for (const a of p.items) if (!Number.isInteger(a?.n) || a.n < 0 || a.n > 20 || !PICTURE.test(a.picture) || !size(a.w) || !size(a.h)) throw new Error('그림이 잘못됐어요');
-  // 함께 다니는 무리: 이름과 설명, 그리고 items에서 몇 번째 그림들이 모이는지
+  // 함께 다니는 무리: 이름과 설명, 그리고 items에서 몇 번째 그림들이 모이는지. sizes(0.2~1)는 서로의 키로, 블록 크기를 맞출 때 적는다
   const words = (v, max) => typeof v === 'string' && v.trim() !== '' && v.length <= max, squads = p.squads ?? [];
   if (!Array.isArray(squads) || squads.length > 12) throw new Error('무리가 잘못됐어요');
-  for (const q of squads) if (!words(q?.name, 12) || !words(q.about, 60) || !Array.isArray(q.items) || q.items.length < 2 || q.items.length > 10 || !q.items.every((i) => p.items[i])) throw new Error('무리가 잘못됐어요');
+  for (const q of squads) if (!words(q?.name, 12) || !words(q.about, 60) || !Array.isArray(q.items) || q.items.length < 2 || q.items.length > 10 || !q.items.every((i) => p.items[i]) || (q.sizes !== undefined && !(Array.isArray(q.sizes) && q.sizes.length === q.items.length && q.sizes.every((k) => k >= 0.2 && k <= 1)))) throw new Error('무리가 잘못됐어요');
   return p;
 }
 const store = (mode, work) => new Promise((ok, no) => {

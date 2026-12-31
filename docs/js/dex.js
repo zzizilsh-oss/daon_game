@@ -92,7 +92,7 @@ const numbers = () => {
 };
 /** 숫자들이 모인 무리마다 한 칸. 목록에서는 무리의 친구들을 작게 모아 보여 준다 */
 const squads = () => (numberPack()?.squads ?? []).map((q) => {
-  const looks = q.items.map((i) => numberPack().items[i]);
+  const looks = q.items.map((i, j) => ({ ...numberPack().items[i], size: q.sizes?.[j] }));
   return { name: q.name, looks, team: true, about: q.about, lines: [q.about], group: NUMBERS, clear: true, says: looks.flatMap((a) => readNumber(a.n)) };
 });
 /** 글자마다 한 칸. 글자 이름과 그 글자가 든 낱말을 들려준다 */
@@ -140,18 +140,19 @@ function list() {
   grid.scrollTop = scroll;
   grid.onscroll = () => { scroll = grid.scrollTop; };
 }
+/** 높이 h인 줄에서 그림 하나의 너비 */
+const width = (q, h, W) => Math.min((h * (q.size ?? 1) * q.w) / q.h, W * 0.48);
 /**
- * 여러 모양을 W x H 안에 가장 크게 놓는 줄 나누기. 한 줄의 높이는 같고, 옆으로 긴 모양은 화면 반을 넘지 않게 줄인다.
+ * 여러 모양을 W x H 안에 가장 크게 놓는 줄 나누기. 높이는 size(없으면 1)에 비례하고, 옆으로 긴 모양은 화면 반을 넘지 않게 줄인다.
  * @returns {{ h: number, rows: object[][] }}
  */
 export function arrange(looks, W, H, gap) {
-  const wide = (q, h) => Math.min((h * q.w) / q.h, W * 0.48);
   let best = null;
   for (let n = 1; n <= Math.min(3, looks.length); n += 1) {
     const fits = (h) => { // 높이 h로 n줄 안에 다 들어가면 그 줄들
       const rows = [[]]; let x = 0;
       for (const q of looks) {
-        const w = wide(q, h);
+        const w = width(q, h, W);
         if (w > W) return null;
         if (rows.at(-1).length && x + gap + w > W) { rows.push([]); x = 0; }
         x += (rows.at(-1).length ? gap : 0) + w; rows.at(-1).push(q);
@@ -174,7 +175,7 @@ function parade(page, a) {
     const line = make('div', 'line', panel);
     line.style.gap = `${gap}px`;
     for (const q of row) {
-      const img = make('img', 'look', line), w = Math.min((h * q.w) / q.h, W * 0.48);
+      const img = make('img', 'look', line), w = width(q, h, W);
       img.alt = a.team ? `${a.name}의 ${q.n}` : `${a.name}, ${j + 1}번째 모양`; img.src = q.picture; img.draggable = false;
       img.style.width = `${w}px`; img.style.height = `${(w * q.h) / q.w}px`; img.style.animationDelay = `${j * step}s`;
       img.onclick = () => { sound.soft(); img.style.animation = 'none'; img.getBoundingClientRect(); img.style.animation = ''; img.style.animationDelay = '0s'; };
