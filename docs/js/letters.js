@@ -8,6 +8,8 @@ const KIND = 'calm-play-letters', PICTURE = /^data:image\/(jpeg|png|webp);base64
 let pack = null, byLetter = new Map();
 /** 넣어 둔 글자 친구. 없으면 null */
 export const letterPack = () => pack;
+/** 그 글자의 그림이 들어 있는지 */
+export const hasLook = (ch) => byLetter.has(ch);
 
 /** 파일이 맞는지 본다. 틀리면 오류를 던진다. */
 export function readLetters(str) {

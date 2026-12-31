@@ -48,3 +48,16 @@ def test_book_shows_letters_and_reads_them(page):
 def test_wrong_files_change_nothing(page, spoil):
     p = pictures(SOME); spoil(p); put_in(page, p); page.wait_for_timeout(300)
     assert page.evaluate("localStorage.getItem('calm-play-letters')") is None
+
+
+@pytest.mark.parametrize('level', [1, 2, 3])
+def test_blend_is_all_letter_pictures(page, level):
+    """다른 친구들이 함께 들어 있어도 글자 합치기에는 글자 친구만 나온다. 그림이 없는 글자는 앱의 글자 친구다"""
+    from test_family import family_file, source
+    put_in(page, source(family_file(), pictures(SOME))); until(page, "/네모 글자 20/.test(document.querySelector('.dexbar span').textContent)"); page.click('#adult .close')
+    configure(page, blend=level); fast(page); enter(page, 'blend')
+    for _ in range(4):
+        ready(page)
+        letters, cheers, others = ask(page, "const look=(n)=>n.querySelector('[data-look]')?.dataset.look??null;return [[...L.querySelectorAll('[data-letter],[data-hole]')].map(n=>[n.dataset.letter??n.dataset.hole,look(n)]),[...L.querySelectorAll('[data-role=cheer]')].map(look),L.querySelectorAll('image').length-L.querySelectorAll('[data-look]').length]")
+        assert all(look == (ch if ch in SOME else None) for ch, look in letters) and len(set(cheers)) == 2 and None not in cheers and others == 0
+        ask(page, 'window.now = L'); blend(page); until(page, '!now.isConnected', 30)
