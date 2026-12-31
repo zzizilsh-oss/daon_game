@@ -6,6 +6,7 @@ import { bookPack, hasBook, readBook, loadBook, keepBook, dropBook } from './boo
 import { familyPack, hasFamily, readFamily, loadFamily, keepFamily, dropFamily } from './family.js';
 import { numberPack, hasNumbers, readNumbers, loadNumbers, keepNumbers, dropNumbers } from './blocks.js';
 import { letterPack, hasLetters, readLetters, loadLetters, keepLetters, dropLetters } from './letters.js';
+import { changerPack, hasChangers, readChangers, loadChangers, keepChangers, dropChangers } from './changers.js';
 
 const KIND = 'calm-play-source', LIMIT = 200e6;
 /**
@@ -16,6 +17,7 @@ export const PARTS = [
   { kind: 'calm-play-dex', now: dexPack, has: hasPack, load: loadPack, read: readPack, keep: (str) => keepPack(new Blob([str])), drop: dropPack },
   { kind: 'calm-play-numbers', now: numberPack, has: hasNumbers, load: loadNumbers, read: readNumbers, keep: keepNumbers, drop: dropNumbers },
   { kind: 'calm-play-letters', now: letterPack, has: hasLetters, load: loadLetters, read: readLetters, keep: keepLetters, drop: dropLetters },
+  { kind: 'calm-play-changers', now: changerPack, has: hasChangers, load: loadChangers, read: readChangers, keep: keepChangers, drop: dropChangers },
   { kind: 'calm-play-book', now: bookPack, has: hasBook, load: loadBook, read: readBook, keep: keepBook, drop: dropBook },
   { kind: 'calm-play-family', now: familyPack, has: hasFamily, load: loadFamily, read: readFamily, keep: keepFamily, drop: dropFamily },
 ];

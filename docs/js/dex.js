@@ -1,10 +1,11 @@
-// 캐릭터 도감: 어른이 골라 넣은 파일의 그림을 넘겨 보고 이름과 설명을 듣는다. 숫자 그림도 넣었으면 함께 나온다.
+// 캐릭터 도감: 어른이 골라 넣은 파일의 그림을 넘겨 보고 이름과 설명을 듣는다. 변신하는 친구, 숫자, 글자 그림도 넣었으면 함께 나온다.
 // 파일에 놀이용 그림(cut)도 들어 있으면 다른 놀이에도 나온다(pals.js).
 // 앱에는 그림도 이름도 들어 있지 않다. 넣은 파일은 이 기기 안에만 저장하고 어디로도 보내지 않는다.
 import { adapt, backdrop, say, hush, sound, view, ownVoice } from './core.js';
 import { chrome } from './ui.js';
 import { numberPack } from './blocks.js';
 import { letterPack } from './letters.js';
+import { changerPack, changerSays } from './changers.js';
 import { LETTER_NAMES } from './korean.js';
 import { readNumber, blocksIn, stillN, glyphDone } from './lines.js';
 
@@ -78,9 +79,9 @@ export function fit() {
 /** 다른 화면으로 갈 때 치운다. */
 export function hideDex() { box.hidden = true; box.replaceChildren(); }
 export const TITLE = '캐릭터 도감';
-const NUMBERS = 'numbers', LETTERS = 'letters', FILE = 'file';
+const NUMBERS = 'numbers', LETTERS = 'letters', CHANGERS = 'changers', FILE = 'file';
 /** 볼 것이 하나라도 있는지 */
-export const hasDex = () => Boolean(pack || numberPack() || letterPack());
+export const hasDex = () => Boolean(pack || numberPack() || letterPack() || changerPack());
 /** 숫자마다 한 칸. 모양이 여럿이면 looks에 모아 한 화면에서 함께 보여 준다 */
 const numbers = () => {
   const by = new Map();
@@ -97,9 +98,12 @@ const squads = () => (numberPack()?.squads ?? []).map((q) => {
 });
 /** 글자마다 한 칸. 글자 이름과 그 글자가 든 낱말을 들려준다 */
 const letters = () => (letterPack()?.items ?? []).map(({ ch, picture }) => { const lines = [LETTER_NAMES[ch], glyphDone(ch)[1]]; return { name: ch, picture, about: lines.join(' '), lines, group: LETTERS, clear: true, says: lines }; });
-/** 도감 파일의 그림에 숫자 그림과 글자 그림을 이어 붙인 목록. says는 들려줄 말이다 */
+/** 변신하는 친구마다 한 칸. 모습이 여럿이면 숫자처럼 한 화면에서 함께 보여 준다 */
+const changers = () => (changerPack()?.items ?? []).map((a, i) => ({ name: a.name, picture: a.looks[0].picture, looks: a.looks, about: a.about, group: CHANGERS, clear: true, says: changerSays(a, i) }));
+/** 도감 파일의 그림에 변신하는 친구, 숫자 그림, 글자 그림을 이어 붙인 목록. says는 들려줄 말이다 */
 const everyone = () => [
   ...(pack?.items ?? []).map((a, i) => ({ ...a, group: a.group ?? FILE, says: ['voice', 'aboutVoice'].filter((k) => a[k]).map((k) => `own:${i}:${k}`) })),
+  ...changers(),
   ...numbers(),
   ...squads(),
   ...letters(),
@@ -107,6 +111,7 @@ const everyone = () => [
 /** 위쪽 단추로 고를 묶음. 하나뿐이면 단추를 두지 않는다 */
 const groups = () => {
   const kinds = pack ? [...(pack.groups?.length ? pack.groups : [{ id: FILE, label: pack.title }])] : [];
+  if (changerPack()) kinds.push({ id: CHANGERS, label: changerPack().title });
   if (numberPack()) kinds.push({ id: NUMBERS, label: numberPack().title });
   if (letterPack()) kinds.push({ id: LETTERS, label: letterPack().title });
   return kinds.length > 1 ? kinds : [];

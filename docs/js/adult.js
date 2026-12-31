@@ -88,9 +88,10 @@ function panel() {
   $('.less').onclick = () => { settings.minutes = Math.max(5, settings.minutes - 5); save(); };
   $('.more').onclick = () => { settings.minutes = Math.min(60, settings.minutes + 5); save(); };
   // 따로 넣는 자료는 소스파일 하나에 모두 들어 있다. 무엇이 몇 개 들었는지 보여 준다
+  const many = (all) => all.reduce((m, p) => { const name = p.title.replace(/ 도감$/, ''); return m.set(name, (m.get(name) ?? 0) + p.items.length); }, new Map()); // 이름이 같은 자료는 더해서 보여 준다
   const bar = (str) => {
     const all = inside();
-    $('.dexbar span').textContent = str ?? (all.map((p) => `${p.title.replace(/ 도감$/, '')} ${p.items.length}`).join(', ') || '소스파일');
+    $('.dexbar span').textContent = str ?? ([...many(all)].map(([name, n]) => `${name} ${n}`).join(', ') || '소스파일');
     $('.put').textContent = all.length ? '바꾸기' : '소스파일 넣기';
     $('.drop').hidden = !all.length; $('.drop').textContent = '빼기'; $('.join').hidden = !hasPals();
   };
