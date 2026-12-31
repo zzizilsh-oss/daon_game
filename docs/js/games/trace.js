@@ -7,7 +7,7 @@ import { palPicture, nameOf } from '../pals.js';
 import { stories } from '../stories.js';
 import { josa, sino } from '../korean.js';
 import { train } from './train.js';
-import { looksOf, into, numeral } from '../blocks.js';
+import { looksOf, into } from '../blocks.js';
 import { letterLook } from '../letters.js';
 
 const REACH = 62; // 손가락이 선에서 이만큼 벗어나도 따라오는 것으로 본다
@@ -93,14 +93,11 @@ function dots(layer, sky, finish, guest) {
   const labels = stops.map((_, i) => text(board, i + 1, marks[i].x, marks[i].y + 10, count > 10 ? 27 : 34, sky.num));
   const tell = caption(layer);
   let reached = -1, spoke = 0, over = false;
-  // 넣은 그림이 있으면 다음에 이을 숫자의 친구가 구석에서 알려 준다. 점 옆은 좁아서 숫자를 그대로 둔다
-  const helper = seat(el('g', {}, layer), (t) => (t ? [660, 955] : [1035, 610]));
-  const invite = (n) => { helper.replaceChildren(); if (looksOf(n).length) { const g = el('g', {}, helper), small = numeral(g, n, [150, 180]); adapt(small, (t) => move(small, 0, 0, t ? 0.55 : 1)); wiggle(helper, 4); } };
   const point = (i) => { const j = i < count ? stops[i] : 0; move(ring, pts[j].x, pts[j].y); };
   const reach = (i) => {
     reached = i;
     if (i < count) { nodes[i].style.color = sky.ink; labels[i].setAttribute('fill', sky.ink); }
-    point(i + 1); invite(i + 1 < count ? i + 2 : 1);
+    point(i + 1);
     tell(i + 1 < count ? `${i + 1} 다음은 ${i + 2}!` : `${count}까지 왔네. 이제 1로 돌아가자!`);
     if (!i) return;
     sound.soft();
@@ -113,7 +110,7 @@ function dots(layer, sky, finish, guest) {
     if (walk.done && !over) { over = true; end(); }
   });
   const end = async () => {
-    ring.remove(); helper.remove(); sound.good();
+    ring.remove(); sound.good();
     const pic = put(board, art, ...at); board.insertBefore(pic, lines[0].parentNode); pic.setAttribute('pointer-events', 'none');
     labels.forEach((l) => fade(l, 1, 0, 400)); guide.remove();
     await fade(pic, 0, 1, 900);
@@ -210,7 +207,7 @@ function letters(layer, sky, skyName, mode, finish) {
   const badge = (i) => { // 시작하는 곳의 숫자. 획이 같은 곳에서 시작하면 조금 안쪽에 둔다.
     const t = tracks[i], crowd = tracks.some((q, j) => j !== i && dist(q[0], t[0]) < 40), p = t[crowd ? Math.min(8, t.length - 1) : 0], live = i === now;
     const b = put(tags, `<circle r="28" fill="${live ? '#5f7f6c' : i < now ? sky.ink : '#fbf7ea'}" stroke="${live ? '#fbf7ea' : '#8a7462'}" stroke-width="3"/>`, p.x, p.y);
-    numeral(b, i + 1, [44, 50], (g) => text(g, i + 1, 0, 12, 34, i <= now ? '#fbf7ea' : '#8a7462'));
+    text(b, i + 1, 0, 12, 34, i <= now ? '#fbf7ea' : '#8a7462');
     if (live) everyFrame(b, (s) => move(b, p.x, p.y, 1 + 0.07 * Math.sin(s * 3)));
   };
   const begin = (loud, hello = []) => {
@@ -229,20 +226,18 @@ function letters(layer, sky, skyName, mode, finish) {
   const end = async () => {
     sound.good(); tags.remove(); guides.forEach((g) => g.remove());
     const whole = el('g', {}, board); whole.append(sheet, done); board.insertBefore(whole, ink.parentNode); move(whole, 0, 0);
+    // 다 쓴 숫자 옆에 넣은 그림의 그 숫자 친구가 나타난다. 그림이 없으면 쓴 숫자만 가운데에서 한 번 커졌다 돌아온다(영은 빈 바구니와 함께)
+    const photos = mode === 'hangul' ? [] : looksOf(Number(ch)), plain = mode !== 'hangul' && ch !== '0' && !photos.length;
+    if (plain) for (const k of [1.08, 1]) await settle(whole, 400, () => [566.5 * (1 - k), 372 * (1 - k), k]);
     // 글자를 왼쪽(세로에서는 위쪽)으로 옮기고 그 옆에 낱말 그림을 놓는다
-    await settle(whole, 800, (t) => (teen ? (t ? [172, -113, 0.72] : [-110, 89, 0.72]) : t ? [215, 21, 0.62] : [-145, 67, 0.82]));
+    else await settle(whole, 800, (t) => (teen ? (t ? [172, -113, 0.72] : [-110, 89, 0.72]) : t ? [215, 21, 0.62] : [-145, 67, 0.82]));
     const awake = mode === 'hangul' && letterLook(whole, ch, 566.5, 372, 430, 440); // 다 쓴 글자가 그 글자 친구로 깨어난다
     if (awake) { fade(awake, 0, 1, 500); fade(sheet, 1, 0, 500); fade(done, 1, 0, 500); }
     const right = seat(el('g', {}, layer), (t) => (t && !teen ? [-497, 306, 1.1] : [0, 0, 1]));
-    const photos = mode === 'hangul' ? [] : looksOf(Number(ch));
-    if (photos.length) { // 어른이 넣은 그림이 있으면 그 숫자의 모든 모습이 나란히 나온다
+    if (photos.length) { // 그 숫자의 모든 모습이 나란히 나온다
       photos.forEach((art, i, { length }) => { const g = put(right, art), at = (t) => (t && teen ? [372 + (i - (length - 1) / 2) * (640 / length), 740, 620 / length, 380] : [(teen ? 830 : 800) + (i - (length - 1) / 2) * ((teen ? 360 : 440) / length), t ? 410 : 350, (teen ? 360 : 440) / length - 12, t ? 380 : 400]); g.dataset.photo = ch; seat(g, (t) => into(g, ...at(t))); });
-    } else if (teen) { // 열 칸 친구 옆에 나머지 친구가 선다
-      [10, Number(ch) - 10].forEach((n, i) => seat(put(right, ART.learn.numbers.friends[n]), (t) => (t ? [205 + i * 334, 760, 1.35] : [700 + i * 268, 470, 1.1])));
-    } else if (mode === 'number') {
-      const n = Number(ch);
-      if (n) put(right, ART.learn.numbers.friends[n], 790, 430, n > 5 ? 1.5 : 1.7); else put(right, ART.learn.basket, 790, 400, 0.8);
-    } else {
+    } else if (ch === '0') put(right, ART.learn.basket, 790, 400, 0.8);
+    else if (!plain) {
       const [word, art] = ART.trace.samples[ch];
       put(right, art, 790, 340, 2.9); text(right, word, 790, 556, 58, skyName === 'night' ? sky.num : INK);
     }
