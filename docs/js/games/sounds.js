@@ -4,7 +4,7 @@ import { el, put, wiggle, wait, onTap, shuffle, settings, sound, say, line, text
 import { chrome, playRounds, fitted } from '../ui.js';
 import { SAY } from '../lines.js';
 import { stories } from '../stories.js';
-import { initial, BASIC_CONSONANTS } from '../korean.js';
+import { initial, BASIC_CONSONANTS, LETTER_NAMES } from '../korean.js';
 import { palWords, nameOf } from '../pals.js';
 import { letterFriend, letterTray, helpAt } from '../trays.js';
 
@@ -48,8 +48,9 @@ export function start(root) {
         const mid = j - (word.length - 1) / 2, sx = mid * step, tallStep = word.length === 3 ? 122 : 170;
         const spot = (t) => (t ? [135 + mid * tallStep, -tallH * 0.11, word.length === 3 ? 0.76 : count === 4 ? 0.82 : 1.05] : [sx, 456, k]);
         const under = (t) => (t ? [135 + mid * tallStep, tallH * 0.35] : [sx, 544]);
-        const hole = put(card, `<rect x="-52" y="-58" width="104" height="116" rx="28" fill="none" stroke="${look.slot}" stroke-width="5" stroke-dasharray="2 12" stroke-linecap="round"/>`);
+        const hole = put(card, `<rect x="-58" y="-64" width="116" height="128" fill="transparent"/><rect x="-52" y="-58" width="104" height="116" rx="28" fill="none" stroke="${look.slot}" stroke-width="5" stroke-dasharray="2 12" stroke-linecap="round"/>`);
         seat(hole, spot).dataset.hole = initial(syllable);
+        onTap(hole, () => { sound.soft(); wiggle(hole, 5); say(LETTER_NAMES[initial(syllable)]); }); // 빈칸은 그 자리의 자음을, 카드의 나머지는 낱말을 읽는다
         const mark = seat(put(card, '<circle r="7" fill="none" stroke="#b9c0b4" stroke-width="3"/>'), under);
         return { syllable, told: !friend ? [syllable] : friend.pal.parts ? [`${friend.pal.own}:${friend.pal.i}:parts:${j}`] : [], name, want: initial(syllable), card, hole, mark, spot, under, full: false, reach: (t) => (t ? tallStep : step) / 2 + 14 };
       });
