@@ -145,3 +145,23 @@ def test_number_squads_stand_together(page, side):
 def test_a_broken_squad_is_refused(page, bad):
     from test_numbers import pictures
     assert page.evaluate("async (s) => { const m = await import('./js/blocks.js'); try { m.readNumbers(s); return false; } catch { return true; } }", __import__('json').dumps({**pictures(), 'squads': [bad]}))
+
+
+@pytest.mark.parametrize('side', ['wide', 'tall'])
+def test_many_groups_and_a_friend_with_many_looks(page, side):
+    """묶음이 많아도 단추가 화면과 목록을 넘지 않고, 모습이 여럿인 친구는 한 화면에 함께 나온다"""
+    from test_changers import friends
+    from test_numbers import pictures as numbers
+    if side == 'tall': turn(page)
+    data = sample(); data['groups'] += [dict(id='c', label='옆 친구들'), dict(id='d', label='먼 친구들')]
+    data['items'][0]['looks'] = friends()['items'][1]['looks'] * 2
+    put_in(page, dict(kind='calm-play-source', version=1, parts=[data, friends(), numbers()])); page.wait_for_timeout(500)
+    page.click('#adult .close'); open_dex(page)
+    assert page.locator('#dex .tabs button').count() == 7
+    assert page.evaluate("(() => { const top = document.querySelector('#dex .grid').getBoundingClientRect().top; return [...document.querySelectorAll('#dex .tabs button')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= top; }); })()")
+    page.click('#dex .card >> nth=0'); assert page.locator('#dex .look').count() == 4
+
+
+def test_wrong_looks_change_nothing(page):
+    data = sample(2); data['items'][0]['looks'] = [dict(w=1, h=1, picture='https://example.com/a.png')] * 2
+    put_in(page, data); until(page, "document.querySelector('.dexbar span').textContent === '그림이 잘못됐어요'")

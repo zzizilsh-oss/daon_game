@@ -17,6 +17,7 @@ export const dexPack = () => pack;
 
 // ---------- 파일 확인과 저장 ----------
 const PICTURE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/, VOICE = /^data:audio\/mpeg;base64,[A-Za-z0-9+/=]+$/;
+const size = (v) => Number.isFinite(v) && v > 0 && v < 5000;
 const short = (s, max) => typeof s === 'string' && s.trim() !== '' && s.length <= max;
 /** 도감 파일이 맞는지 본다. 틀리면 오류를 던진다. 글자는 모두 textContent로만 쓴다. */
 export function readPack(str) {
@@ -26,6 +27,7 @@ export function readPack(str) {
   if (!Array.isArray(p.items) || !p.items.length || p.items.length > 300) throw new Error('그림이 없어요');
   for (const a of p.items) {
     if (!short(a?.name, 20) || !PICTURE.test(a.picture) || !(a.about === undefined || short(a.about, 80)) || !(a.group === undefined || ids.includes(a.group))) throw new Error('그림이 잘못됐어요');
+    if (a.looks !== undefined && !(Array.isArray(a.looks) && a.looks.length > 1 && a.looks.length <= 6 && a.looks.every((q) => PICTURE.test(q?.picture) && size(q.w) && size(q.h)))) throw new Error('그림이 잘못됐어요');
     if (a.cut !== undefined && !PICTURE.test(a.cut)) throw new Error('그림이 잘못됐어요');
     if (![a.line, a.edge, a.ratio].every((v) => v === undefined) && !(PICTURE.test(a.line) && a.ratio > 0.2 && a.ratio < 4 && Array.isArray(a.edge) && a.edge.length >= 60 && a.edge.length <= 1200 && a.edge.length % 2 === 0 && a.edge.every((v) => Number.isFinite(v) && v > -1 && v < 5))) throw new Error('선 그림이 잘못됐어요');
     if (a.parts !== undefined && !(Array.isArray(a.parts) && a.parts.length === a.name.length && a.parts.every((v) => VOICE.test(v)))) throw new Error('소리가 잘못됐어요');
@@ -126,6 +128,7 @@ function list() {
   const top = make('div', 'top', box);
   make('h1', '', top, TITLE);
   const kinds = groups();
+  box.classList.toggle('busy', kinds.length > 5); // 묶음이 많으면 단추가 제목 자리까지 쓴다
   if (kinds.length) {
     const nav = make('div', 'tabs', top);
     for (const q of [{ id: null, label: '모두' }, ...kinds]) {
