@@ -22,7 +22,7 @@ def test_nothing_is_solved_at_the_start(page, level):
     for _ in range(4):
         begin(page, level); page.wait_for_timeout(200); left = ask(page, PEEK)
         assert left and not any(p['done'] for p in left)
-        assert all(p['taps'] == 0 for p in left) if level == 1 else all(p['taps'] > 0 for p in left)
+        assert all(p['taps'] == 0 for p in left)
 
 
 def test_shapes_do_not_repeat_until_all_were_seen(page):
@@ -34,13 +34,24 @@ def test_shapes_do_not_repeat_until_all_were_seen(page):
 
 def test_wrong_angle_waits_and_a_tap_finishes_it(page):
     """자리는 맞고 방향만 다르면 그 자리에서 기다리고, 톡 눌러 돌리면 붙는다"""
-    begin(page); p = ask(page, PEEK)[0]
+    begin(page); p = ask(page, PEEK)[0]; tap(page, *spot(page, p['i'])); page.wait_for_timeout(500)
     drag(page, spot(page, p['i']), p['to']); page.wait_for_timeout(500)
-    now = piece(page, p['i']); assert not now['done'] and spot(page, p['i']) == pytest.approx(p['to'], abs=2)
+    now = piece(page, p['i']); assert now['taps'] and not now['done'] and spot(page, p['i']) == pytest.approx(p['to'], abs=2)
     for _ in range(now['taps']): assert not piece(page, p['i'])['done']; tap(page, *spot(page, p['i'])); page.wait_for_timeout(600)
     assert piece(page, p['i'])['done']
     # 붙은 조각은 톡 눌러도 빠지지 않는다
     tap(page, *spot(page, p['i'])); page.wait_for_timeout(300); assert piece(page, p['i'])['done']
+
+
+def test_swapped_twin_is_shown_instead_of_turning(page):
+    """똑같이 생긴 조각끼리 자리가 바뀌면 돌리라는 화살표 대신 그 자리에 맞는 조각이 흔들리고, 끌기만 해도 완성된다"""
+    page.evaluate("localStorage.setItem('calm-play-theme', JSON.stringify({ tangram2: ['리본'], tangram3: ['연'] }))"); begin(page)
+    a, b = [p for p in ask(page, PEEK) if p['kind'] == 'L']; arrow = "return L.querySelectorAll('[stroke=\"#5f7f6c\"]').length"
+    drag(page, spot(page, a['i']), b['to']); page.wait_for_timeout(200)
+    assert not piece(page, a['i'])['done'] and ask(page, arrow) == 0
+    for p in (a, b, *ask(page, PEEK)):
+        if not piece(page, p['i'])['done']: drag(page, spot(page, p['i']), p['to']); page.wait_for_timeout(300)
+    assert all(p['done'] for p in ask(page, PEEK))
 
 
 def test_piece_dropped_outside_goes_back_to_the_tray(page):
@@ -79,6 +90,7 @@ def test_every_shape_can_be_finished(page, count):
             page.evaluate("() => { let n = 0; Math.random = () => (n++ ? window.was() : window.force); }")
         page.evaluate("() => { Math.random = window.was; }")
         assert ask(page, 'return L.dataset.tangram') == name
+        assert all(p['taps'] == 0 for p in ask(page, PEEK)), f'{name}: 돌려야 하는 조각이 있음'
         mark_done(page); fast(page, 6); tangram(page)
         until(page, "Boolean(document.querySelector('#tg'))"); fast(page)
 

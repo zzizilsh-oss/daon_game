@@ -334,19 +334,19 @@ export const stories = {
     put(layer, `<rect width="1133" height="744" fill="#e3d3b0"/>${line('M0 60H1133M0 210H1133M0 360H1133M0 510H1133M0 660H1133', '#d8c69f', 4)}<rect x="296" y="125" width="540" height="458" rx="34" fill="#cdbc95"/><rect x="296" y="118" width="540" height="458" rx="34" fill="#f3ead3"/>`);
     const tile = (i, extra) => `<polygon points="${base[kinds[i]].map((v) => v.map((n) => n * 100).join(' ')).join(' ')}" stroke-linejoin="round" ${extra}/>`;
     const marks = put(layer, shape.slots.map(([i, x, y, turn]) => `<g transform="translate(${x * 100} ${y * 100}) rotate(${turn * 45})">${tile(i, 'fill="#cdbc95" stroke="#fbf7ea" stroke-width="5"')}</g>`).join(''), X, Y, K);
-    const away = [[160, 300, -90], [975, 210, 135], [965, 440, -135]];
+    const away = [[160, 300], [975, 210], [965, 440]];
     const pieces = shape.slots.map(([i, x, y, turn]) => { const n = put(layer, tile(i, `fill="${colors[i]}" stroke="${colors[i]}" stroke-width="2"`) + tile(i, 'fill="none" stroke="#fffaf0" stroke-opacity=".55" stroke-width="4" transform="scale(.86)"'), X + x * 100 * K, Y + y * 100 * K, K, turn * 45); n.home = [n.pos.x, n.pos.y, turn * 45]; return n; });
     const tip = put(layer, '<circle r="34" fill="#fffaf0" stroke="#54442f" stroke-width="5" opacity=".92"/><circle r="15" fill="#d9785f"/>', 566, 660, 0);
     return [
       [`조각 친구들이 모여서 ${josa(name, '을', '를')} 만들었어.\n앗! 데굴데굴 다 흩어져 버렸어.`, async () => {
         await Promise.all(pieces.map((n) => glide(n, n.pos.x, n.pos.y - 16, K, 380, n.home[2]))); await Promise.all(pieces.map((n) => glide(n, ...n.home.slice(0, 2), K, 300, n.home[2]))); await wait(layer, 1500);
-        await Promise.all(pieces.map((n, i) => glide(n, away[i][0], away[i][1], K * 0.62, 1200, n.home[2] + away[i][2])));
+        await Promise.all(pieces.map((n, i) => glide(n, away[i][0], away[i][1], K * 0.62, 1200, n.home[2])));
       }],
-      ['톡 누르면 빙글 돌아가.\n손가락으로 끌어서 제자리에 놓아 보자!', async () => {
+      ['손가락으로 끌어서\n제자리에 놓아 보자!', async () => {
         for (const [i, n] of pieces.entries()) {
-          const [hx, hy, turn] = n.home, [ax, ay, off] = away[i], quick = i ? 0.6 : 1;
+          const [hx, hy, turn] = n.home, [ax, ay] = away[i], quick = i ? 0.6 : 1;
           await glide(tip, ax, ay + 24, 1, 420 * quick);
-          for (let left = Math.abs(off) - 45, s = Math.sign(off); left >= 0; left -= 45) { await glide(tip, ax, ay + 6, 0.88, 110 * quick); await glide(n, ax, ay, K * 0.62, 240 * quick, turn + s * left); await glide(tip, ax, ay + 24, 1, 110 * quick); }
+          await glide(tip, ax, ay + 6, 0.88, 160 * quick);
           await Promise.all([glide(n, hx, hy, K, 800 * quick, turn), glide(tip, hx, hy + 24, 1, 800 * quick)]);
         }
         fade(tip, 1, 0, 250);

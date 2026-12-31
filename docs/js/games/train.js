@@ -3,7 +3,6 @@ import { ART } from '../art.js';
 import { put, el, text, move, glide, wiggle, wait, shuffle, rand, sound, say, line, backdrop, seat, settle, either, touchable, onTap, view, tween } from '../core.js';
 import { SAY } from '../lines.js';
 import { sino } from '../korean.js';
-import { looksOf, numeral } from '../blocks.js';
 
 const COLORS = ['#8fa9b8', '#94ad92', '#d9b27a', '#b196b0', '#c98f86'], CARS = 5, LOW = 11, HIGH = 20;
 const wheels = (xs, y, r) => xs.map((x) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#5d5348"/><circle cx="${x}" cy="${y}" r="${r * 0.38}" fill="#d9ccad"/>`).join('');
@@ -28,11 +27,9 @@ export function train(layer, finish) {
   const spot = (i) => (t) => (t ? [64 + 114 * i + (i ? 6 : 0), 560, 0.74] : [120 + 172 * i + (i ? 10 : 0), 430, 1.12]);
   const engine = seat(put(all, ENGINE), spot(0));
   let left = blanks.length, over = false;
-  // 숫자 그림을 넣은 기기에서는 동물 대신 그 숫자의 친구가 차에 탄다. 빈칸의 친구는 맞는 숫자를 태울 때 나타난다
-  const board = (c) => { if (!looksOf(c.n).length) return; const who = numeral(c.g, c.n, [124, 118]); c.g.insertBefore(who, c.g.firstChild); move(who, 0, -108); };
   const cars = numbers.map((n, i) => {
-    const g = seat(put(all, car(COLORS[i], looksOf(n).length ? '' : riders[i][0])), spot(i + 1)), c = { n, i, g, open: blanks.includes(i), misses: 0 };
-    if (c.open) { c.gap = put(g, GAP); g.dataset.gap = n; } else { put(g, `${PLATE}/>`); text(g, n, 0, 16, 54); board(c); }
+    const g = seat(put(all, car(COLORS[i], riders[i][0])), spot(i + 1)), c = { n, i, g, open: blanks.includes(i), misses: 0 };
+    if (c.open) { c.gap = put(g, GAP); g.dataset.gap = n; } else { put(g, `${PLATE}/>`); text(g, n, 0, 16, 54); }
     onTap(g, () => { wiggle(g, 3); if (!c.open) say(sino(n)); }, () => !over);
     return c;
   });
@@ -46,7 +43,7 @@ export function train(layer, finish) {
   tray.forEach((n, i) => {
     const home = (t) => (t ? [132 + i * 160, 984] : [326 + i * 160, 658]);
     const g = seat(put(tiles, '<rect x="-58" y="-42" width="116" height="90" rx="20" fill="#a58d66"/><rect x="-58" y="-47" width="116" height="90" rx="20" fill="#fbf7ea"/>'), home);
-    if (looksOf(n).length) { move(numeral(g, n, [56, 80]), -26, -3); text(g, n, 28, 11, 38); } else text(g, n, 0, 17, 56);
+    text(g, n, 0, 17, 56);
     g.dataset.number = n;
     let free = true;
     touchable(g, {
@@ -80,7 +77,7 @@ export function train(layer, finish) {
     const [x, y, k] = c.g.seatAt(view.tall);
     await glide(g, x, y - 5 * k, 0.8 * k, 220);
     g.remove(); c.gap.remove(); delete c.g.dataset.gap;
-    put(c.g, `${PLATE}/>`); text(c.g, c.n, 0, 16, 54); board(c);
+    put(c.g, `${PLATE}/>`); text(c.g, c.n, 0, 16, 54);
     if (last) leave();
   }
   async function leave() {
