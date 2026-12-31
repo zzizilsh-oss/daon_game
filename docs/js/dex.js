@@ -90,12 +90,18 @@ const numbers = () => {
     return { name: String(n), picture: looks[0].picture, looks, about: about.join(' '), lines: about, group: NUMBERS, clear: true, says: [...readNumber(n), ...about] };
   });
 };
+/** 숫자들이 모인 무리마다 한 칸. 목록에서는 무리의 친구들을 작게 모아 보여 준다 */
+const squads = () => (numberPack()?.squads ?? []).map((q) => {
+  const looks = q.items.map((i) => numberPack().items[i]);
+  return { name: q.name, looks, team: true, about: q.about, lines: [q.about], group: NUMBERS, clear: true, says: looks.flatMap((a) => readNumber(a.n)) };
+});
 /** 글자마다 한 칸. 글자 이름과 그 글자가 든 낱말을 들려준다 */
 const letters = () => (letterPack()?.items ?? []).map(({ ch, picture }) => { const lines = [LETTER_NAMES[ch], glyphDone(ch)[1]]; return { name: ch, picture, about: lines.join(' '), lines, group: LETTERS, clear: true, says: lines }; });
 /** 도감 파일의 그림에 숫자 그림과 글자 그림을 이어 붙인 목록. says는 들려줄 말이다 */
 const everyone = () => [
   ...(pack?.items ?? []).map((a, i) => ({ ...a, group: a.group ?? FILE, says: ['voice', 'aboutVoice'].filter((k) => a[k]).map((k) => `own:${i}:${k}`) })),
   ...numbers(),
+  ...squads(),
   ...letters(),
 ].map((a, i) => ({ ...a, i }));
 /** 위쪽 단추로 고를 묶음. 하나뿐이면 단추를 두지 않는다 */
@@ -125,8 +131,8 @@ function list() {
   }
   const grid = make('div', 'grid', box);
   for (const a of shown()) {
-    const b = make('button', 'card', grid), img = make('img', a.clear ? 'clear' : '', b);
-    img.alt = ''; img.decoding = 'async'; img.src = a.picture;
+    const b = make('button', a.team ? 'card team' : 'card', grid), crew = a.team ? make('div', 'crew', b) : b;
+    for (const q of a.team ? a.looks : [a]) { const img = make('img', a.clear ? 'clear' : '', crew); img.alt = ''; img.decoding = 'async'; img.src = q.picture; }
     make('span', '', b, a.name);
     b.dataset.item = a.i;
     b.onclick = () => { scroll = grid.scrollTop; open(a.i); };
@@ -134,24 +140,54 @@ function list() {
   grid.scrollTop = scroll;
   grid.onscroll = () => { scroll = grid.scrollTop; };
 }
-/** 여러 모양을 한 줄에 모두 들어가는 크기로 놓는다. 하나씩 차례로 나타나고, 누르면 다시 뛰어오른다 */
+/**
+ * 여러 모양을 W x H 안에 가장 크게 놓는 줄 나누기. 한 줄의 높이는 같고, 옆으로 긴 모양은 화면 반을 넘지 않게 줄인다.
+ * @returns {{ h: number, rows: object[][] }}
+ */
+export function arrange(looks, W, H, gap) {
+  const wide = (q, h) => Math.min((h * q.w) / q.h, W * 0.48);
+  let best = null;
+  for (let n = 1; n <= Math.min(3, looks.length); n += 1) {
+    const fits = (h) => { // 높이 h로 n줄 안에 다 들어가면 그 줄들
+      const rows = [[]]; let x = 0;
+      for (const q of looks) {
+        const w = wide(q, h);
+        if (w > W) return null;
+        if (rows.at(-1).length && x + gap + w > W) { rows.push([]); x = 0; }
+        x += (rows.at(-1).length ? gap : 0) + w; rows.at(-1).push(q);
+      }
+      return rows.length <= n ? rows : null;
+    };
+    let lo = 1, hi = (H - gap * (n - 1)) / n;
+    if (!fits(hi)) for (let k = 0; k < 16; k += 1) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; } else lo = hi;
+    if (!best || lo > best.h) best = { h: lo, rows: fits(lo) };
+  }
+  return best;
+}
+/** 여러 모양을 함께 보여 준다. 하나씩 차례로 나타나고, 누르면 다시 뛰어오른다 */
 function parade(page, a) {
-  const panel = make('div', 'looks', page), [W, H] = view.tall ? [590, 470] : [850, 350], gap = view.tall ? 14 : 34;
-  const h = Math.min(H, (W - gap * (a.looks.length - 1)) / a.looks.reduce((sum, q) => sum + q.w / q.h, 0));
+  const panel = make('div', 'looks', page), [W, H] = view.tall ? [600, 470] : [860, 360], gap = a.looks.length > 4 ? 16 : view.tall ? 14 : 34;
+  const { h, rows } = arrange(a.looks, W, H, gap), step = Math.min(0.45, 2 / a.looks.length);
+  let j = 0;
   panel.style.gap = `${gap}px`;
-  a.looks.forEach((q, j) => {
-    const img = make('img', 'look', panel);
-    img.alt = `${a.name}, ${j + 1}번째 모양`; img.src = q.picture; img.draggable = false;
-    img.style.width = `${(h * q.w) / q.h}px`; img.style.height = `${h}px`; img.style.animationDelay = `${j * 0.45}s`;
-    img.onclick = () => { sound.soft(); img.style.animation = 'none'; img.getBoundingClientRect(); img.style.animation = ''; img.style.animationDelay = '0s'; };
-  });
+  for (const row of rows) {
+    const line = make('div', 'line', panel);
+    line.style.gap = `${gap}px`;
+    for (const q of row) {
+      const img = make('img', 'look', line), w = Math.min((h * q.w) / q.h, W * 0.48);
+      img.alt = a.team ? `${a.name}의 ${q.n}` : `${a.name}, ${j + 1}번째 모양`; img.src = q.picture; img.draggable = false;
+      img.style.width = `${w}px`; img.style.height = `${(w * q.h) / q.w}px`; img.style.animationDelay = `${j * step}s`;
+      img.onclick = () => { sound.soft(); img.style.animation = 'none'; img.getBoundingClientRect(); img.style.animation = ''; img.style.animationDelay = '0s'; };
+      j += 1;
+    }
+  }
   return panel;
 }
 function open(i) {
   at = i;
   const a = all[i];
   box.replaceChildren();
-  const many = a.looks?.length > 1, page = make('div', many ? 'one many' : 'one', box), img = many ? parade(page, a) : make('img', a.clear ? 'clear' : '', page), side = make('div', 'side', page);
+  const many = a.looks?.length > 1, page = make('div', many ? `one many${a.team ? ' team' : ''}` : 'one', box), img = many ? parade(page, a) : make('img', a.clear ? 'clear' : '', page), side = make('div', 'side', page);
   if (!many) { img.alt = a.name; img.src = a.picture; img.draggable = false; }
   make('h2', '', side, a.name);
   if (a.about) { const p = make('p', '', side); (a.lines ?? a.about.split(/(?<=[.?!]) /)).forEach((line) => make('span', '', p, line)); }

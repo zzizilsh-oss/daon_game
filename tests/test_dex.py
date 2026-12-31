@@ -109,7 +109,7 @@ def test_number_friends_are_in_the_book_too(page, side):
     assert all(l >= 0 and r <= page.evaluate('innerWidth') and fits for l, r, fits in top) and top[0][1] <= top[1][0]
     page.click("#dex .tabs button:has-text('네모 숫자')"); assert page.locator('#dex .card').count() == 21
     page.evaluate(SPY); page.click('#dex .card >> nth=4'); assert name(page) == '4' and page.inner_text('#dex .side p').split('\n') == ['블록이 네 개야.', '변신! 모양이 달라져도 넷이야.']
-    looks = page.evaluate("(() => { const p = document.querySelector('#dex .looks').getBoundingClientRect(); return [...document.querySelectorAll('#dex .look')].map(n => [n.offsetLeft, n.offsetLeft + n.offsetWidth, n.offsetTop, n.offsetTop + n.offsetHeight, n.parentNode.clientWidth, n.parentNode.clientHeight]) })()")
+    looks = page.evaluate("(() => { const p = document.querySelector('#dex .looks').getBoundingClientRect(); return [...document.querySelectorAll('#dex .look')].map(n => [n.offsetLeft, n.offsetLeft + n.offsetWidth, n.offsetTop, n.offsetTop + n.offsetHeight, n.closest('.looks').clientWidth, n.closest('.looks').clientHeight]) })()")
     assert len(looks) == 2 and looks[0][1] <= looks[1][0] and all(q[0] >= 0 and q[1] <= q[4] and q[2] >= 0 and q[3] <= q[5] for q in looks)
     until(page, 'played.length === 4')
     page.click('#dex .look >> nth=1'); assert name(page) == '4'
@@ -122,3 +122,25 @@ def test_number_friends_alone_make_a_book(page):
     put_in(page, pictures()); until(page, "document.querySelector('.dexbar span').textContent === '네모 숫자 22'"); page.click('#adult .close')
     until(page, "document.querySelectorAll('[data-game]').length === 15"); open_dex(page); assert page.locator('#dex .card').count() == 21 and page.locator('#dex .tabs').count() == 0
     page.click('#dex .card >> nth=0'); assert page.inner_text('#dex .side p') == '블록이 하나도 없어.'
+
+
+@pytest.mark.parametrize('side', ['wide', 'tall'])
+def test_number_squads_stand_together(page, side):
+    """무리는 숫자 뒤에 한 칸씩 나오고, 누르면 친구들이 칸 안에서 서로 겹치지 않게 모인다"""
+    from test_numbers import pictures
+    if side == 'tall': turn(page)
+    p = pictures(); p['squads'] = [dict(name='네모 무리', about='함께 다니는 네모들이야.', items=[1, 2, 3, 4, 5, 6, 7, 8])]
+    put_in(page, dict(kind='calm-play-source', version=1, parts=[sample(), p])); until(page, "document.querySelector('.dexbar span').textContent === '네모 14, 네모 숫자 22'")
+    page.click('#adult .close'); until(page, "Boolean(document.querySelector('[data-game=dex]')) && document.querySelectorAll('#stage > g').length === 1")
+    open_dex(page); page.click("#dex .tabs button:has-text('네모 숫자')"); assert page.locator('#dex .card').count() == 22 and page.locator('#dex .card.team img').count() == 8
+    page.click('#dex .card.team'); assert name(page) == '네모 무리' and page.inner_text('#dex .side p') == '함께 다니는 네모들이야.'
+    boxes = page.evaluate("[...document.querySelectorAll('#dex .look')].map(n => [n.offsetLeft, n.offsetTop, n.offsetLeft + n.offsetWidth, n.offsetTop + n.offsetHeight])")
+    w, h = page.evaluate("[document.querySelector('#dex .looks').clientWidth, document.querySelector('#dex .looks').clientHeight]")
+    assert len(boxes) == 8 and all(a >= 0 and b >= 0 and c <= w and d <= h for a, b, c, d in boxes)
+    assert all(a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1] for i, a in enumerate(boxes) for b in boxes[i + 1:])
+
+
+@pytest.mark.parametrize('bad', [dict(name='무리', about='말', items=[0, 999]), dict(name='', about='말', items=[0, 1]), dict(name='무리', about='말', items=[0])])
+def test_a_broken_squad_is_refused(page, bad):
+    from test_numbers import pictures
+    assert page.evaluate("async (s) => { const m = await import('./js/blocks.js'); try { m.readNumbers(s); return false; } catch { return true; } }", __import__('json').dumps({**pictures(), 'squads': [bad]}))
