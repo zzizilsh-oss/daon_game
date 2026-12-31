@@ -4,7 +4,7 @@ import { THINGS, card } from './boards.js';
 import { put, el, move, glide, wiggle, wait, fade, tween, shuffle, pick, line, text, everyFrame, view, W, H } from './core.js';
 import { josa } from './korean.js';
 import { cutUp } from './cut.js';
-import { letterFriend } from './trays.js';
+import { letterFriend, letterHole } from './trays.js';
 import { buddy, into } from './blocks.js';
 
 /** 천천히 내리는 비나 눈 */
@@ -196,11 +196,19 @@ export const stories = {
     put(layer, look.bg);
     const house = put(layer, `<path d="M-190 -250L0 -350L190 -250Z" fill="${look.roofs[0]}"/><rect x="-168" y="-256" width="336" height="266" rx="18" fill="#f1eadb"/>`, 566, 560);
     const a = letterFriend(layer, look.consonant, 'ㄴ', 200, 440, 1.15), b = letterFriend(layer, look.vowel, 'ㅏ', 930, 440, 1.15);
+    let made = null;
     return [
       ['글자 친구들은 혼자 있으면\n무슨 말인지 잘 안 들린대.', async () => { await bob(a, 1); await bob(b, 1); }],
       ['자음 친구와 모음 친구가 한집에 살면\n짠! 글자가 태어나. 나!', async () => {
         await Promise.all([glide(a, 492, 410, 1.05, 1500), glide(b, 640, 410, 1.05, 1500)]);
-        fade(text(layer, '나', 566, 548, 62), 0, 1, 400); wiggle(house, 1);
+        made = text(layer, '나', 566, 548, 62); fade(made, 0, 1, 400); wiggle(house, 1);
+      }],
+      ['빈칸에 흐린 글자가 보이지?\n누르면 소리를 들려줄게.', async () => {
+        made?.remove(); glide(a, 200, 440, 1.15, 700); await glide(b, 930, 440, 1.15, 700);
+        const holes = [['ㄴ', 492], ['ㅏ', 640]].map(([ch, x], i) => letterHole(layer, ch, look.ink[i], x, 410, 1.05));
+        const hand = put(layer, '<circle r="34" fill="#fffaf0" stroke="#54442f" stroke-width="5" opacity=".92"/><circle r="15" fill="#d9785f"/>', 566, 640); fade(hand, 0, 1, 250);
+        for (const [i, x] of [492, 640].entries()) { await glide(hand, x + 26, 478, 1, 600); glide(hand, x + 26, 478, 0.8, 120); await wiggle(holes[i].lastChild, 6); await glide(hand, x + 26, 478, 1, 120); }
+        fade(hand, 1, 0, 250);
       }],
       ['그림 이름이 되도록\n친구들을 집에 넣어 주자!', null],
     ];

@@ -137,3 +137,19 @@ def test_touching_anywhere_ends_the_story(page, side):
 def test_story_is_not_ended_by_the_touch_that_chose_the_game(page):
     enter(page, 'maze', story=True); tap(page, 500, 300); page.wait_for_timeout(500)
     assert page.evaluate("Boolean(document.querySelector('[data-story]'))")
+
+@pytest.mark.parametrize('level', [1, 2, 3])
+@pytest.mark.parametrize('side', ['wide', 'tall'])
+def test_blend_holes_show_their_letter_and_read_it(page, level, side):
+    if side == 'tall': turn(page)
+    configure(page, blend=level); page.mouse.click(5, 5); fast(page); enter(page, 'blend'); ready(page); fast(page, 1); page.wait_for_timeout(300)
+    page.evaluate("""async () => { const { VOICE } = await import('./js/voice.js'), slice = ArrayBuffer.prototype.slice, at = new Map(Object.entries(VOICE).map(([k, [a]]) => [a, k])); window.heard = [];
+      ArrayBuffer.prototype.slice = function (a, b) { if (at.has(a)) heard.push(at.get(a)); return slice.call(this, a, b); }; }""")
+    names = page.evaluate("async () => (await import('./js/korean.js')).LETTER_NAMES")
+    holes = ask(page, "return [...L.querySelectorAll('[data-hole]')].map(h=>[h.dataset.hole,h.lastChild.textContent,...at(h)])")
+    assert len(holes) == {1: 2, 2: 4, 3: 6}[level]
+    for want, seen, x, y in holes:
+        assert seen == want
+        page.evaluate('heard.length = 0'); tap(page, x, y); until(page, f"heard.includes('{names[want]}') || Boolean(window.known?.has('{names[want]}'))")
+        page.evaluate(f"(window.known ??= new Set()).add('{names[want]}')")
+    assert len(ask(page, "return [...L.querySelectorAll('[data-hole]')]")) == len(holes)  # 눌러도 칸은 채워지지 않는다

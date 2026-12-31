@@ -3,8 +3,8 @@ import { ART } from '../art.js';
 import { put, glide, wiggle, wait, onTap, shuffle, settings, sound, say, line, text, nextTheme, backdrop, seat, local } from '../core.js';
 import { chrome, playRounds } from '../ui.js';
 import { stories } from '../stories.js';
-import { initial, vowel, isVowel, BASIC_CONSONANTS, BASIC_VOWELS } from '../korean.js';
-import { letterFriend, letterTray, helpAt } from '../trays.js';
+import { initial, vowel, isVowel, BASIC_CONSONANTS, BASIC_VOWELS, LETTER_NAMES } from '../korean.js';
+import { letterFriend, letterHole, letterTray, helpAt } from '../trays.js';
 import { palSpelling, palsBeside, portrait, nameOf } from '../pals.js';
 
 /** 1은 모음만, 2는 두 글자 낱말, 3은 세 글자 낱말 */
@@ -42,10 +42,11 @@ export function start(root) {
       const flat = 'ㅗㅛㅜㅠㅡ'.includes(vowel(syllable)); // 가로 모음은 자음 아래에 앉는다
       const places = flat ? [[-62, 420, 0.7], [-62, 524, 0.7]] : [[-66, 452, 0.94], [64, 452, 0.94]];
       const mine = [initial(syllable), vowel(syllable)].map((want, j) => {
-        const [sx, y, k] = places[j], s = { want, syllable, told: pal && [], house, sx, y, k, flat, full: false };
+        const [sx, y, k] = places[j], s = { want, syllable, told: [LETTER_NAMES[want]], house, sx, y, k, flat, full: false };
         if (j === 0 && level === 1) { s.full = true; letterFriend(house, bodyOf(want), want, sx, y, k); } else {
-          s.hole = put(house, `<rect x="-52" y="-58" width="104" height="116" rx="28" fill="none" stroke="${j ? look.ink[1] : look.ink[0]}" stroke-width="5" stroke-dasharray="2 12" stroke-linecap="round"/>`, sx, y, k);
-          s.hole.dataset.hole = want;
+          // 그림만 보고 낱말을 떠올리기는 어려워서, 빈칸에 글자를 흐리게 보여 주고 누르면 읽어 준다
+          s.hole = letterHole(house, want, look.ink[j], sx, y, k); s.hint = s.hole.lastChild;
+          onTap(s.hole, () => { sound.soft(); wiggle(s.hint, 5); say(LETTER_NAMES[want]); });
         }
         return s;
       });
