@@ -79,3 +79,5 @@
 ## 글꼴
 
 [Jua](https://github.com/googlefonts/jua), SIL Open Font License 1.1 (`docs/fonts/OFL.txt`)
+
+**배포 확인**: `main`에 올리면 GitHub Pages가 `docs/`를 공개 주소에 올립니다. 공개 주소의 `sw.js`가 저장소의 `docs/sw.js`와 같아지면 새 버전이 나온 것입니다. 배포 작업이 대기열에서 움직이지 않으면 GitHub의 장애인지 먼저 보고, 풀린 뒤에도 멈춰 있으면 `main`에 새로 올려 새 배포 작업을 만듭니다.
