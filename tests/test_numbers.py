@@ -93,12 +93,13 @@ def test_a_wrong_file_changes_nothing(page, bad):
     page.click('#adult .close'); assert not page.evaluate("Boolean(document.querySelector('image[href^=\"data:image/webp\"]'))")
 
 
-def test_guests_and_written_numbers_use_the_pictures(page):
+def test_guests_use_the_pictures_and_written_numbers_stay_plain(page):
     give(page, pictures(), '네모 숫자 22'); enter(page, 'market'); ready(page); assert ask(page, "return L.querySelectorAll('image').length") >= 3
     fast(page, 12)
     page.evaluate("localStorage.setItem('calm-play-theme', JSON.stringify({ 'trace-number': ['4'] }))")
     enter(page, 'trace', mode='number'); ready(page); assert ask(page, 'return L.letter') == '4'
-    trace(page); until(page, '() => {' + LAYER + "return L.querySelectorAll('[data-photo]').length === 2}")  # 4의 두 모습이 함께
+    fast(page, 1); trace(page); until(page, '() => {' + LAYER + "return L.textContent.includes('다 썼어')}")  # 다 써도 쓴 숫자만 남는다
+    assert ask(page, "return L.querySelectorAll('image, [data-numeral]').length") == 0
 
 
 def test_a_number_without_a_picture_falls_back(page):
@@ -118,16 +119,16 @@ def test_settings_do_not_overlap(page, side):
     assert all(a[1] <= b[0] + 1 for a, b in zip(parts, parts[1:])), parts
 
 
-def test_numerals_are_shown_as_friends(page):
-    """숫자를 적던 자리(세는 블록, 답, 획 순서, 숫자 기차, 다음 점)에 넣은 그림이 나온다"""
+def test_numerals_are_friends_but_plain_in_trace(page):
+    """숫자를 적던 자리(세는 블록, 답)에 넣은 그림이 나온다. 한붓그리기(획 순서, 숫자 기차, 점 잇기)는 그냥 숫자로 적는다"""
     fast(page, 12); enter(page, 'trace', mode='number'); ready(page); assert ask(page, "return L.querySelectorAll('image').length") == 0
     give(page, pictures(), '네모 숫자 22')
     enter(page, 'numbers'); ready(page); tap(page, *ask(page, "return at(L.querySelector('[data-block]'))")); page.wait_for_timeout(100)
     assert ask(page, "return [L.querySelectorAll('[data-counted] image').length, L.querySelectorAll('[data-pick] image').length, L.querySelectorAll('[data-pick] [data-digit]').length, L.querySelectorAll('[data-counted] text').length, L.querySelectorAll('[data-digit]').length]") == [1, 3, 3, 1, 5]  # 숫자 친구에서는 친구와 숫자를 함께 보여 준다
     enter(page, 'trace', mode='number')
     for i in range(3):
-        ready(page); assert ask(page, "return L.querySelectorAll('[data-numeral] image').length") >= 1
+        ready(page); assert ask(page, "return L.querySelectorAll('image, [data-numeral]').length") == 0
         trace(page); mark_done(page)
-    ready(page); assert ask(page, "return L.querySelectorAll('[data-numeral] image').length") == 3 + 4  # 보이는 차 셋, 쟁반 넷
+    ready(page); assert ask(page, "return [Boolean(L.train), L.querySelectorAll('image, [data-numeral]').length]") == [True, 0]
     train(page)
-    enter(page, 'trace', mode='picture'); ready(page); assert ask(page, "return L.querySelector('[data-numeral]').dataset.numeral") == '2'
+    enter(page, 'trace', mode='picture'); ready(page); assert ask(page, "return L.querySelectorAll('[data-numeral]').length") == 0
