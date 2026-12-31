@@ -7,6 +7,7 @@ import { palPicture, nameOf } from '../pals.js';
 import { stories } from '../stories.js';
 import { josa, sino } from '../korean.js';
 import { train } from './train.js';
+import { looksOf, into } from '../blocks.js';
 import { letterLook } from '../letters.js';
 
 const REACH = 62; // 손가락이 선에서 이만큼 벗어나도 따라오는 것으로 본다
@@ -225,15 +226,17 @@ function letters(layer, sky, skyName, mode, finish) {
   const end = async () => {
     sound.good(); tags.remove(); guides.forEach((g) => g.remove());
     const whole = el('g', {}, board); whole.append(sheet, done); board.insertBefore(whole, ink.parentNode); move(whole, 0, 0);
-    // 숫자는 다른 그림 없이 쓴 숫자만 가운데에서 한 번 커졌다 돌아온다. 영만 빈 바구니를 함께 보여 준다
-    const plain = mode !== 'hangul' && ch !== '0';
+    // 다 쓴 숫자 옆에 넣은 그림의 그 숫자 친구가 나타난다. 그림이 없으면 쓴 숫자만 가운데에서 한 번 커졌다 돌아온다(영은 빈 바구니와 함께)
+    const photos = mode === 'hangul' ? [] : looksOf(Number(ch)), plain = mode !== 'hangul' && ch !== '0' && !photos.length;
     if (plain) for (const k of [1.08, 1]) await settle(whole, 400, () => [566.5 * (1 - k), 372 * (1 - k), k]);
     // 글자를 왼쪽(세로에서는 위쪽)으로 옮기고 그 옆에 낱말 그림을 놓는다
-    else await settle(whole, 800, (t) => (t ? [215, 21, 0.62] : [-145, 67, 0.82]));
+    else await settle(whole, 800, (t) => (teen ? (t ? [172, -113, 0.72] : [-110, 89, 0.72]) : t ? [215, 21, 0.62] : [-145, 67, 0.82]));
     const awake = mode === 'hangul' && letterLook(whole, ch, 566.5, 372, 430, 440); // 다 쓴 글자가 그 글자 친구로 깨어난다
     if (awake) { fade(awake, 0, 1, 500); fade(sheet, 1, 0, 500); fade(done, 1, 0, 500); }
-    const right = seat(el('g', {}, layer), (t) => (t ? [-497, 306, 1.1] : [0, 0, 1]));
-    if (ch === '0') put(right, ART.learn.basket, 790, 400, 0.8);
+    const right = seat(el('g', {}, layer), (t) => (t && !teen ? [-497, 306, 1.1] : [0, 0, 1]));
+    if (photos.length) { // 그 숫자의 모든 모습이 나란히 나온다
+      photos.forEach((art, i, { length }) => { const g = put(right, art), at = (t) => (t && teen ? [372 + (i - (length - 1) / 2) * (640 / length), 740, 620 / length, 380] : [(teen ? 830 : 800) + (i - (length - 1) / 2) * ((teen ? 360 : 440) / length), t ? 410 : 350, (teen ? 360 : 440) / length - 12, t ? 380 : 400]); g.dataset.photo = ch; seat(g, (t) => into(g, ...at(t))); });
+    } else if (ch === '0') put(right, ART.learn.basket, 790, 400, 0.8);
     else if (!plain) {
       const [word, art] = ART.trace.samples[ch];
       put(right, art, 790, 340, 2.9); text(right, word, 790, 556, 58, skyName === 'night' ? sky.num : INK);

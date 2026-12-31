@@ -93,13 +93,13 @@ def test_a_wrong_file_changes_nothing(page, bad):
     page.click('#adult .close'); assert not page.evaluate("Boolean(document.querySelector('image[href^=\"data:image/webp\"]'))")
 
 
-def test_guests_use_the_pictures_and_written_numbers_stay_plain(page):
+def test_guests_and_written_numbers_use_the_pictures(page):
     give(page, pictures(), '네모 숫자 22'); enter(page, 'market'); ready(page); assert ask(page, "return L.querySelectorAll('image').length") >= 3
     fast(page, 12)
     page.evaluate("localStorage.setItem('calm-play-theme', JSON.stringify({ 'trace-number': ['4'] }))")
     enter(page, 'trace', mode='number'); ready(page); assert ask(page, 'return L.letter') == '4'
-    fast(page, 1); trace(page); until(page, '() => {' + LAYER + "return L.textContent.includes('다 썼어')}")  # 다 써도 쓴 숫자만 남는다
-    assert ask(page, "return L.querySelectorAll('image, [data-numeral]').length") == 0
+    fast(page, 1); trace(page); until(page, '() => {' + LAYER + "return L.querySelectorAll('[data-photo]').length === 2}")  # 다 쓰면 4의 두 모습이 옆에 함께
+    assert ask(page, "return [...L.querySelectorAll('[data-photo]')].every(n => n.dataset.photo === '4')")
 
 
 def test_a_number_without_a_picture_falls_back(page):
@@ -120,7 +120,7 @@ def test_settings_do_not_overlap(page, side):
 
 
 def test_numerals_are_friends_but_plain_in_trace(page):
-    """숫자를 적던 자리(세는 블록, 답)에 넣은 그림이 나온다. 한붓그리기(획 순서, 숫자 기차, 점 잇기)는 그냥 숫자로 적는다"""
+    """숫자를 적던 자리(세는 블록, 답)에 넣은 그림이 나온다. 한붓그리기(획 순서, 숫자 기차, 점 잇기)는 그냥 숫자로 적고, 다 쓴 뒤에만 친구가 나온다"""
     fast(page, 12); enter(page, 'trace', mode='number'); ready(page); assert ask(page, "return L.querySelectorAll('image').length") == 0
     give(page, pictures(), '네모 숫자 22')
     enter(page, 'numbers'); ready(page); tap(page, *ask(page, "return at(L.querySelector('[data-block]'))")); page.wait_for_timeout(100)
