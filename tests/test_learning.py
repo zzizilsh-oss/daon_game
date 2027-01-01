@@ -153,3 +153,22 @@ def test_blend_holes_show_their_letter_and_read_it(page, level, side):
         page.evaluate('heard.length = 0'); tap(page, x, y); until(page, f"heard.includes('{names[want]}') || Boolean(window.known?.has('{names[want]}'))")
         page.evaluate(f"(window.known ??= new Set()).add('{names[want]}')")
     assert len(ask(page, "return [...L.querySelectorAll('[data-hole]')]")) == len(holes)  # 눌러도 칸은 채워지지 않는다
+
+
+@pytest.mark.parametrize('count', [2, 3, 4])
+@pytest.mark.parametrize('side', ['wide', 'tall'])
+def test_sounds_holes_read_the_consonant_and_pictures_read_the_word(page, count, side):
+    if side == 'tall': turn(page)
+    configure(page, sounds=count); page.mouse.click(5, 5); fast(page); enter(page, 'sounds'); ready(page); fast(page, 1); page.wait_for_timeout(300)
+    names = page.evaluate("async () => (await import('./js/korean.js')).LETTER_NAMES")
+    # 실제로 튼 소리마다 어느 말인지 적어 둔다
+    page.evaluate("""async () => { const { VOICE } = await import('./js/voice.js'), slice = ArrayBuffer.prototype.slice, at = new Map(Object.entries(VOICE).map(([k, [a]]) => [a, k])), decode = BaseAudioContext.prototype.decodeAudioData, make = BaseAudioContext.prototype.createBufferSource, line = new WeakMap(), sound = new WeakMap(); window.heard = [];
+      ArrayBuffer.prototype.slice = function (a, b) { const r = slice.call(this, a, b); if (at.has(a)) line.set(r, at.get(a)); return r; };
+      BaseAudioContext.prototype.decodeAudioData = function (b, ok, no) { const k = line.get(b); return decode.call(this, b, (s) => { sound.set(s, k); ok(s); }, no); };
+      BaseAudioContext.prototype.createBufferSource = function () { const s = make.call(this), go = s.start.bind(s); s.start = (...a) => { heard.push(sound.get(s.buffer)); go(...a); }; return s; }; }""")
+    cards = ask(page, "return [...L.querySelectorAll('[data-word]')].map(c=>[c.dataset.word,...at(c.children[1]),[...c.querySelectorAll('[data-hole]')].map(h=>[h.dataset.hole,...at(h)])])")
+    assert len(cards) == count
+    for word, x, y, holes in cards:
+        for want, hx, hy in holes:
+            for dx in (0, 20): page.evaluate('heard.length = 0'); tap(page, hx + dx, hy); until(page, 'heard.length > 0'); assert page.evaluate('heard') == [names[want]]
+        page.evaluate('heard.length = 0'); tap(page, x, y); until(page, 'heard.length > 0'); assert page.evaluate('heard') == [word]

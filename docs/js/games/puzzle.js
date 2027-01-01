@@ -6,12 +6,14 @@ import { SAY, dinoFound } from '../lines.js';
 import { stories } from '../stories.js';
 import { start as jigsaw } from './jigsaw.js';
 
-const STUCK = 16, NEAR = 64; // 이만큼(초) 막히면 알려 주기, 이만큼 가까이 놓으면 붙는다
+const STUCK = 16, NEAR = 64, FAINT = 0.62; // 이만큼(초) 막히면 알려 주기, 이만큼 가까이 놓으면 붙는다, 뼈가 들어갈 자리를 이만큼 흐리게 보여 준다
 const EASEL = { 1: { wide: [[30, 112, 660, 602]], tall: [[26, 110, 692, 610]] }, 2: { wide: [[30, 112, 522, 330], [580, 112, 522, 330]], tall: [[26, 110, 338, 440], [380, 110, 338, 440]] } };
 const TRAY = { 1: { wide: [712, 112, 392, 602], tall: [26, 742, 692, 366] }, 2: { wide: [30, 460, 1072, 256], tall: [26, 574, 692, 534] } };
 const way = (t) => (t ? 'tall' : 'wide');
 const frame = ([x, y, w, h], edge, face, foot) => `<rect x="${x}" y="${y + 7}" width="${w}" height="${h}" rx="30" fill="${foot}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="30" fill="${edge}"/><rect x="${x + 13}" y="${y + 13}" width="${w - 26}" height="${h - 26}" rx="20" fill="${face}"/>`;
 const allOf = ({ far, body, near, head }) => far.map((l) => l[2]).join('') + body + near.map((l) => l[2]).join('') + head;
+/** 아직 맞추지 않은 자리의 뼈: 테두리를 노랗고 조금 굵게 */
+const guide = (art) => art.replaceAll('#a8946c" stroke-width="2.4"', '#e3a92b" stroke-width="3.6"').replaceAll('#a8946c" stroke-width="2.2"', '#e3a92b" stroke-width="3.3"').replaceAll('#a8946c', '#e3a92b');
 /** 살아 있는 모습을 한 가지 색의 그림자로 */
 const shadow = (live, q) => allOf(live).replace(/#[0-9a-f]{3,6}\b/gi, q).replace(/opacity="[^"]*"/g, '');
 /** 뼈들을 겹치지 않게 줄지어 놓는다. 모두 들어갈 때까지 함께 줄인다. 뼈마다 [가운데 x, 가운데 y, 크기]를 돌려준다. */
@@ -48,12 +50,12 @@ function bones(root) {
     const desk = el('g', { 'pointer-events': 'none' }, layer);
     adapt(desk, (t) => { desk.innerHTML = EASEL[count][way(t)].map((b) => frame(b, '#c3a67e', '#efe7d3', '#9c8361')).join('') + frame(TRAY[count][way(t)], '#a98d6b', '#8d7354', '#8a7358'); });
 
-    // ---- 뼈대가 설 판. 그림자가 있고, 쉬움에서는 뼈의 자리도 흐리게 보인다 ----
+    // ---- 뼈대가 설 판. 그림자가 있고, 뼈마다 들어갈 자리가 노란 테두리로 흐리게 보인다 ----
     const boards = who.map((k, i) => {
-      const d = dinos[k], b = put(layer, `<g opacity="${level === 1 ? 0.42 : 0.62}">${shadow(d.live, i ? '#8fa39b' : '#a3957a')}</g>`), at = {};
-      for (const n of order) if (d.bones[n]) { at[n] = put(b, d.bones[n]); at[n].dataset.part = n; at[n].setAttribute('opacity', 1); }
+      const d = dinos[k], b = put(layer, `<g opacity=".42">${shadow(d.live, i ? '#8fa39b' : '#a3957a')}</g>`), at = {};
+      for (const n of order) if (d.bones[n]) { at[n] = put(b, guide(d.bones[n])); at[n].dataset.part = n; at[n].setAttribute('opacity', 1); }
       const whole = b.getBBox();
-      for (const n of Object.values(at)) n.setAttribute('opacity', level === 1 ? 0.45 : 0);
+      for (const n of Object.values(at)) n.setAttribute('opacity', FAINT);
       b.setAttribute('pointer-events', 'none');
       const spot = (t) => { const [x, y, w, h] = EASEL[count][way(t)][i], z = Math.min((w - 60) / whole.width, (h - 60) / whole.height, 1.6); return [x + w / 2 - (whole.x + whole.width / 2) * z, y + h / 2 - (whole.y + whole.height / 2) * z, z]; };
       return { k, d, g: seat(b, spot), at, whole, spot };
@@ -79,8 +81,8 @@ function bones(root) {
       return [way(t), layOut(pieces.map((p) => p.size), [x + 22, y + 22, w - 44, h - 44], Math.min(...boards.map((b) => b.spot(t)[2])) * (two ? 1.6 : 1), keys)];
     }));
     const target = (p) => { const [x, y, k] = p.b.spot(view.tall); return [x + p.cx * k, y + p.cy * k, k]; };
-    /** 뼈가 갈 자리를 잠깐 비춰 준다 */
-    const flash = (p) => p.names.forEach((n) => { const s = p.b.at[n]; tween(s, 2600, (t) => { if (!p.done) s.setAttribute('opacity', Math.max(level === 1 ? 0.45 : 0, 0.75 * Math.sin(Math.PI * t))); }); });
+    /** 뼈가 갈 자리를 세 번 또렷하게 비춰 준다 */
+    const flash = (p) => p.names.forEach((n) => { const s = p.b.at[n]; tween(s, 2600, (t) => { if (!p.done) s.setAttribute('opacity', FAINT + 0.38 * Math.sin(3 * Math.PI * t) ** 2); }); });
     pieces.forEach((p, i) => {
       const { g } = p, lay = (t) => spots[way(t)][i];
       seat(g, lay);
@@ -100,7 +102,7 @@ function bones(root) {
           p.done = true; since = clock; sound.good(); note(262, 0, 0.3, 0.05);
           if (pieces.every((s) => s.done)) over = true;
           await settle(g, 170, () => target(p));
-          p.names.forEach((n) => { p.b.at[n].setAttribute('opacity', 1); p.b.at[n].dataset.on = ''; }); g.remove();
+          p.names.forEach((n) => { p.b.at[n].innerHTML = p.b.d.bones[n]; p.b.at[n].setAttribute('opacity', 1); p.b.at[n].dataset.on = ''; }); g.remove();
           if (over && !set.childElementCount) alive();
         },
       });

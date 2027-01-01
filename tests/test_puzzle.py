@@ -50,18 +50,18 @@ def test_every_skeleton_fits_and_its_bones_do_not_overlap(page, size, level):
 def test_wrong_spot_sends_the_piece_back_and_shows_where_it_goes(page, mode):
     begin(page, mode, 2, fast_too=False); a = ask(page, PEEK)[0]
     far = next(p for p in ([200, 260], [540, 260], [200, 560], [540, 560]) if abs(p[0] - a['to'][0]) + abs(p[1] - a['to'][1]) > 200)
-    glow = "return [...L.querySelectorAll('[data-part]')].some(n => Number(n.getAttribute('opacity')) > .1) || Boolean(L.querySelector('path[stroke=\"#d9785f\"]'))"
+    glow = "return [...L.querySelectorAll('[data-part]')].some(n => Number(n.getAttribute('opacity')) > .68) || Boolean(L.querySelector('path[stroke=\"#d9785f\"]'))"
     for i in range(2):
         assert not ask(page, glow)
         drag(page, at(a), far); page.wait_for_timeout(700)
         assert at(find(page, a['id'])) == pytest.approx(at(a))
-    assert ask(page, glow)
+    until(page, '() => {' + LAYER + glow + '}', 3)
 
 
 @pytest.mark.parametrize('mode', ['bones', 'picture'])
 def test_hint_when_stuck(page, mode):
-    begin(page, mode, 2, fast_too=False); glow = "return [...L.querySelectorAll('[data-part]')].some(n => Number(n.getAttribute('opacity')) > .1) || Boolean(L.querySelector('path[stroke=\"#d9785f\"]'))"
-    assert not ask(page, glow); ask(page, 'L.stuck()'); page.wait_for_timeout(600); assert ask(page, glow)
+    begin(page, mode, 2, fast_too=False); glow = "return [...L.querySelectorAll('[data-part]')].some(n => Number(n.getAttribute('opacity')) > .68) || Boolean(L.querySelector('path[stroke=\"#d9785f\"]'))"
+    assert not ask(page, glow); ask(page, 'L.stuck()'); until(page, '() => {' + LAYER + glow + '}', 3)
 
 
 @pytest.mark.parametrize('mode', ['bones', 'picture'])
@@ -117,3 +117,12 @@ def test_pictures_come_from_the_source_file_only_when_put_in(page):
     assert 'numbers' in seen and seen <= {'numbers', 'own'}
     mark_done(page); puzzle(page); until(page, '() => {' + LAYER + "return L && L.id !== 'done'}")
     configure(page, pals=False); begin(page, 'picture', 1); assert ask(page, 'return L.dataset.kind') == 'animals'
+
+
+@pytest.mark.parametrize('level', [1, 2, 3])
+def test_every_bone_shows_faintly_where_it_goes(page, level):
+    """어느 난이도에서나 뼈가 들어갈 자리에 그 뼈의 모양이 흐리게 보이고, 맞추면 또렷해진다"""
+    begin(page, 'bones', level); shown = "return [...L.querySelectorAll('[data-part]')].map(n => [n.dataset.part, Number(n.getAttribute('opacity'))])"
+    assert all(.3 < o < .68 for _, o in ask(page, shown))
+    a = ask(page, PEEK)[0]; drag(page, at(a), a['to'][:2]); page.wait_for_timeout(200)
+    assert [n for n, o in ask(page, shown) if o == 1] == sorted(a['id'].split(), key=[n for n, _ in ask(page, shown)].index)

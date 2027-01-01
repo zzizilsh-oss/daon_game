@@ -102,9 +102,11 @@ const squads = () => (numberPack()?.squads ?? []).map((q) => {
 const letters = () => (letterPack()?.items ?? []).map(({ ch, picture }) => { const lines = [LETTER_NAMES[ch], glyphDone(ch)[1]]; return { name: ch, picture, about: lines.join(' '), lines, group: LETTERS, clear: true, says: lines }; });
 /** 변신하는 친구마다 한 칸. 모습이 여럿이면 숫자처럼 한 화면에서 함께 보여 준다 */
 const changers = () => (changerPack()?.items ?? []).map((a, i) => ({ name: a.name, picture: a.looks[0].picture, looks: a.looks, about: a.about, group: CHANGERS, clear: true, says: changerSays(a, i) }));
+/** 도감 파일의 묶음을 단추로 나눌지. 파일에 tabs: true가 없으면 묶음이 여럿이어도 한 단추로 모은다 */
+const apart = () => pack.tabs === true && pack.groups?.length > 0;
 /** 도감 파일의 그림에 변신하는 친구, 숫자 그림, 글자 그림을 이어 붙인 목록. says는 들려줄 말이다 */
 const everyone = () => [
-  ...(pack?.items ?? []).map((a, i) => ({ ...a, group: a.group ?? FILE, says: ['voice', 'aboutVoice'].filter((k) => a[k]).map((k) => `own:${i}:${k}`) })),
+  ...(pack?.items ?? []).map((a, i) => ({ ...a, group: apart() ? a.group ?? FILE : FILE, says: ['voice', 'aboutVoice'].filter((k) => a[k]).map((k) => `own:${i}:${k}`) })),
   ...changers(),
   ...numbers(),
   ...squads(),
@@ -112,7 +114,7 @@ const everyone = () => [
 ].map((a, i) => ({ ...a, i }));
 /** 위쪽 단추로 고를 묶음. 하나뿐이면 단추를 두지 않는다 */
 const groups = () => {
-  const kinds = pack ? [...(pack.groups?.length ? pack.groups : [{ id: FILE, label: pack.title }])] : [];
+  const kinds = pack ? [...(apart() ? pack.groups : [{ id: FILE, label: pack.title.replace(/\s*도감$/, '') || pack.title }])] : [];
   if (changerPack()) kinds.push({ id: CHANGERS, label: changerPack().title });
   if (numberPack()) kinds.push({ id: NUMBERS, label: numberPack().title });
   if (letterPack()) kinds.push({ id: LETTERS, label: letterPack().title });

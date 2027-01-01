@@ -13,7 +13,7 @@ def sample(n=14):
     def picture(i):
         f = io.BytesIO(); Image.new('RGB', (60, 60), (40 + i * 12, 120, 200 - i * 10)).save(f, 'JPEG')
         return 'data:image/jpeg;base64,' + base64.b64encode(f.getvalue()).decode()
-    return dict(kind='calm-play-dex', version=1, title='네모 도감', groups=[dict(id='a', label='앞'), dict(id='b', label='뒤')],
+    return dict(kind='calm-play-dex', version=1, title='네모 도감', tabs=True, groups=[dict(id='a', label='앞'), dict(id='b', label='뒤')],
                 items=[dict(name=f'네모{i}', about='네모난 친구야. 색이 고와.', group='a' if i < 9 else 'b', picture=picture(i), voice=voice, aboutVoice=voice) for i in range(n)])
 
 
@@ -53,6 +53,17 @@ def test_put_in_browse_and_take_out(page, side):
     page.click('.drop'); page.click('.drop'); until(page, "document.querySelector('.drop').hidden")
     page.click('#adult .close'); until(page, "document.querySelectorAll('[data-game]').length === 14")
     page.reload(); until(page, 'Boolean(window.testing)'); assert page.locator('[data-game]').count() == 14
+
+
+def test_groups_gather_under_one_button(page):
+    """tabs가 없는 파일은 묶음이 나뉘어 있어도 도감 이름의 단추 하나로 모인다"""
+    from test_numbers import pictures
+    data = sample(); del data['tabs']
+    put_in(page, dict(kind='calm-play-source', version=1, parts=[data, pictures()])); until(page, "document.querySelector('.dexbar span').textContent === '네모 14, 네모 숫자 22'")
+    page.click('#adult .close'); open_dex(page); assert page.locator('#dex .tabs button').all_inner_texts() == ['모두', '네모', '네모 숫자']
+    page.click('#dex .tabs button >> nth=1'); assert page.locator('#dex .card').count() == 14
+    page.click('#dex .card >> nth=8'); page.click('#dex .next'); assert name(page) == '네모9'  # 묶음이 바뀌는 곳도 이어서 넘어간다
+    page.click('#dex .next >> nth=0'); page.click('#dex .all'); assert page.locator('#dex .card').count() == 14
 
 
 def test_everything_fits_on_the_screen(page):
@@ -153,7 +164,7 @@ def test_many_groups_and_a_friend_with_many_looks(page, side):
     from test_changers import friends
     from test_numbers import pictures as numbers
     if side == 'tall': turn(page)
-    data = sample(); data['groups'] += [dict(id='c', label='옆 친구들'), dict(id='d', label='먼 친구들')]
+    data = sample(); data['tabs'] = True; data['groups'] += [dict(id='c', label='옆 친구들'), dict(id='d', label='먼 친구들')]
     data['items'][0]['looks'] = friends()['items'][1]['looks'] * 2
     put_in(page, dict(kind='calm-play-source', version=1, parts=[data, friends(), numbers()])); page.wait_for_timeout(500)
     page.click('#adult .close'); open_dex(page)

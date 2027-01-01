@@ -6,6 +6,7 @@
 cut은 다른 놀이에도 나올 그림(바탕이 투명한 webp나 png), parts는 이름을 한 글자씩 읽은 소리의 목록이다. cut이 없는 친구는 도감에만 나온다.
 그리기와 한붓그리기에 나오려면 cut과 같은 크기의 선 그림(line), 너비 나누기 높이(ratio), 높이를 1로 본 테두리 점(edge: x, y, x, y ...)도 적는다.
 모습이 여럿인 친구는 looks에 그림 2~6장을 적는다(예: ["토끼.webp", "토끼2.webp"]). 누르면 한 화면에 함께 나온다.
+groups를 적으면 도감 위쪽에 묶음마다 단추가 생긴다. tabs가 true가 아닌 파일은 묶음이 여럿이어도 한 단추로 모인다.
 name과 picture 말고는 없어도 된다. 그림은 jpg, png, webp, 소리는 mp3."""
 import base64, json, pathlib, sys
 from PIL import Image
@@ -27,7 +28,7 @@ def pack(folder):
     items = [{**a, **{k: uri(folder / a[k]) for k in ('picture', 'cut', 'line', 'voice', 'aboutVoice') if k in a}, **({'parts': [uri(folder / f) for f in a['parts']]} if 'parts' in a else {})} for a in d['items']]
     for a in items:
         if 'looks' in a: a['looks'] = [look(folder / f) for f in a['looks']]
-    return dict(kind='calm-play-dex', version=2, title=d['title'], groups=d.get('groups', []), items=items)
+    return dict(kind='calm-play-dex', version=2, title=d['title'], groups=d.get('groups', []), tabs=bool(d.get('groups')), items=items)
 
 
 if __name__ == '__main__':
